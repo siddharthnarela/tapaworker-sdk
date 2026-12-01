@@ -107,7 +107,7 @@ Add the GitHub Action to your repository, or start from a [repository template](
 - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
 ```
 
-It runs `validate`, `test`, `build` and `package` on every push. Its publish step will release to `staging` once the registry exists. See [the action's README](../actions/resource-action/README.md).
+It runs `validate`, `test`, `build` and `package` on every push. Its publish step submits to the staging registry when you give it a developer token. See [the action's README](../actions/resource-action/README.md).
 
 ## Next
 

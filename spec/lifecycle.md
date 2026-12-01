@@ -1,43 +1,47 @@
 # Resource lifecycle
 
-Each **resource version** (`id@version`) moves through these statuses in the registry:
+Each **resource version** (`id@version`) moves through these states in the registry. The developer API
+(`registry-api.yaml`) reports them as `state` on submissions and versions.
 
 ```
-draft ──submit──▶ submitted ──▶ validating ──┬─▶ validation_failed ──(new version)──▶ …
-                                             └─▶ pending_review ──┬─▶ approved ──publish──▶ published
-                                                                  └─▶ (rejected: back to draft with reviewer notes)
-published ──▶ deprecated ──▶ (still installable by pin, hidden from catalogue)
-published | deprecated ──▶ suspended ──▶ published | revoked
-any ──▶ revoked (terminal)
+uploaded ──▶ validating ──┬─▶ validation_failed            (fix, package, publish again)
+                          └─▶ in_review ──┬─▶ changes_requested   (publish a new version)
+                                          └─▶ approved ──publish──▶ published ──▶ deprecated
+approved | published | deprecated ──yank──▶ yanked (terminal)
 ```
 
-| Status | Meaning | Who moves it |
+| State | Meaning | Who moves it |
 |---|---|---|
-| `draft` | Uploaded or being edited; mutable; visible only to the author's organisation | Author |
-| `submitted` | Frozen for review; the artifact can no longer change | Author (`tapaworker submit`) |
-| `validating` | Automated checks run: artifact verification, manifest + semantic rules, the conformance suite, dependency and secret scanning, re-running tests in a clean sandbox | Platform |
-| `validation_failed` | Automated checks failed; the report says why. Terminal for this version: fix and submit a new version (or the same version, if it was never published) | Platform |
-| `pending_review` | Waiting for a human reviewer (depth depends on the highest permission/action risk) | Platform |
-| `approved` | Review passed; ready to publish | Reviewer |
-| `published` | Signed (`signature.json`) and installable from Silo | Author or reviewer (`tapaworker publish`) |
-| `deprecated` | Still runs for workspaces that pin it; hidden from search; installers see the replacement (`deprecated_by`) | Author or platform |
-| `suspended` | Temporarily blocked (security issue under investigation); invocations fail with `PERMISSION_DENIED`; reversible | Platform |
-| `revoked` | Permanently blocked (malicious or critically broken). Terminal | Platform |
+| `uploaded` | The artifact was uploaded and submitted (`tapaworker publish`); validation has not started yet | Developer |
+| `validating` | The registry re-runs every check in its sandbox: archive rules, checksums and `content_digest`, manifest and semantic rules, the rules of the current registry release, semver against the previous published version of the same major line, the security scan and SBOM, then the platform conformance suite against the version deployed as a candidate function | Platform |
+| `validation_failed` | A check failed; the submission's report says which. Terminal for that upload | Platform |
+| `in_review` | Validation passed; waiting for one TapAworker reviewer (never the submitter). The reviewer sees the developer-reported test results labelled as such: developer unit tests are not re-run server-side | Platform |
+| `changes_requested` | The reviewer asked for changes (notes in the submission). Terminal for that version: publish a new version | Reviewer |
+| `approved` | Review passed and the version is deployed. It can be installed only into TapAworker's own workspaces (for trials) until it is published | Reviewer |
+| `published` | Installable by every workspace: automatic picking or a staff install, then the workspace Owner approves the permissions card | Reviewer (staff) |
+| `deprecated` | Existing installs keep working; hidden from search and automatic picking; installers see the replacement, if any | Developer (owner) or staff |
+| `yanked` | Withdrawn: every install stops at once, the deployment is removed, and it can never be installed again. Terminal | Developer (owner) or staff |
+
+Only `published` versions appear in search and are picked automatically. An exact version that is
+`approved`, `published` or `deprecated` can still be resolved by pin; a `yanked` version cannot.
 
 ## Immutability
 
-- An `id@version` that has reached `submitted` is immutable: its artifact and `content_digest` never change. Fixes need a new version.
-- A version that never reached `published` MAY be re-submitted under the same number after `validation_failed` or a review rejection. A published version number is never reused, even after revocation.
-- Resource `id`s are never reused after a resource is deleted.
+- An `id@version` that has reached `uploaded` is immutable: its artifact and `content_digest` never change. Fixes need a new version.
+- A version number is free again only after `validation_failed` (nothing was deployed). After `changes_requested`, `approved` or later, the number is used for good, even after `yanked`.
+- The first developer whose submission is accepted owns the resource id; ids of built-in resources are reserved. Resource ids are never reused.
+- Artifact signing (`signature.json`) is reserved and not applied in this registry release.
 
-## Channels
+## Environments and version ranges
 
-Published versions are released to **channels**:
+Production (`https://api.tapaworker.in/registry`) and staging (`https://staging-api.tapaworker.in/registry`) are
+separate registries with separate catalogues: a version published to staging is not visible in production. Test a
+new version on staging first, then publish the same artifact to production.
 
-- `staging`: available to workspaces' staging environments (`context.env = "staging"`) and for internal testing.
-- `production`: available to production workspaces (`env = "prod"`).
-
-A version is promoted `staging → production`; it is never published straight to production without passing through staging. Each channel has a "current" version per major version line. Workspaces install a resource with a version range (default `^<major>.0.0`) and the platform resolves the highest published version in their channel that satisfies it. Blueprints and workflows that pin an exact version keep that version until they are updated.
+Workspaces install a resource with a version range (default `^<major>.0.0`), and the platform resolves the highest
+`published` version that satisfies it. A new version that adds permissions or network hosts needs a fresh Owner
+approval; until then the install stays on the version that was approved. Blueprints that pin an exact version keep it
+until they are updated. Release channels inside one registry are reserved for a later release.
 
 ## Semver obligations
 

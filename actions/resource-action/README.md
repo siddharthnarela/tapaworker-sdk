@@ -8,9 +8,15 @@ A composite GitHub Action that runs the whole TapAworker resource pipeline for a
 4. `tapaworker test`: the standard report (`tapaworker.test-report/1`) and the security checks. For Python, also `python -m tapaworker_testing report --run-tests --json`. Then `@tapaworker/security --strict`, so a skipped audit fails the job;
 5. `tapaworker build` and `tapaworker package` → `dist/<id>-<version>.tapaworker.tgz`;
 6. uploads the artifact plus `test-results.json` and `security-report.json`;
-7. optionally `tapaworker publish --channel staging`.
+7. optionally `tapaworker publish --channel staging|production`: submits the artifact to the TapAworker registry for
+   validation and review ([publishing guide](../../docs/publishing.md)).
 
-**The publish step is gated.** The TapAworker registry does not exist yet, so `tapaworker publish` exits with code 2 and `registry_unavailable`. The action turns that into a notice and a "skipped: registry not available yet" line in the job summary, and sets the output `published=unavailable`. It does not fail your build and does not pretend to have published. When the registry launches, the same step publishes, with no change to your workflow. Any other publish failure fails the job.
+**Publishing submits; it does not release.** Exit 0 means the registry accepted the upload (`published=submitted`, the
+submission id in `submission-id`, a line in the job summary). The registry then validates it and a TapAworker reviewer
+approves it; follow it with `tapaworker status <sub_id>`. The token goes to the CLI as `TAPAWORKER_TOKEN` only (no
+`login`, nothing stored on the runner). Publishing needs `cli-version` 0.2.0 or later: an older CLI reports
+`published=unavailable` without failing the job. Any other publish failure (local checks, a refused token,
+`version_exists`, ...) fails the job.
 
 ## Usage
 
@@ -30,8 +36,9 @@ jobs:
       - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
         with:
           publish: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          channel: staging
-          registry-token: ${{ secrets.TAPAWORKER_TOKEN }}
+          cli-version: "0.2.0"
+          channel: staging          # or production
+          registry-token: ${{ secrets.TAPAWORKER_TOKEN }}   # a developer token with registry:publish
 ```
 
 ## Inputs
@@ -44,19 +51,19 @@ jobs:
 | `python-version` | manifest `runtime.version` | Python for Python resources |
 | `install-command` | | Replaces the default install (`npm ci`, or `pip install -r requirements.txt tapaworker-testing pip-audit`) |
 | `strict-security` | `true` | Fail when a security check could not run, not only on `block` findings |
-| `publish` | `false` | Run the publish step |
-| `channel` | `staging` | Release channel |
-| `registry-token` | | Token for publishing. Pass a secret; it is piped to `tapaworker login --token-stdin`. |
+| `publish` | `false` | Submit the artifact to the registry |
+| `channel` | `staging` | Which registry: `staging` (`https://staging-api.tapaworker.in/registry`) or `production` (`https://api.tapaworker.in/registry`) |
+| `registry-token` | | Developer token (`twp_...`) with `registry:publish`. Pass a secret; it reaches the CLI as `TAPAWORKER_TOKEN`. |
 | `upload-artifact` | `true` | Upload the artifact and reports |
 
 ## Outputs
 
-`resource-id`, `version`, `language`, `artifact` (path of the `.tgz`), `test-report` (path of the report), and `published` (`true`, `false` or `unavailable`).
+`resource-id`, `version`, `language`, `artifact` (path of the `.tgz`), `test-report` (path of the report), `published` (`submitted`, `false` or `unavailable`) and `submission-id` (`sub_...`).
 
 ## Security notes
 
 - Every third-party action inside it is pinned to a commit SHA, and this repository's CI checks that.
-- The token is passed through an environment variable and stdin, never on a command line.
+- The token is passed through an environment variable, never on a command line, and never written to disk.
 - Give the calling job `permissions: contents: read`. The action needs nothing more.
 
 ## Publishing the action

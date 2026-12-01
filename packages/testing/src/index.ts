@@ -2,7 +2,20 @@ export { invoke, invokeOk, invokeError, type InvokeTestOptions } from "./invoke.
 export { buildRequest, mockContext, type RequestOptions } from "./request.js";
 export { createFakeFetch, type FakeFetch, type FakeRoute, type FakeFetchOptions, type RecordedCall, type RouteReply, type RouteMatcher } from "./fake-fetch.js";
 export { loadLocalSettings, parseDotenv, readDotenv, readConfigYaml, type LocalSettings } from "./local-env.js";
-export { callRunner, runnerCommand, findPython, typescriptRunnerPath, type RunnerTarget, type RunnerResult, type RunnerLanguage } from "./process.js";
+export {
+  callRunner,
+  runnerCommand,
+  findPython,
+  typescriptRunnerPath,
+  customRunnerTarget,
+  isCustomRunnerTarget,
+  type RunnerTarget,
+  type CustomRunnerTarget,
+  type CustomInvokeOutput,
+  type AnyRunnerTarget,
+  type RunnerResult,
+  type RunnerLanguage,
+} from "./process.js";
 export {
   runInvokeConformance,
   runManifestConformance,

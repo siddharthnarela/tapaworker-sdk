@@ -1,0 +1,920 @@
+openapi: 3.1.0
+info:
+  title: TapAworker Registry API (developer / CLI)
+  version: "1"
+  summary: The API the `tapaworker` CLI uses to publish code resources and manage their versions.
+  description: |
+    This document is the source of truth for the developer-facing registry API. The `tapaworker` CLI
+    (`packages/cli/src/lib/registry-client.ts`) is written against it, and the platform implements it.
+
+    **Base URL.** `https://api.tapaworker.in/registry` (production) and
+    `https://staging-api.tapaworker.in/registry` (staging). Every path below is relative to the base URL,
+    so whoami is `https://api.tapaworker.in/registry/v1/whoami`.
+
+    **Authentication.** Every operation except the local upload route needs a developer token in the
+    `Authorization: Bearer twp_<8 id>_<43 secret>` header. Staff create tokens in the TapAworker admin
+    console; a token is shown once, carries scopes (`registry:read`, `registry:publish`, `registry:yank`,
+    `requests:claim`), expires (90 days by default, 365 at most) and can be revoked at once.
+
+    **API version.** Clients send `X-Tapaworker-Api: 1`. A missing header is treated as `1`. Any other
+    value the server does not support gets `426 Upgrade Required` with the error code
+    `api_version_unsupported` and a hint naming the supported versions. Responses carry
+    `X-Tapaworker-Api` with the version that served them.
+
+    **Errors.** Every non-2xx response has the body `{"error": {"code", "message", "hint"?}}`. `code` is a
+    stable snake_case identifier; `message` is a sentence for humans; `hint` (optional) says what to do.
+    Clients branch on `code`, never on `message`. Codes used by this API:
+
+    | HTTP | code | when |
+    |---|---|---|
+    | 400 | `bad_request` | malformed JSON or parameters |
+    | 401 | `unauthorized` | missing, malformed, unknown, expired or revoked token |
+    | 403 | `forbidden` | the token lacks the scope, the developer is suspended, or the developer does not own the resource |
+    | 404 | `not_found` | no such resource, version, submission, upload or request (or not visible to this developer) |
+    | 409 | `version_exists` | `id@version` was already submitted and is not re-submittable |
+    | 409 | `id_taken` | the resource id belongs to another developer (or to a built-in resource) |
+    | 409 | `invalid_state` | the operation is not allowed in the current state (e.g. yanking a yanked version) |
+    | 409 | `upload_incomplete` | submitting an upload whose object is missing or whose size/checksum differs |
+    | 409 | `request_unavailable` | claiming a request that is not open, or releasing one you have not claimed |
+    | 413 | `too_large` | declared artifact size over the limit (50 MB), or a JSON body over 1 MB |
+    | 422 | `validation_error` | the body is well-formed JSON but a field is invalid (`hint` names the field) |
+    | 426 | `api_version_unsupported` | unsupported `X-Tapaworker-Api` |
+    | 429 | `rate_limited` | over 60 requests/minute per token, or over 20 uploads/day per developer (`Retry-After` set) |
+    | 500 | `internal` | unexpected server error |
+    | 503 | `unavailable` | the registry is temporarily unavailable (`Retry-After` may be set) |
+
+    **Identifiers.** Resource ids in this API are the manifest ids (`^[a-z][a-z0-9-]{2,62}$`, e.g.
+    `weather-tool`). Versions are SemVer 2.0 without build metadata.
+
+    **Visibility.** A developer sees every version of the resources they own, in any state. Other
+    developers' resources are visible only through published, deprecated and yanked versions; search
+    returns published versions only.
+
+    **Publishing flow.** (1) `POST /v1/uploads` with the artifact's size and SHA-256 returns a URL and the
+    exact headers to `PUT` the bytes with (a presigned S3 URL in production; the local upload route in
+    development). The client sends those headers verbatim plus `Content-Length`, and never sends its
+    Bearer token to that URL. (2) `POST /v1/submissions` with the `upload_id` starts server-side
+    validation. (3) The client polls `GET /v1/submissions/{id}` until `state` is no longer `uploaded` or
+    `validating`. Submission states are described in `lifecycle.md`.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: https://api.tapaworker.in/registry
+    description: production
+  - url: https://staging-api.tapaworker.in/registry
+    description: staging
+  - url: http://localhost:8004/registry
+    description: local development (Hub)
+security:
+  - developerToken: []
+tags:
+  - name: identity
+  - name: publishing
+  - name: resources
+  - name: requests
+
+paths:
+  /v1/whoami:
+    get:
+      operationId: whoami
+      tags: [identity]
+      summary: Who the token belongs to, its scopes and the caller's limits.
+      description: Needs any valid token (no particular scope). The CLI calls it to verify a token at login.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+      responses:
+        "200":
+          description: The developer and token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Whoami" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/uploads:
+    post:
+      operationId: createUpload
+      tags: [publishing]
+      summary: Reserve an upload and get a URL to PUT the artifact to.
+      description: |
+        Scope `registry:publish`. The returned URL expires after 15 minutes and accepts exactly `size`
+        bytes whose SHA-256 is `sha256` (S3 enforces both through the signed `Content-Length` and
+        `x-amz-checksum-sha256`). Counts toward the 20 uploads/day limit. Fails early with `id_taken`
+        or `version_exists` so nothing is uploaded in vain.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUploadRequest" }
+      responses:
+        "201":
+          description: The upload slot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Upload" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/uploads/{upload_id}/blob:
+    put:
+      operationId: putUploadBlob
+      tags: [publishing]
+      summary: Local upload route (development and tests only).
+      description: |
+        Served only when the registry stores artifacts locally instead of in S3; production returns 404.
+        Clients never build this URL themselves: `POST /v1/uploads` returns it (with a `sig` query
+        parameter) as `url`. It behaves like the presigned S3 PUT: it needs no Bearer token, checks
+        `Content-Length` and `x-amz-checksum-sha256` against the reservation, and answers 200 with an
+        empty body.
+      security: []
+      parameters:
+        - name: upload_id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/UploadId" }
+        - name: sig
+          in: query
+          required: true
+          schema: { type: string }
+        - name: x-amz-checksum-sha256
+          in: header
+          required: true
+          description: Base64 of the raw 32-byte SHA-256 of the body.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: { type: string, contentMediaType: application/gzip }
+      responses:
+        "200": { description: Stored. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+
+  /v1/submissions:
+    post:
+      operationId: createSubmission
+      tags: [publishing]
+      summary: Submit an uploaded artifact for validation and review.
+      description: |
+        Scope `registry:publish`. The server checks that the object exists with the declared size and
+        checksum (`upload_incomplete` otherwise), then queues validation; the submission starts in
+        `uploaded` and moves to `validating`. Submitting the same `upload_id` twice returns the existing
+        submission (200) instead of creating a second one. `request_id` links the submission to a
+        claimed resource request.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSubmissionRequest" }
+      responses:
+        "200":
+          description: This upload was already submitted; the existing submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "201":
+          description: The new submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      operationId: listSubmissions
+      tags: [publishing]
+      summary: The caller's submissions, newest first.
+      description: Scope `registry:read`. Only the caller's own submissions are ever returned (`mine=1` is the default and the only supported value).
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: mine
+          in: query
+          schema: { type: string, enum: ["1"], default: "1" }
+        - name: resource_id
+          in: query
+          schema: { $ref: "#/components/schemas/ResourceId" }
+        - name: version
+          in: query
+          schema: { $ref: "#/components/schemas/Version" }
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/SubmissionState" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of submissions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/submissions/{submission_id}:
+    get:
+      operationId: getSubmission
+      tags: [publishing]
+      summary: One of the caller's submissions, with the validation report when there is one.
+      description: Scope `registry:read`. Another developer's submission is `not_found`.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: submission_id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/SubmissionId" }
+      responses:
+        "200":
+          description: The submission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/resources/{resource_id}:
+    get:
+      operationId: getResource
+      tags: [resources]
+      summary: A resource's details.
+      description: Scope `registry:read`. Visible when the caller owns it or it has a published, deprecated or yanked version.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/ResourceIdPath"
+      responses:
+        "200":
+          description: The resource.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Resource" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/resources/{resource_id}/versions:
+    get:
+      operationId: listVersions
+      tags: [resources]
+      summary: A resource's versions, newest (highest SemVer) first.
+      description: Scope `registry:read`. Owners see every version that passed upload (any state); others see published, deprecated and yanked versions.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/ResourceIdPath"
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VersionList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/resources/{resource_id}/versions/{version}:
+    get:
+      operationId: getVersion
+      tags: [resources]
+      summary: One version.
+      description: Scope `registry:read`. Same visibility as the list.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/ResourceIdPath"
+        - $ref: "#/components/parameters/VersionPath"
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceVersion" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/resources/{resource_id}/versions/{version}/yank:
+    post:
+      operationId: yankVersion
+      tags: [resources]
+      summary: Yank a version (owner only). Irreversible.
+      description: |
+        Scope `registry:yank`, and the caller must own the resource. Allowed from `approved`, `published`
+        and `deprecated`. Installs of the version stop working at once (the platform deletes the
+        deployment alias), and the version can never be installed again. The version number stays used.
+        Yanking a yanked version is `invalid_state`.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/ResourceIdPath"
+        - $ref: "#/components/parameters/VersionPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/YankRequest" }
+      responses:
+        "200":
+          description: The version, now `yanked`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceVersion" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/resources/{resource_id}/versions/{version}/deprecate:
+    post:
+      operationId: deprecateVersion
+      tags: [resources]
+      summary: Deprecate a published version (owner only).
+      description: |
+        Scope `registry:publish`, and the caller must own the resource. Allowed from `published` only.
+        Existing installs keep working; the version disappears from search and automatic picking.
+        `replacement` (a version of the same resource that is published) is shown to installers.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/ResourceIdPath"
+        - $ref: "#/components/parameters/VersionPath"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeprecateRequest" }
+      responses:
+        "200":
+          description: The version, now `deprecated`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceVersion" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/search:
+    get:
+      operationId: search
+      tags: [resources]
+      summary: Search published code resources.
+      description: Scope `registry:read`. Returns the newest published version of each matching resource.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        "200":
+          description: Matches, best first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResults" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/requests:
+    get:
+      operationId: listRequests
+      tags: [requests]
+      summary: Missing-resource requests developers can build.
+      description: Scope `registry:read`. `status=open` (default) lists unclaimed requests; `status=mine` lists the caller's claimed and submitted ones.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, mine], default: open }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of requests.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RequestList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/requests/{request_id}:
+    get:
+      operationId: getRequest
+      tags: [requests]
+      summary: One request, with its specification.
+      description: Scope `registry:read`. Visible when open, or claimed by the caller.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/RequestIdPath"
+      responses:
+        "200":
+          description: The request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/requests/{request_id}/claim:
+    post:
+      operationId: claimRequest
+      tags: [requests]
+      summary: Claim an open request for 14 days.
+      description: Scope `requests:claim`. Only `open` requests (or expired claims) can be claimed; otherwise `request_unavailable`. Claiming a request the caller already holds returns it unchanged.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/RequestIdPath"
+      responses:
+        "200":
+          description: The request, now `claimed` by the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/requests/{request_id}/release:
+    post:
+      operationId: releaseRequest
+      tags: [requests]
+      summary: Give a claimed request back.
+      description: Scope `requests:claim`. Only the claimant can release, and only while `claimed`; otherwise `request_unavailable`.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - $ref: "#/components/parameters/RequestIdPath"
+      responses:
+        "200":
+          description: The request, `open` again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "426": { $ref: "#/components/responses/ApiVersionUnsupported" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+components:
+  securitySchemes:
+    developerToken:
+      type: http
+      scheme: bearer
+      bearerFormat: "twp_<8 id>_<43 secret>"
+
+  parameters:
+    ApiVersion:
+      name: X-Tapaworker-Api
+      in: header
+      required: false
+      description: API version the client speaks. Missing means `1`; unsupported values get 426.
+      schema: { type: string, enum: ["1"], default: "1" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the previous page.
+      schema: { type: string, maxLength: 200 }
+    ResourceIdPath:
+      name: resource_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ResourceId" }
+    VersionPath:
+      name: version
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Version" }
+    RequestIdPath:
+      name: request_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/RequestId" }
+
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing, malformed, unknown, expired or revoked token (`unauthorized`).
+      headers:
+        WWW-Authenticate: { schema: { type: string } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: Missing scope, suspended developer, or not the owner (`forbidden`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Not found or not visible (`not_found`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: "`version_exists`, `id_taken`, `invalid_state`, `upload_incomplete` or `request_unavailable`."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooLarge:
+      description: Over a size limit (`too_large`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ValidationError:
+      description: A field is invalid (`validation_error`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ApiVersionUnsupported:
+      description: Unsupported `X-Tapaworker-Api` (`api_version_unsupported`).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    RateLimited:
+      description: Over the request or upload rate (`rate_limited`).
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer, minimum: 1 }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+            message: { type: string }
+            hint: { type: string }
+
+    ResourceId:
+      type: string
+      pattern: "^[a-z][a-z0-9-]{2,62}$"
+    Version:
+      type: string
+      description: SemVer 2.0 without build metadata.
+      pattern: "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$"
+    Sha256Hex:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+    UploadId:
+      type: string
+      pattern: "^upl_[A-Za-z0-9]{8,40}$"
+    SubmissionId:
+      type: string
+      pattern: "^sub_[A-Za-z0-9]{8,40}$"
+    RequestId:
+      type: string
+      pattern: "^req_[A-Za-z0-9]{4,40}$"
+    Timestamp:
+      type: string
+      format: date-time
+
+    Scope:
+      type: string
+      enum: [registry:read, registry:publish, registry:yank, requests:claim]
+
+    Whoami:
+      type: object
+      required: [developer, token, env, api_version, limits]
+      properties:
+        developer:
+          type: object
+          required: [id, email, name, status]
+          properties:
+            id: { type: string, pattern: "^dev_[A-Za-z0-9]{4,40}$" }
+            email: { type: string, format: email }
+            name: { type: string }
+            status: { type: string, enum: [active, suspended] }
+        token:
+          type: object
+          required: [id, scopes, expires_at]
+          description: Never contains the secret.
+          properties:
+            id: { type: string, description: "The public part, `twp_<8 id>`.", pattern: "^twp_[A-Za-z0-9]{8}$" }
+            name: { type: [string, "null"] }
+            scopes:
+              type: array
+              items: { $ref: "#/components/schemas/Scope" }
+            created_at: { $ref: "#/components/schemas/Timestamp" }
+            expires_at: { $ref: "#/components/schemas/Timestamp" }
+        env:
+          type: string
+          enum: [prod, staging, dev]
+        api_version: { type: integer, const: 1 }
+        limits:
+          type: object
+          required: [max_artifact_bytes]
+          properties:
+            max_artifact_bytes: { type: integer, description: "52428800 (50 MB)" }
+            requests_per_minute: { type: integer }
+            uploads_per_day: { type: integer }
+            uploads_remaining_today: { type: integer }
+
+    CreateUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [resource_id, version, size, sha256]
+      properties:
+        resource_id: { $ref: "#/components/schemas/ResourceId" }
+        version: { $ref: "#/components/schemas/Version" }
+        size: { type: integer, minimum: 1, maximum: 52428800, description: Exact artifact size in bytes. }
+        sha256: { $ref: "#/components/schemas/Sha256Hex" }
+        request_id: { $ref: "#/components/schemas/RequestId" }
+
+    Upload:
+      type: object
+      required: [upload_id, url, method, headers, expires_at]
+      properties:
+        upload_id: { $ref: "#/components/schemas/UploadId" }
+        url: { type: string, format: uri, description: "Where to PUT the bytes. Never send the Bearer token here." }
+        method: { type: string, const: PUT }
+        headers:
+          type: object
+          description: Headers to send verbatim with the PUT (e.g. `Content-Type`, `x-amz-checksum-sha256`). The client adds `Content-Length`.
+          additionalProperties: { type: string }
+        expires_at: { $ref: "#/components/schemas/Timestamp" }
+        max_bytes: { type: integer }
+
+    CreateSubmissionRequest:
+      type: object
+      additionalProperties: false
+      required: [upload_id]
+      properties:
+        upload_id: { $ref: "#/components/schemas/UploadId" }
+        notes: { type: string, maxLength: 4000, description: Notes for the reviewer (what changed, how to test). }
+        request_id: { $ref: "#/components/schemas/RequestId" }
+
+    SubmissionState:
+      type: string
+      description: See lifecycle.md. `approved`/`published`/`deprecated`/`yanked` mirror the version's registry state after review.
+      enum: [uploaded, validating, validation_failed, in_review, changes_requested, approved, published, deprecated, yanked]
+
+    ReportCheck:
+      type: object
+      required: [name, status]
+      properties:
+        section: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [passed, failed, warning, skipped] }
+        message: { type: string }
+        code: { type: string, description: Stable code for failed checks (e.g. `permission_not_supported_yet`). }
+
+    ValidationReport:
+      type: object
+      description: The server-side validation report (static checks plus the conformance suite run against the deployed candidate).
+      required: [result, checks]
+      properties:
+        result: { type: string, enum: [passed, failed] }
+        summary:
+          type: object
+          properties:
+            passed: { type: integer }
+            failed: { type: integer }
+            warnings: { type: integer }
+            skipped: { type: integer }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/ReportCheck" }
+        developer_test_results:
+          description: The `test-results.json` shipped in the artifact, as reported by the developer (not re-run).
+          type: [object, "null"]
+
+    Submission:
+      type: object
+      required: [id, resource_id, version, state, created_at, updated_at]
+      properties:
+        id: { $ref: "#/components/schemas/SubmissionId" }
+        resource_id: { $ref: "#/components/schemas/ResourceId" }
+        version: { $ref: "#/components/schemas/Version" }
+        state: { $ref: "#/components/schemas/SubmissionState" }
+        request_id: { oneOf: [{ $ref: "#/components/schemas/RequestId" }, { type: "null" }] }
+        notes: { type: [string, "null"] }
+        content_digest: { type: [string, "null"], pattern: "^sha256:[0-9a-f]{64}$" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
+        error:
+          description: Why validation failed, when `state` is `validation_failed`.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+        report:
+          oneOf: [{ $ref: "#/components/schemas/ValidationReport" }, { type: "null" }]
+        review:
+          description: The reviewer's decision and notes (reviewer identity is not disclosed).
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, changes_requested] }
+                notes: { type: [string, "null"] }
+                decided_at: { $ref: "#/components/schemas/Timestamp" }
+
+    SubmissionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Submission" }
+        next_cursor: { type: [string, "null"] }
+
+    RegistryState:
+      type: string
+      description: The version's state. Owners can also see versions still in submission states.
+      enum: [uploaded, validating, validation_failed, in_review, changes_requested, approved, published, deprecated, yanked]
+
+    ActionSummary:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        side_effects: { type: string }
+        risk_level: { type: string }
+        requires_approval: { type: boolean }
+        permissions:
+          type: array
+          items: { type: string }
+
+    ResourceVersion:
+      type: object
+      required: [resource_id, version, state]
+      properties:
+        resource_id: { $ref: "#/components/schemas/ResourceId" }
+        version: { $ref: "#/components/schemas/Version" }
+        state: { $ref: "#/components/schemas/RegistryState" }
+        type: { type: string, description: "Manifest resource type (tool, integration, ...)." }
+        runtime: { type: [string, "null"], description: "`python3.12` or `node22`." }
+        content_digest: { type: [string, "null"] }
+        permissions:
+          type: array
+          items: { type: string }
+        network_allow:
+          type: array
+          items: { type: string }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/ActionSummary" }
+        submission_id: { oneOf: [{ $ref: "#/components/schemas/SubmissionId" }, { type: "null" }] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        approved_at: { type: [string, "null"], format: date-time }
+        published_at: { type: [string, "null"], format: date-time }
+        deprecated:
+          oneOf:
+            - type: "null"
+            - type: object
+              properties:
+                replacement: { type: [string, "null"] }
+                message: { type: [string, "null"] }
+                at: { $ref: "#/components/schemas/Timestamp" }
+        yanked:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+                at: { $ref: "#/components/schemas/Timestamp" }
+
+    VersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ResourceVersion" }
+
+    Resource:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: "#/components/schemas/ResourceId" }
+        name: { type: string }
+        description: { type: string }
+        type: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        owner:
+          type: object
+          properties:
+            developer_id: { type: string }
+            name: { type: string }
+        owned_by_you: { type: boolean }
+        latest_published: { oneOf: [{ $ref: "#/components/schemas/Version" }, { type: "null" }] }
+        latest_version: { oneOf: [{ $ref: "#/components/schemas/Version" }, { type: "null" }], description: "Highest visible version in any state." }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+
+    SearchHit:
+      type: object
+      required: [id, version, name]
+      properties:
+        id: { $ref: "#/components/schemas/ResourceId" }
+        version: { $ref: "#/components/schemas/Version" }
+        name: { type: string }
+        description: { type: string }
+        type: { type: string }
+        score: { type: number }
+
+    SearchResults:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }
+
+    YankRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    DeprecateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        replacement: { $ref: "#/components/schemas/Version" }
+        message: { type: string, maxLength: 500 }
+
+    ResourceRequest:
+      type: object
+      required: [id, title, status]
+      properties:
+        id: { $ref: "#/components/schemas/RequestId" }
+        title: { type: string }
+        spec_md: { type: string, description: What to build (Markdown). }
+        criteria:
+          type: array
+          description: Acceptance criteria.
+          items: { type: string }
+        suggested_type: { type: [string, "null"] }
+        status: { type: string, enum: [open, claimed, submitted, closed] }
+        claimed_by_you: { type: boolean }
+        claim_expires_at: { type: [string, "null"], format: date-time }
+        submission_id: { oneOf: [{ $ref: "#/components/schemas/SubmissionId" }, { type: "null" }] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+
+    RequestList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ResourceRequest" }
+        next_cursor: { type: [string, "null"] }

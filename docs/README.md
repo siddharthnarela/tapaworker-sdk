@@ -19,11 +19,12 @@ Build **resources** (tools, integrations, AI skills, workflows, data connectors 
 | [Packaging](packaging.md) | The `.tapaworker.tgz` artifact, reproducible builds, verification |
 | [Troubleshooting](troubleshooting.md) | Error codes and fixes |
 | [CLI reference](cli-reference.md) | Every command and option |
+| [Publishing](publishing.md) | Log in, publish, follow review, deprecate and yank; how your code runs on the platform |
 | [From a missing resource to a published one](missing-resources.md) | How a gap in TapAworker Admin becomes a resource request, and how it gets filled |
-| [What's coming](whats-coming.md) | Registry, publishing, review, distribution, runtime |
+| [What's coming](whats-coming.md) | What the registry and runtime support today, and what comes next |
 
 ## Reference
 
 - [Resource specification](../spec/SPEC.md): the normative contract (manifest, `tapaworker.invoke/1`, runner protocol)
-- [Permissions vocabulary](../spec/permissions.yaml) · [Error codes](../spec/error-codes.yaml) · [Artifact format](../spec/artifact.md) · [Lifecycle](../spec/lifecycle.md) · [Versioning](../spec/versioning.md)
+- [Permissions vocabulary](../spec/permissions.yaml) · [Error codes](../spec/error-codes.yaml) · [Artifact format](../spec/artifact.md) · [Lifecycle](../spec/lifecycle.md) · [Registry API](../spec/registry-api.yaml) · [Versioning](../spec/versioning.md)
 - [GitHub Action](../actions/resource-action/README.md) · [Repository templates](../repo-templates/README.md)

@@ -1,5 +1,5 @@
 name: TapAworker resource
-description: Validate, test, build and package a TapAworker resource (TypeScript or Python), then publish it to the staging channel once the registry is available.
+description: Validate, test, build and package a TapAworker resource (TypeScript or Python), then optionally submit it to the TapAworker registry (staging or production) for review.
 author: TapAworker
 branding:
   icon: package
@@ -10,7 +10,7 @@ inputs:
     description: Folder that holds tapaworker.resource.yaml.
     default: "."
   cli-version:
-    description: Version of @tapaworker/cli to install (pinned; bump deliberately).
+    description: Version of @tapaworker/cli to install (pinned; bump deliberately). Publishing needs 0.2.0 or later.
     default: "0.1.0"
   node-version:
     description: Node.js version used to run the CLI. A TypeScript resource's runtime.version wins when set.
@@ -25,13 +25,13 @@ inputs:
     description: Fail when a security check could not run (for example pip-audit unavailable), instead of only on block findings.
     default: "true"
   publish:
-    description: Publish the artifact (true/false). Until the registry launches this reports "registry not available yet" and does not fail.
+    description: Submit the artifact to the registry for validation and review (true/false).
     default: "false"
   channel:
-    description: Release channel for publish.
+    description: Which registry to submit to, staging (https://staging-api.tapaworker.in/registry) or production (https://api.tapaworker.in/registry).
     default: "staging"
   registry-token:
-    description: Registry token (pass a secret). Only used by publish.
+    description: Developer token (twp_..., pass a secret) with the registry:publish scope. Only used by publish; passed as TAPAWORKER_TOKEN, never stored.
     default: ""
   upload-artifact:
     description: Upload the .tapaworker.tgz and reports as a workflow artifact.
@@ -54,8 +54,11 @@ outputs:
     description: Path of the standard test report (tapaworker.test-report/1).
     value: ${{ steps.test.outputs.report }}
   published:
-    description: "true, false (not requested) or unavailable (registry not available yet)."
+    description: "submitted (accepted for validation and review), false (not requested) or unavailable (cli-version older than 0.2.0)."
     value: ${{ steps.publish.outputs.published || 'false' }}
+  submission-id:
+    description: The registry submission id (sub_...) when published is submitted; follow it with `tapaworker status`.
+    value: ${{ steps.publish.outputs.submission-id }}
 
 runs:
   using: composite
@@ -203,20 +206,29 @@ runs:
         ARTIFACT: ${{ steps.package.outputs.artifact }}
       run: |
         set -uo pipefail
-        if [ -n "$TAPAWORKER_TOKEN" ]; then
-          printf '%s' "$TAPAWORKER_TOKEN" | tapaworker login --token-stdin >/dev/null
+        case "$CHANNEL" in
+          staging|production) ;;
+          *) echo "::error::channel must be staging or production, not '$CHANNEL'"; exit 64 ;;
+        esac
+        if [ -z "$TAPAWORKER_TOKEN" ]; then
+          echo "::error::publish needs registry-token (a developer token with the registry:publish scope)"; exit 1
         fi
+        # TAPAWORKER_TOKEN is read by the CLI directly: no login, nothing stored on the runner.
+        # --channel picks the registry: staging -> the `staging` profile, production -> the default one.
         artifact_rel="dist/$(basename "$ARTIFACT")"
         tapaworker publish "$artifact_rel" --channel "$CHANNEL" --json > "$RUNNER_TEMP/publish.json"
         code=$?
         if [ $code -eq 0 ]; then
-          echo "published=true" >> "$GITHUB_OUTPUT"
-          echo "| publish | released to \`$CHANNEL\` |" >> "$GITHUB_STEP_SUMMARY"
+          read -r sub state < <(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log((j.submission&&j.submission.id)||"", (j.submission&&j.submission.state)||"")' "$RUNNER_TEMP/publish.json")
+          echo "published=submitted" >> "$GITHUB_OUTPUT"
+          echo "submission-id=$sub" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Submitted::$sub ($state) on the $CHANNEL registry. Follow it with: tapaworker status $sub"
+          echo "| publish | submitted to the \`$CHANNEL\` registry: \`$sub\` ($state); a TapAworker reviewer approves it |" >> "$GITHUB_STEP_SUMMARY"
         elif [ $code -eq 2 ] && grep -q '"registry_unavailable"' "$RUNNER_TEMP/publish.json"; then
-          # Gate: the registry does not exist yet. Say so plainly; do not fail and do not claim success.
-          echo "::notice title=Publish skipped::Registry not available yet. The artifact was built and uploaded, but nothing was published to '$CHANNEL'."
+          # cli-version older than 0.2.0: that CLI cannot publish. Say so; do not fail and do not claim success.
+          echo "::notice title=Publish skipped::@tapaworker/cli ${{ inputs.cli-version }} cannot publish; set cli-version to 0.2.0 or later."
           echo "published=unavailable" >> "$GITHUB_OUTPUT"
-          echo "| publish | **skipped: registry not available yet** |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| publish | **skipped: cli-version ${{ inputs.cli-version }} cannot publish (needs 0.2.0+)** |" >> "$GITHUB_STEP_SUMMARY"
         else
           cat "$RUNNER_TEMP/publish.json" || true
           echo "::error::tapaworker publish failed (exit $code)"

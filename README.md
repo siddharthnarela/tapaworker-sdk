@@ -42,7 +42,7 @@ tapaworker package    # dist/weather-now-0.1.0.tapaworker.tgz
 - [Quickstart](docs/quickstart.md) · [Concepts](docs/concepts.md) · [CLI reference](docs/cli-reference.md)
 - [TypeScript SDK](docs/sdk-typescript.md) · [Python SDK](docs/sdk-python.md)
 - [Testing](docs/testing.md) · [Security](docs/security.md) · [Packaging](docs/packaging.md) · [Troubleshooting](docs/troubleshooting.md)
-- [From a missing resource to a published one](docs/missing-resources.md) · [What's coming](docs/whats-coming.md)
+- [Publishing](docs/publishing.md) · [From a missing resource to a published one](docs/missing-resources.md) · [What's coming](docs/whats-coming.md)
 
 ## Security model in one paragraph
 
@@ -50,7 +50,19 @@ Resource code is treated as untrusted. A resource reaches the network only throu
 
 ## Status
 
-The developer toolkit (spec 1.0, both SDKs, the CLI, the security checker) is usable today for building, testing and packaging resources. The registry, review and hosted runtime are not available yet. `tapaworker publish` says so and exits with code 2. See [What's coming](docs/whats-coming.md).
+The developer toolkit (spec 1.0, both SDKs, the CLI, the security checker) builds, tests and packages resources, and since 0.2.0 the CLI publishes them to the TapAworker registry (invite-only). See [What's coming](docs/whats-coming.md) for what the registry supports today.
+
+## Publishing
+
+TapAworker staff invite you and give you a developer token. Then:
+
+```bash
+tapaworker login --token                      # verified with the registry, stored in the OS keychain
+tapaworker package && tapaworker publish --wait
+tapaworker status <sub_id>                    # validation report and the reviewer's decision
+```
+
+The registry re-runs every check in a sandbox, runs the conformance suite against your deployed function, and a TapAworker reviewer approves it. This release accepts Python 3.12 and Node.js 22 code resources with `internet.*` permissions. The full guide: [docs/publishing.md](docs/publishing.md); the API: [spec/registry-api.yaml](spec/registry-api.yaml).
 
 ## Contributing
 

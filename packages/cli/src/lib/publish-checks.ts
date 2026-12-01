@@ -1,0 +1,167 @@
+/**
+ * Local checks `tapaworker publish` runs on an artifact before uploading it. They repeat the cheap part of what
+ * the registry checks (spec/artifact.md "Verification by the registry", plus the rules of this registry
+ * release), so a mistake is reported in a second instead of after an upload and a server-side validation run.
+ * The registry runs every check again (and more) in its sandbox; passing here guarantees nothing.
+ */
+import { createHash } from "node:crypto";
+import { basename } from "node:path";
+import { gunzipSync } from "node:zlib";
+
+export const MAX_ARTIFACT_BYTES = 50 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 250 * 1024 * 1024;
+const MAX_FILES = 5000;
+/** Runtimes the registry deploys in this release (AWS Lambda python3.12 and nodejs22.x). */
+const SUPPORTED_RUNTIMES: Record<string, string[]> = { python: ["3.12"], typescript: ["22"] };
+/** Platform tool names are `<id with - as _>__<action>`; the platform limits them to 64 characters. */
+const MAX_TOOL_NAME = 64;
+
+export interface PublishCheck {
+  name: string;
+  ok: boolean;
+  code?: string;
+  message: string;
+}
+
+export interface ArtifactInfo {
+  id: string;
+  version: string;
+  size: number;
+  sha256: string;
+  contentDigest: string | undefined;
+  manifest: Record<string, unknown> | undefined;
+  checks: PublishCheck[];
+}
+
+const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+
+interface Member {
+  path: string;
+  type: string;
+  data: Buffer;
+}
+
+function readMembers(tgz: Buffer): Member[] {
+  const tar = gunzipSync(tgz, { maxOutputLength: MAX_UNPACKED_BYTES + 1024 * 1024 });
+  const out: Member[] = [];
+  for (let off = 0; off + 512 <= tar.length; ) {
+    const h = tar.subarray(off, off + 512);
+    if (h.every((b) => b === 0)) break;
+    const str = (s: number, l: number) => h.subarray(s, s + l).toString("utf8").replace(/\0.*$/s, "");
+    const size = parseInt(str(124, 12).trim() || "0", 8);
+    const prefix = str(345, 155);
+    const path = prefix ? `${prefix}/${str(0, 100)}` : str(0, 100);
+    const type = String.fromCharCode(h[156] ?? 48);
+    out.push({ path, type: type === "\0" ? "0" : type, data: Buffer.from(tar.subarray(off + 512, off + 512 + size)) });
+    off += 512 + Math.ceil(size / 512) * 512;
+    if (out.length > MAX_FILES) break;
+  }
+  return out;
+}
+
+/** Inspect an artifact and run the local publish checks. Never throws for a bad artifact: failures are checks. */
+export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
+  const checks: PublishCheck[] = [];
+  const add = (name: string, ok: boolean, message: string, code?: string) => checks.push({ name, ok, message, ...(code ? { code } : {}) });
+  const info: ArtifactInfo = { id: "", version: "", size: bytes.length, sha256: sha256(bytes), contentDigest: undefined, manifest: undefined, checks };
+
+  add("size", bytes.length > 0 && bytes.length <= MAX_ARTIFACT_BYTES, `${bytes.length} bytes (limit ${MAX_ARTIFACT_BYTES})`, bytes.length > MAX_ARTIFACT_BYTES ? "too_large" : undefined);
+
+  let members: Member[];
+  try {
+    members = readMembers(bytes);
+  } catch (err) {
+    add("archive", false, `not a readable .tar.gz: ${(err as Error).message}`, "artifact_invalid");
+    return info;
+  }
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const lower = new Set<string>();
+  let unpacked = 0;
+  for (const m of members) {
+    unpacked += m.data.length;
+    if (m.path.startsWith("/") || m.path.includes("\\") || m.path.split("/").some((p) => p === ".." || p === "." || p === "")) problems.push(`unsafe path ${JSON.stringify(m.path)}`);
+    if (m.type !== "0" && m.type !== "5") problems.push(`${m.path} is not a regular file (type ${m.type})`);
+    if (seen.has(m.path)) problems.push(`duplicate member ${m.path}`);
+    if (lower.has(m.path.toLowerCase()) && !seen.has(m.path)) problems.push(`case collision on ${m.path}`);
+    seen.add(m.path);
+    lower.add(m.path.toLowerCase());
+  }
+  if (members.length > MAX_FILES) problems.push(`more than ${MAX_FILES} files`);
+  if (unpacked > MAX_UNPACKED_BYTES) problems.push(`unpacks to more than ${MAX_UNPACKED_BYTES} bytes`);
+  add("archive", problems.length === 0, problems.length ? problems.slice(0, 3).join("; ") : `${members.length} files`, problems.length ? "artifact_invalid" : undefined);
+  const files = new Map(members.filter((m) => m.type === "0").map((m) => [m.path, m.data]));
+
+  // manifest.json
+  const manifestRaw = files.get("manifest.json");
+  let manifest: Record<string, unknown> | undefined;
+  try {
+    manifest = manifestRaw ? (JSON.parse(manifestRaw.toString("utf8")) as Record<string, unknown>) : undefined;
+  } catch {
+    manifest = undefined;
+  }
+  add("manifest.json", Boolean(manifest), manifest ? "present" : "missing or not JSON (build it with `tapaworker package`)", manifest ? undefined : "artifact_invalid");
+  if (!manifest) return info;
+  info.manifest = manifest;
+  info.id = String(manifest.id ?? "");
+  info.version = String(manifest.version ?? "");
+  const expectedName = `${info.id}-${info.version}.tapaworker.tgz`;
+  add("file name", basename(file) === expectedName, basename(file) === expectedName ? expectedName : `expected ${expectedName}, got ${basename(file)}`, basename(file) === expectedName ? undefined : "artifact_name_mismatch");
+  add("no signature.json", !files.has("signature.json"), files.has("signature.json") ? "signature.json is added by the platform; builds must not include it" : "ok", files.has("signature.json") ? "artifact_invalid" : undefined);
+
+  // checksums + content digest
+  const sums = files.get("checksums.sha256")?.toString("utf8");
+  if (!sums) add("checksums", false, "checksums.sha256 is missing", "checksum_mismatch");
+  else {
+    const bad: string[] = [];
+    const listed = new Map<string, string>();
+    for (const line of sums.split("\n").filter(Boolean)) {
+      const m = /^([0-9a-f]{64}) {2}(.+)$/.exec(line);
+      if (!m) {
+        bad.push(`bad line ${JSON.stringify(line.slice(0, 40))}`);
+        continue;
+      }
+      listed.set(m[2]!, m[1]!);
+    }
+    for (const [p, data] of files) {
+      if (p === "checksums.sha256" || p === "signature.json") continue;
+      const want = listed.get(p);
+      if (!want) bad.push(`${p} is not listed`);
+      else if (want !== sha256(data)) bad.push(`${p} does not match`);
+    }
+    for (const p of listed.keys()) if (!files.has(p)) bad.push(`${p} is listed but missing`);
+    add("checksums", bad.length === 0, bad.length ? bad.slice(0, 3).join("; ") : `${listed.size} files match`, bad.length ? "checksum_mismatch" : undefined);
+    const byPath = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+    const lines = [...listed.entries()].filter(([p]) => p !== "manifest.json").sort(([a], [b]) => byPath(a, b)).map(([p, h]) => `${h}  ${p}`);
+    const digest = "sha256:" + sha256(lines.join("\n") + "\n");
+    const declared = (manifest.artifact as { content_digest?: string } | undefined)?.content_digest;
+    info.contentDigest = declared;
+    add("content digest", declared === digest, declared === digest ? digest : `manifest says ${String(declared)}, computed ${digest}`, declared === digest ? undefined : "content_digest_mismatch");
+  }
+
+  // test report
+  let result: string | undefined;
+  try {
+    result = (JSON.parse(files.get("test-results.json")?.toString("utf8") ?? "null") as { result?: string } | null)?.result;
+  } catch {
+    result = undefined;
+  }
+  add("test report", result === "READY_FOR_REVIEW", result ? `test-results.json says ${result}` : "test-results.json is missing", result === "READY_FOR_REVIEW" ? undefined : "not_ready");
+
+  // Rules of this registry release.
+  const runtime = manifest.runtime as { language?: string; version?: string } | undefined;
+  if (!runtime) add("runtime", false, "content-only resources (no runtime) cannot be published through the registry yet", "runtime_not_supported");
+  else {
+    const ok = (SUPPORTED_RUNTIMES[runtime.language ?? ""] ?? []).includes(String(runtime.version));
+    add("runtime", ok, ok ? `${runtime.language} ${runtime.version}` : `${runtime.language} ${runtime.version} is not supported; the registry runs Python 3.12 and Node.js 22`, ok ? undefined : "runtime_not_supported");
+  }
+  const perms = (manifest.permissions as string[] | undefined) ?? [];
+  const unsupported = perms.filter((p) => !p.startsWith("internet."));
+  add("permissions", unsupported.length === 0, unsupported.length ? `${unsupported.join(", ")}: only internet.* permissions are supported in this release` : perms.length ? perms.join(", ") : "none", unsupported.length ? "permission_not_supported_yet" : undefined);
+  const deps = (manifest.dependencies as { resources?: unknown[] } | undefined)?.resources ?? [];
+  add("resource dependencies", deps.length === 0, deps.length ? "dependencies.resources is not supported in this release" : "none", deps.length ? "permission_not_supported_yet" : undefined);
+  const actions = (manifest.actions as Array<{ id?: string }> | undefined) ?? [];
+  const long = actions.map((a) => `${info.id.replace(/-/g, "_")}__${a.id ?? ""}`).filter((n) => n.length > MAX_TOOL_NAME);
+  add("tool names", long.length === 0, long.length ? `${long[0]} is longer than ${MAX_TOOL_NAME} characters; shorten the id or action id` : `${actions.length} actions`, long.length ? "tool_name_too_long" : undefined);
+  return info;
+}

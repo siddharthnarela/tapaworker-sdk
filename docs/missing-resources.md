@@ -59,13 +59,13 @@ Today, staff add the new resource to Silo and enter it in the gap's **Filled by*
 - If no rebuild reports the gap any more, it resolves itself, and the blocked client requests move on to staffing.
 - If some still report it, the gap stays open, and the detail view shows which requests still see it and why. Usually the new resource covers only part of the duty, so the next version needs another action.
 
-## 6. What changes when the registry opens
+## 6. Requests for developers
 
-The steps above are the same once the developer registry is live, but steps 4 and 5 meet in the middle:
+Staff can turn a gap into a **resource request** in Admin (**Turn into request**): a specification, acceptance criteria and a suggested resource type. Invited developers then see it in the CLI:
 
-1. `tapaworker publish dist/<id>-<version>.tapaworker.tgz --channel staging` uploads the artifact for review (status `submitted`).
-2. The platform validates it automatically, then a reviewer reviews it.
-3. Once approved, it is released to `staging`, and the platform links it to the gap it fills.
-4. The recheck runs automatically when a matching resource is published to `production`.
+1. `tapaworker requests list` and `tapaworker requests show <req_id>` show open requests.
+2. `tapaworker requests claim <req_id>` reserves it for 14 days (`release` gives it back).
+3. `tapaworker publish --request <req_id> --wait` links the submission to the request (status `submitted`).
+4. The registry validates it, and a reviewer approves it. Approval closes the request and fills the gap with `id@version`, the same as a staff fill in step 5.
 
-Until then, the `publish` step in the [GitHub Action](../actions/resource-action/README.md) reports "registry not available yet" instead of pretending to publish. See [What's coming](whats-coming.md).
+See [Publishing](publishing.md) for the whole flow.

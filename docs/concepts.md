@@ -101,17 +101,17 @@ During local development, the CLI and the test harnesses read non-secret values 
 ## Lifecycle
 
 ```
-draft → submitted → validating → pending_review → approved → published → deprecated
-                         └→ validation_failed          (suspended / revoked by the platform)
+uploaded → validating → in_review → approved → published → deprecated
+               └→ validation_failed    └→ changes_requested         (yanked: withdrawn everywhere)
 ```
 
 1. **Build locally**: `tapaworker create`, `dev`, `test`, `package`.
-2. **Submit**: the artifact is frozen; `id@version` can never change again.
-3. **Validation**: the platform verifies the artifact, re-runs the manifest rules, the conformance suite, secret and dependency scanning, and your tests in a clean sandbox.
-4. **Review**: a human reviews it. Review depth depends on the highest-risk permission and action.
-5. **Publish**: the artifact is signed and released to a channel, `staging` first and then `production`.
+2. **Publish**: `tapaworker publish` uploads the artifact; `id@version` can never change again.
+3. **Validation**: the registry verifies the artifact, re-runs the manifest rules and the security scan in a sandbox, deploys the code as an isolated function and runs the platform conformance suite against it.
+4. **Review**: one TapAworker reviewer (never the submitter) approves it or requests changes. Approved versions can be tried in TapAworker's own workspaces.
+5. **Published**: workspaces can install it; each workspace Owner approves its permissions and domains first.
 
-Details are in [`spec/lifecycle.md`](../spec/lifecycle.md). The registry and review steps are not open yet; see [What's coming](whats-coming.md).
+Details are in [`spec/lifecycle.md`](../spec/lifecycle.md) and the [publishing guide](publishing.md).
 
 ## Versioning
 
@@ -123,7 +123,7 @@ Resources use semver, and the registry enforces what each kind of bump may chang
 | Minor `1.2.x → 1.3.0` | Additive: new actions, new optional input fields, new output fields, new optional configuration |
 | Major `1.x → 2.0.0` | Anything else: removed or renamed actions, stricter input, removed output fields, new required configuration, higher risk or side effects |
 
-A published `id@version` is immutable. Workspaces install a range (default `^<major>.0.0`) and receive the newest compatible version in their channel.
+A published `id@version` is immutable. Workspaces install a range (default `^<major>.0.0`) and receive the newest compatible published version.
 
 The specification, manifest format and protocols are versioned separately; see [`spec/versioning.md`](../spec/versioning.md).
 

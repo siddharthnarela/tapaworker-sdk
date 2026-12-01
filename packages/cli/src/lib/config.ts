@@ -4,8 +4,22 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { CliError } from "./ui.js";
 
-export const DEFAULT_BASE_URL = "https://api.tapaworker.in";
+/** The registry API (spec/registry-api.yaml). Paths such as /v1/whoami are relative to it. */
+export const DEFAULT_BASE_URL = "https://api.tapaworker.in/registry";
+export const STAGING_BASE_URL = "https://staging-api.tapaworker.in/registry";
 export const DEFAULT_PROFILE = "default";
+export const STAGING_PROFILE = "staging";
+
+/** Base URLs written by CLI 0.1.x (before the registry existed), mapped to their 0.2.0 values. */
+const LEGACY_BASE_URLS: Record<string, string> = {
+  "https://api.tapaworker.in": DEFAULT_BASE_URL,
+  "https://staging-api.tapaworker.in": STAGING_BASE_URL,
+};
+
+/** Rewrite a 0.1.x default base URL to the registry URL; other URLs are returned unchanged. */
+export function migrateBaseUrl(url: string): string {
+  return LEGACY_BASE_URLS[url.replace(/\/+$/, "")] ?? url;
+}
 
 export interface Profile {
   base_url: string;
@@ -37,14 +51,19 @@ export function ensureConfigDir(): string {
 const file = () => join(configDir(), "config.json");
 
 export function readConfig(): CliConfig {
-  const base: CliConfig = { current_profile: DEFAULT_PROFILE, profiles: { [DEFAULT_PROFILE]: { base_url: DEFAULT_BASE_URL } } };
+  const base: CliConfig = {
+    current_profile: DEFAULT_PROFILE,
+    profiles: { [DEFAULT_PROFILE]: { base_url: DEFAULT_BASE_URL }, [STAGING_PROFILE]: { base_url: STAGING_BASE_URL } },
+  };
   if (!existsSync(file())) return base;
   try {
     const parsed = JSON.parse(readFileSync(file(), "utf8")) as Partial<CliConfig>;
-    return {
-      current_profile: parsed.current_profile ?? DEFAULT_PROFILE,
-      profiles: { ...base.profiles, ...(parsed.profiles ?? {}) },
-    };
+    const profiles: Record<string, Profile> = { ...base.profiles };
+    for (const [name, p] of Object.entries(parsed.profiles ?? {})) {
+      // Auto-migrate the 0.1.x defaults; the file is rewritten the next time the config is saved.
+      profiles[name] = { ...p, base_url: migrateBaseUrl(p.base_url) };
+    }
+    return { current_profile: parsed.current_profile ?? DEFAULT_PROFILE, profiles };
   } catch (err) {
     throw new CliError(`Cannot read ${file()}: ${(err as Error).message}`, { hint: "Fix or delete the file, then run `tapaworker configure` again." });
   }
@@ -73,7 +92,8 @@ export function activeProfile(explicit?: string): { name: string; profile: Profi
   const cfg = readConfig();
   const name = explicit ?? process.env.TAPAWORKER_PROFILE ?? cfg.current_profile;
   const profile = cfg.profiles[name] ?? { base_url: DEFAULT_BASE_URL };
-  return { name, profile: { ...profile, base_url: process.env.TAPAWORKER_BASE_URL ?? profile.base_url } };
+  const override = process.env.TAPAWORKER_BASE_URL;
+  return { name, profile: { ...profile, base_url: override ? migrateBaseUrl(override.replace(/\/+$/, "")) : profile.base_url } };
 }
 
 export function validateBaseUrl(raw: string): string {
@@ -81,7 +101,7 @@ export function validateBaseUrl(raw: string): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new CliError(`"${raw}" is not a valid URL`, { hint: "Use a full URL such as https://api.tapaworker.in" });
+    throw new CliError(`"${raw}" is not a valid URL`, { hint: `Use a full URL such as ${DEFAULT_BASE_URL}` });
   }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {

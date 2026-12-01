@@ -92,4 +92,4 @@ Real network calls are blocked in tests. Mark a test with `@pytest.mark.tapawork
 
 ## Conformance
 
-`spec/conformance/` holds the fixtures every SDK must pass. `tapaworker test` runs the generic ones against your resource (malformed JSON, unknown actions, missing context, permission checks...). This repository's CI also runs the full suite against both SDKs with one harness (`npm run test:conformance`), so a TypeScript resource and a Python resource behave identically on the wire.
+`spec/conformance/` holds the fixtures every SDK must pass. `tapaworker test` runs the generic ones against your resource (malformed JSON, unknown actions, missing context, permission checks...). This repository's CI also runs the full suite against both SDKs with one harness (`npm run test:conformance`), so a TypeScript resource and a Python resource behave identically on the wire. The registry runs the same suite against your deployed function; `customRunnerTarget` in `@tapaworker/testing` lets you point it at any runner reached through an async function (see the package README).
