@@ -93,7 +93,7 @@ jobs:
           python -m build packages/python-testing --outdir dist/
       - name: Check the distributions (metadata, README rendering) and install them in a clean venv
         run: |
-          python -m pip install twine==6.1.0
+          python -m pip install twine==7.0.0
           python -m twine check --strict dist/*
           python -m venv "$RUNNER_TEMP/clean"
           "$RUNNER_TEMP/clean/bin/python" -m pip install dist/*.whl
