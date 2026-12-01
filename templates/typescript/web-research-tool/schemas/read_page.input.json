@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": { "type": "string", "minLength": 10, "maxLength": 2000, "description": "https URL of a Wikipedia article." },
+    "max_chars": { "type": "integer", "minimum": 200, "maximum": 50000, "default": 8000, "description": "Truncate the text to this many characters." }
+  },
+  "required": ["url"],
+  "additionalProperties": false
+}

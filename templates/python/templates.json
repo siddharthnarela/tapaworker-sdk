@@ -1,0 +1,21 @@
+{
+  "language": "python",
+  "placeholders": {
+    "resource_id": "Resource id, ^[a-z][a-z0-9-]{2,62}$",
+    "resource_name": "Human-readable name",
+    "author_name": "Author or organisation"
+  },
+  "render_rules": "Replace exactly the tokens {{resource_id}}, {{resource_name}} and {{author_name}} in every text file. Leave every other {{ ... }} untouched (workflow templates such as {{ input.name }}). Copy dotfiles (.gitignore, .env.example).",
+  "templates": [
+    {"name": "basic-tool", "type": "tool", "description": "Pure-computation tool with Pydantic models (text analysis)"},
+    {"name": "http-api-tool", "type": "tool", "description": "Keyless public HTTP API (Open-Meteo weather) via ctx.fetch"},
+    {"name": "api-integration", "type": "integration", "description": "API-key integration (GitHub issues): secrets, read and write actions"},
+    {"name": "oauth-integration", "type": "integration", "description": "OAuth 2.0 integration (Google Calendar) with idempotent booking"},
+    {"name": "ai-skill", "type": "skill", "description": "Skill: SKILL.md instructions plus scoring and knowledge-search actions"},
+    {"name": "workflow", "type": "workflow", "description": "Workflow steps over local actions and another registry resource"},
+    {"name": "data-connector", "type": "data_connector", "description": "REST data connector (list/get/search) in plain JSON Schema style"},
+    {"name": "database-connector", "type": "data_connector", "description": "Read-only SQL connector for PostgreSQL and SQLite"},
+    {"name": "knowledge-processor", "type": "knowledge_processor", "description": "Heading-aware Markdown/text chunker for the knowledge base"},
+    {"name": "web-research-tool", "type": "tool", "description": "Web research on Wikipedia with safe dynamic hosts and redirect checks"}
+  ]
+}

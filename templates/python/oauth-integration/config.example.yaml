@@ -1,0 +1,2 @@
+# Non-secret configuration for local runs (copy to config.yaml).
+calendar_id: primary

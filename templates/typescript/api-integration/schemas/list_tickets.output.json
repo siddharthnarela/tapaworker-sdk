@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tickets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "subject": { "type": "string" },
+          "status": { "type": "string" },
+          "priority": { "type": "string" },
+          "requester_email": { "type": "string" },
+          "created_at": { "type": "string" }
+        },
+        "required": ["id", "subject", "status", "priority", "requester_email", "created_at"],
+        "additionalProperties": false
+      }
+    },
+    "count": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["tickets", "count"],
+  "additionalProperties": false
+}

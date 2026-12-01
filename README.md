@@ -1,22 +1,63 @@
 # TapAworker SDK
 
-Build capabilities ("resources") for TapAworker Workers in **TypeScript** or **Python**, with one CLI: `tapaworker`.
+[![ci](https://github.com/tapaworker/tapaworker-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/tapaworker/tapaworker-sdk/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![spec 1.0](https://img.shields.io/badge/spec-1.0-informational)](spec/SPEC.md)
 
-This repository holds the public developer toolkit:
+Build capabilities ("**resources**") for TapAworker **Workers**, the AI employees businesses hire on TapAworker. Write them in **TypeScript** or **Python**, and use one CLI, `tapaworker`, for both.
+
+A resource is a tool, an integration, an AI skill, a workflow, a data connector or a knowledge processor. It declares what it can do in a manifest (`tapaworker.resource.yaml`): its actions with JSON Schemas, its permissions from a fixed vocabulary, the hosts it may call (there is no internet by default), and the configuration and secrets it needs. The SDKs enforce that contract locally, in exactly the way the platform will in production.
+
+```bash
+npm install --global @tapaworker/cli
+tapaworker create --language python --template http-api-tool --name "Weather now" --install
+cd weather-now
+tapaworker dev        # playground at http://localhost:4799
+tapaworker test       # READY FOR REVIEW / NOT READY
+tapaworker package    # dist/weather-now-0.1.0.tapaworker.tgz
+```
+
+> Pre-release: the packages are not on npm or PyPI yet. Use them from a clone of this repository, as described in the [quickstart](docs/quickstart.md).
+
+## What is in this repository
 
 | Path | What |
 |---|---|
-| `spec/` | The universal resource specification: `tapaworker.resource.yaml` manifest schema, invocation protocol, lifecycle and versioning rules |
-| `packages/manifest` | `@tapaworker/manifest`: manifest schema + validator (TypeScript) |
-| `packages/resource-sdk` | `@tapaworker/resource-sdk`: build resources in TypeScript |
-| `packages/testing` | `@tapaworker/testing`: test helpers for TypeScript resources |
-| `packages/cli` | `@tapaworker/cli`: the `tapaworker` command |
-| `packages/python-sdk` | `tapaworker-resource-sdk` (PyPI, import `tapaworker`): build resources in Python |
-| `packages/python-testing` | `tapaworker-testing` (PyPI): test helpers for Python resources |
-| `templates/` | Starter projects for both languages |
-| `examples/` | Complete example resources |
-| `docs/` | Guides and references |
+| [`spec/`](spec/) | The resource specification: manifest schema, `tapaworker.invoke/1` protocol, permissions, error codes, artifact format, lifecycle, versioning, conformance fixtures |
+| [`packages/cli`](packages/cli) | `@tapaworker/cli`: the `tapaworker` command |
+| [`packages/resource-sdk`](packages/resource-sdk) | `@tapaworker/resource-sdk`: build resources in TypeScript |
+| [`packages/testing`](packages/testing) | `@tapaworker/testing`: invoke helpers, fake fetch, conformance runner, test report |
+| [`packages/manifest`](packages/manifest) | `@tapaworker/manifest`: manifest loader and validator |
+| [`packages/security`](packages/security) | `@tapaworker/security`: secret scanning, dependency audits, static analysis, manifest risk review |
+| [`packages/python-sdk`](packages/python-sdk) | `tapaworker-resource-sdk` (import `tapaworker`): build resources in Python |
+| [`packages/python-testing`](packages/python-testing) | `tapaworker-testing`: pytest plugin, fakes, conformance, review report |
+| [`templates/`](templates/) | Starter projects for `tapaworker create`, in both languages (10 each) |
+| [`examples/`](examples/) | Complete, tested resources: currency tool, page summariser, REST integration, workflow |
+| [`actions/resource-action`](actions/resource-action) | GitHub Action: validate, test, build, package, publish (`tapaworker/resource-action`) |
+| [`repo-templates/`](repo-templates/) | GitHub repository templates for resource authors |
+| [`docs/`](docs/) | Guides and references |
 
-The TapAworker platform (registry, review, runtime) is separate; using published resources requires a TapAworker account and permissions.
+## Documentation
 
-Licensed under Apache-2.0.
+- [Quickstart](docs/quickstart.md) · [Concepts](docs/concepts.md) · [CLI reference](docs/cli-reference.md)
+- [TypeScript SDK](docs/sdk-typescript.md) · [Python SDK](docs/sdk-python.md)
+- [Testing](docs/testing.md) · [Security](docs/security.md) · [Packaging](docs/packaging.md) · [Troubleshooting](docs/troubleshooting.md)
+- [From a missing resource to a published one](docs/missing-resources.md) · [What's coming](docs/whats-coming.md)
+
+## Security model in one paragraph
+
+Resource code is treated as untrusted. A resource reaches the network only through `ctx.fetch`, which allows https only, allowlisted hosts only, methods permitted by its `internet.*` permission, and re-checks every redirect. It reads secrets only through `ctx.secrets`, and those values are redacted from logs, errors and output. `tapaworker test` blocks hard-coded secrets, dangerous APIs (`eval`, subprocesses, raw sockets) and risky manifests. On the platform, resources will run on AWS Lambda behind an egress allowlist, with KMS-encrypted secrets resolved per invocation, and with human review for high-risk permissions. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Status
+
+The developer toolkit (spec 1.0, both SDKs, the CLI, the security checker) is usable today for building, testing and packaging resources. The registry, review and hosted runtime are not available yet. `tapaworker publish` says so and exits with code 2. See [What's coming](docs/whats-coming.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, changesets and the release process, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Using published resources on the TapAworker platform requires a TapAworker account and the workspace permissions to install them.
+
+## License
+
+[Apache-2.0](LICENSE)

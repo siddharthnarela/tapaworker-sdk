@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "latitude": { "type": "number", "minimum": -90, "maximum": 90, "description": "Latitude in decimal degrees." },
+    "longitude": { "type": "number", "minimum": -180, "maximum": 180, "description": "Longitude in decimal degrees." },
+    "units": { "type": "string", "enum": ["metric", "imperial"], "description": "metric (°C, km/h) or imperial (°F, mph). Default: the default_units setting." }
+  },
+  "required": ["latitude", "longitude"],
+  "additionalProperties": false
+}

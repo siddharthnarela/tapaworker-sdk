@@ -1,0 +1,27 @@
+schema_version: "1.0"
+id: postgres-reader
+name: Postgres reader
+description: Runs parameterised read-only queries against a workspace's PostgreSQL database.
+version: 0.3.0
+type: data_connector
+author: {name: Example Co}
+license: MIT
+runtime: {language: python, version: "3.12", entry: src/resource.py}
+permissions: [database.read]
+configuration:
+  required:
+    - {key: dsn, description: "postgresql:// connection string for a read-only user", secret: true}
+  optional:
+    - {key: max_rows, description: "Row cap per query", default: "500"}
+auth: {type: basic}
+actions:
+  - id: list
+    name: List tables
+    description: Lists the tables the configured user can read.
+    input_schema: {type: object, properties: {}}
+    output_schema: {type: object, properties: {tables: {type: array, items: {type: string}}}, required: [tables]}
+    permissions: [database.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false

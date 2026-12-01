@@ -1,0 +1,2 @@
+# Optional settings for local runs (tapaworker dev / invoke). Copy to config.yaml.
+max_sentences: 3

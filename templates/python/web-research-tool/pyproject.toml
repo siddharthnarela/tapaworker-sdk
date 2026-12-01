@@ -1,0 +1,15 @@
+# Project tooling. Runtime dependencies live in requirements.txt (bundled into the artifact).
+[project]
+name = "{{resource_id}}"
+version = "0.1.0"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+dev = ["tapaworker-testing>=0.1,<0.2", "pytest>=8"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

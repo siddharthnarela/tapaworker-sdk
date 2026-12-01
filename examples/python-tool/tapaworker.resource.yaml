@@ -1,0 +1,62 @@
+schema_version: "1.0"
+id: page-summary
+name: Web page summary
+description: Fetches a web page from an allowed documentation site and returns its title, meta description and a short extractive summary. Use it when a caller shares a link and wants to know what the page says.
+version: 1.0.0
+type: tool
+author:
+  name: TapAworker Examples
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read]
+network:
+  # Only these hosts can be fetched; anything else fails with PERMISSION_DENIED, locally and on the platform.
+  allow: ["*.wikipedia.org", docs.python.org, example.com]
+configuration:
+  optional:
+    - key: max_sentences
+      description: Sentences in the summary when the caller does not say (1-10).
+      default: 3
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  memory_mb: 256
+actions:
+  - id: summarize_page
+    name: Summarize page
+    description: Downloads one HTML page (https only, allowed hosts only) and returns its title, description, word count and the first sentences of its main text.
+    input_schema:
+      type: object
+      properties:
+        url: {type: string, pattern: "^https://", maxLength: 2000, description: Page to summarise.}
+        max_sentences: {type: integer, minimum: 1, maximum: 10}
+      required: [url]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        url: {type: string}
+        title: {type: string}
+        description: {type: [string, "null"]}
+        summary: {type: string}
+        word_count: {type: integer}
+      required: [url, title, description, summary, word_count]
+      additionalProperties: false
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 15
+    examples:
+      - name: Wikipedia article
+        input: {url: "https://en.wikipedia.org/wiki/Currency", max_sentences: 2}
+tests:
+  directory: tests
+metadata:
+  categories: [research]
+  tags: [web, summary, html]

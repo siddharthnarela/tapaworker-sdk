@@ -1,0 +1,17 @@
+{
+  "name": "describe",
+  "description": "describe returns the resolved manifest of the project.",
+  "target": "any",
+  "request": {
+    "protocol": "tapaworker.describe/1"
+  },
+  "expect": {
+    "protocol": "tapaworker.describe/1",
+    "status": "ok",
+    "manifest": {
+      "id": "$RESOURCE_ID",
+      "version": "$RESOURCE_VERSION"
+    },
+    "inline_schemas": true
+  }
+}

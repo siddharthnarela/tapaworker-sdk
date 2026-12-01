@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "Place name, e.g. Mumbai.",
+      "maxLength": 100,
+      "minLength": 2,
+      "title": "Name",
+      "type": "string"
+    },
+    "limit": {
+      "default": 5,
+      "description": "Maximum number of places.",
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "language": {
+      "default": "en",
+      "description": "Language of the place names.",
+      "pattern": "^[a-z]{2}$",
+      "title": "Language",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "GeocodeInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

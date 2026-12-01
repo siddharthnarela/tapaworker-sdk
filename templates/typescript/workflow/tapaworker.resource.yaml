@@ -1,0 +1,97 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Normalises a new lead, looks it up in the CRM through another resource, and composes a personal greeting for the Worker to use.
+version: 0.1.0
+type: workflow
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: []
+configuration:
+  optional:
+    - key: default_country_code
+      description: Country calling code for phone numbers written without one, e.g. +91.
+      default: "+91"
+dependencies:
+  file: package.json
+  resources:
+    - {id: crm-lookup, version: "^1.2.0"}
+execution:
+  timeout_seconds: 30
+  memory_mb: 128
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: run
+    name: Run lead intake
+    description: Runs the whole lead intake workflow for one lead and returns the greeting to use. Call it when a new lead arrives.
+    input_schema: schemas/run.input.json
+    output_schema: schemas/run.output.json
+    permissions: []
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: New lead
+        input: {name: "  asha rao ", phone: "098765 43210"}
+  - id: normalise_lead
+    name: Normalise lead
+    description: Trims and capitalises the name and converts the phone number to E.164 using the default country code.
+    input_schema: schemas/normalise_lead.input.json
+    output_schema: schemas/normalise_lead.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Indian mobile with a leading zero
+        input: {name: "  asha rao ", phone: "098765 43210", country_code: "+91"}
+        output: {name: Asha Rao, first_name: Asha, phone: "+919876543210"}
+  - id: compose_greeting
+    name: Compose greeting
+    description: Builds a greeting with the contact's first name, welcoming back known contacts.
+    input_schema: schemas/compose_greeting.input.json
+    output_schema: schemas/compose_greeting.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Known contact
+        input: {first_name: Asha, fallback_name: Asha Rao, known: true}
+        output: {greeting: "Welcome back, Asha! How can we help today?", known_contact: true}
+      - name: CRM lookup failed
+        input: {first_name: null, fallback_name: Asha, known: null}
+        output: {greeting: "Hi Asha, thanks for reaching out! How can we help?", known_contact: false}
+steps:
+  - id: normalise
+    uses: action:normalise_lead
+    with:
+      name: "{{ input.name }}"
+      phone: "{{ input.phone }}"
+      country_code: "{{ config.default_country_code }}"
+  - id: lookup
+    uses: crm-lookup@^1.2.0#find_contact
+    with:
+      phone: "{{ steps.normalise.output.phone }}"
+    on_error: continue
+  - id: greet
+    uses: action:compose_greeting
+    with:
+      first_name: "{{ steps.lookup.output.first_name }}"
+      fallback_name: "{{ steps.normalise.output.first_name }}"
+      known: "{{ steps.lookup.output.found }}"
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [sales]
+  tags: [workflow, leads, crm]

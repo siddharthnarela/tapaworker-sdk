@@ -1,0 +1,50 @@
+# Versioning and compatibility
+
+These things carry versions, and each changes independently.
+
+| What | Where | Current |
+|---|---|---|
+| This specification | `spec/VERSION` | `1.0.0` |
+| Manifest format | `schema_version` in every manifest | `"1.0"` |
+| Invocation protocol | `protocol` in requests and responses | `tapaworker.invoke/1` |
+| Describe protocol | `protocol` | `tapaworker.describe/1` |
+| A resource | `version` in its manifest (semver) | per resource |
+
+## The specification (`spec/VERSION`)
+
+Semver:
+
+- **Patch**: clarifications, more conformance fixtures, documentation fixes. No validator behaviour changes for valid manifests.
+- **Minor**: additive changes. New optional manifest fields, new permissions in the vocabulary, new error-code `details`, new optional request/context fields. The manifest `schema_version` gets a new minor (`"1.1"`).
+- **Major**: removing or changing the meaning of a field, permission or error code. This needs a new manifest major (`"2.0"`) and/or a new protocol version (`tapaworker.invoke/2`).
+
+SDKs declare which spec version they implement (`tapaworker.SPEC_VERSION` in Python, `SPEC_VERSION` in TypeScript).
+
+## Manifest `schema_version`
+
+- A validator for spec `X.Y` accepts every `schema_version` `"X.0"` … `"X.Y"`. Any other value fails with `unsupported_schema_version` before schema validation.
+- Manifests declare the **lowest** version that contains every feature they use. The CLI never rewrites `schema_version` silently. `tapaworker migrate` (future) upgrades explicitly.
+- A minor `schema_version` only adds optional fields. A `"1.0"` manifest is therefore always a valid `"1.1"` manifest, with the same meaning.
+- The platform keeps accepting every `schema_version` of the current major, and at least the previous major for 12 months after a new major ships.
+
+## Protocols
+
+- Implementations MUST ignore unknown fields in requests and responses within the same protocol version. This lets the platform add optional context fields (as a spec minor) without breaking deployed resources.
+- The platform sends the highest protocol version that the resource's SDK supports. The SDK version is recorded in the artifact (`provenance.json` / `test-results.json`).
+- Error codes are closed within a protocol version. New codes need a new protocol version. Until then, new failure modes use the closest existing code plus `details`.
+
+## Permissions vocabulary
+
+- Adding a permission: spec minor.
+- Changing a permission's `risk` or `implies`: spec minor (it affects review, not existing manifests).
+- Removing or renaming a permission: spec major. Old names stay accepted as aliases for the deprecation window.
+
+## Resource versions
+
+Resource versions follow semver, and the registry enforces it. See the "Semver obligations" section of [lifecycle.md](lifecycle.md). Dependency ranges (`dependencies.resources[].version`, workflow `uses`) use the npm-style subset in SPEC.md §2.6. A range without an upper bound, such as `>=1.0.0` or `*`, gets a warning, because a new major can break the dependent resource.
+
+## SDK compatibility
+
+- `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
+- Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
+- Supported language versions: Python 3.11, 3.12, 3.13; Node.js 20, 22. A language version is dropped only in an SDK major release, and no earlier than six months after the upstream end of life.

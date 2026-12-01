@@ -1,0 +1,14 @@
+{
+  "name": "malformed-json",
+  "description": "Unparseable stdin still yields a response.",
+  "target": "any",
+  "raw_stdin": "{this is not json",
+  "expect": {
+    "status": "error",
+    "error": {
+      "code": "INVALID_INPUT",
+      "retryable": false
+    },
+    "invocation_id": "unknown"
+  }
+}

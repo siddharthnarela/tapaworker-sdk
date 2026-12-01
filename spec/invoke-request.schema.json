@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tapaworker.in/schemas/resource/1.0/invoke-request.schema.json",
+  "title": "tapaworker.invoke/1 request",
+  "description": "One invocation of one resource action. Sent by the platform runtime (or the CLI / test harness locally) on the runner's stdin. Unknown fields are ignored so the platform can add fields within protocol version 1.",
+  "type": "object",
+  "required": ["protocol", "invocation_id", "resource", "action", "input", "context"],
+  "properties": {
+    "protocol": {"description": "Protocol identifier.", "const": "tapaworker.invoke/1"},
+    "invocation_id": {"description": "Unique id of this invocation (echoed in the response; used for idempotency and tracing).", "type": "string", "minLength": 1, "maxLength": 128},
+    "resource": {
+      "description": "The resource being invoked. The runner rejects a request whose id differs from its manifest (NOT_FOUND).",
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{2,62}$"},
+        "version": {"type": "string", "minLength": 1}
+      }
+    },
+    "action": {"description": "Action id to run.", "type": "string", "minLength": 1, "maxLength": 64},
+    "input": {"description": "Action input; validated against the action's input_schema by the SDK (INVALID_INPUT on mismatch)."},
+    "context": {
+      "description": "Who is calling and under which constraints.",
+      "type": "object",
+      "required": ["workspace_id", "worker_id", "permissions", "locale", "timezone", "deadline_ms", "trace_id", "env"],
+      "properties": {
+        "workspace_id": {"description": "The client company (tenant) the Worker belongs to.", "type": "string", "minLength": 1},
+        "department_id": {"description": "Department inside the workspace, if any.", "type": ["string", "null"]},
+        "worker_id": {"description": "The Worker making the call.", "type": "string", "minLength": 1},
+        "unit_id": {"description": "Deployed Worker unit (blueprint instance), if any.", "type": ["string", "null"]},
+        "task_id": {"description": "Task the Worker is executing, if any.", "type": ["string", "null"]},
+        "call_id": {"description": "Phone/chat call this happens in, if any.", "type": ["string", "null"]},
+        "objective_id": {"description": "Objective the Worker is pursuing, if any.", "type": ["string", "null"]},
+        "permissions": {"description": "Permissions the workspace GRANTED to this resource. Implied permissions (permissions.yaml `implies`) are added by the SDK.", "type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "locale": {"description": "BCP 47 locale, e.g. en-IN.", "type": "string", "minLength": 2},
+        "timezone": {"description": "IANA timezone, e.g. Asia/Kolkata.", "type": "string", "minLength": 1},
+        "deadline_ms": {"description": "Absolute deadline as Unix epoch milliseconds. The SDK stops the action at min(deadline, now + action timeout) with TIMEOUT.", "type": "integer", "minimum": 0},
+        "trace_id": {"description": "Distributed trace id; include it in upstream requests and logs.", "type": "string", "minLength": 1},
+        "env": {"description": "Where the invocation runs.", "enum": ["local", "staging", "prod"]}
+      }
+    },
+    "config": {
+      "description": "Non-secret configuration values supplied by the workspace (keys from manifest configuration where secret is false).",
+      "type": "object",
+      "default": {}
+    },
+    "secrets": {
+      "description": "Secret values (keys from manifest configuration where secret is true, plus oauth_access_token for oauth2). Injected by the runtime; never logged; redacted from logs, errors and output.",
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "default": {}
+    }
+  }
+}

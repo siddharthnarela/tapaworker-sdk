@@ -1,0 +1,34 @@
+# Ruff settings for every Python package, template and example in this repository.
+# A package may extend this with its own [tool.ruff] section (`extend = "../../ruff.toml"`).
+target-version = "py311"
+line-length = 120
+extend-exclude = [
+  "**/_spec",
+  "**/_conformance",
+  "packages/security/test/fixtures",
+  "node_modules",
+  "*.md",   # code samples in docs are illustrative; keep them readable rather than formatter-exact
+]
+
+[lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "B",        # bugbear
+  "UP",       # pyupgrade
+  "S",        # bandit (security)
+  "SIM",      # simplify
+  "RUF",      # ruff-specific
+]
+ignore = [
+  "E501",     # line length is handled by the formatter
+  "RUF012",   # mutable class defaults are common in pydantic models
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S108"]   # asserts and fake credentials are fine in tests
+"**/conftest.py" = ["S101"]
+
+[format]
+quote-style = "double"

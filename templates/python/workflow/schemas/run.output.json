@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "greeting": {
+      "title": "Greeting",
+      "type": "string"
+    },
+    "phone": {
+      "title": "Phone",
+      "type": "string"
+    },
+    "known_customer": {
+      "title": "Known Customer",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "greeting",
+    "phone",
+    "known_customer"
+  ],
+  "title": "RunOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@tapaworker-examples/currency-converter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example TapAworker tool: currency conversion through ctx.fetch and a network allowlist",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "tapaworker test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tapaworker/resource-sdk": "0.1.0"
+  },
+  "devDependencies": {
+    "@tapaworker/cli": "0.1.0",
+    "@tapaworker/testing": "0.1.0"
+  }
+}

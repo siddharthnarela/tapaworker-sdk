@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "repository": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "owner/name; default: configuration.",
+      "title": "Repository"
+    },
+    "state": {
+      "default": "open",
+      "enum": [
+        "open",
+        "closed",
+        "all"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "limit": {
+      "default": 10,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    }
+  },
+  "title": "ListIssuesInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

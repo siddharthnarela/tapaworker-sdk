@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "Document": {
+      "properties": {
+        "content": {
+          "maxLength": 5000000,
+          "title": "Content",
+          "type": "string"
+        },
+        "encoding": {
+          "default": "utf-8",
+          "enum": [
+            "utf-8",
+            "base64"
+          ],
+          "title": "Encoding",
+          "type": "string"
+        },
+        "mime_type": {
+          "pattern": "^[a-z]+/[a-z0-9.+-]+$",
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "source_uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Uri"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "content",
+        "mime_type"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "Options": {
+      "additionalProperties": false,
+      "properties": {
+        "max_chars": {
+          "default": 1200,
+          "description": "Maximum characters per chunk.",
+          "maximum": 8000,
+          "minimum": 200,
+          "title": "Max Chars",
+          "type": "integer"
+        },
+        "overlap": {
+          "default": 100,
+          "description": "Characters repeated between pieces of an oversized block.",
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Overlap",
+          "type": "integer"
+        }
+      },
+      "title": "Options",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "document": {
+      "$ref": "#/$defs/Document"
+    },
+    "options": {
+      "$ref": "#/$defs/Options"
+    }
+  },
+  "required": [
+    "document"
+  ],
+  "title": "ProcessInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

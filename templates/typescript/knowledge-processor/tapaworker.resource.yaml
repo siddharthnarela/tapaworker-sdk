@@ -1,0 +1,50 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Splits Markdown, plain-text and HTML documents into heading-aware chunks with document metadata for the knowledge base.
+version: 0.1.0
+type: knowledge_processor
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+accepts: [text/plain, text/markdown, text/html]
+produces: [chunks, metadata]
+permissions: []
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 60
+  memory_mb: 512
+actions:
+  - id: process
+    name: Process document
+    description: Splits one document into heading-aware chunks and returns its title, headings and counts.
+    input_schema: schemas/process.input.json
+    output_schema: schemas/process.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Small Markdown policy
+        input:
+          document:
+            content: "# Refunds\n\nRefunds take 5-7 business days.\n\n## Exceptions\n\nGift cards are not refundable."
+            mime_type: text/markdown
+        output:
+          chunks:
+            - {id: chunk_0000, text: "# Refunds\n\nRefunds take 5-7 business days.", index: 0, start: 0, end: 42, metadata: {heading: Refunds}}
+            - {id: chunk_0001, text: "## Exceptions\n\nGift cards are not refundable.", index: 1, start: 44, end: 89, metadata: {heading: Exceptions}}
+          metadata: {title: Refunds, mime_type: text/markdown, characters: 89, words: 13, headings: [Refunds, Exceptions], chunk_count: 2}
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [knowledge]
+  tags: [chunking, markdown, html, knowledge-base]

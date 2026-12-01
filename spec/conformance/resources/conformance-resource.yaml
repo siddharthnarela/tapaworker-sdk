@@ -1,0 +1,122 @@
+# The conformance resource, language-neutral part. Each SDK implements these actions with exactly the behaviour
+# described in conformance/README.md. A language copy (resources/<language>/tapaworker.resource.yaml) is this file
+# plus a `runtime` block (and, for TypeScript, `dependencies.file: package.json`).
+schema_version: "1.0"
+id: conformance-resource
+name: Conformance resource
+description: Exercises every rule of the tapaworker.invoke/1 protocol for SDK conformance testing.
+version: 1.0.0
+type: tool
+author: {name: TapAworker}
+license: Apache-2.0
+permissions: [internet.read]
+network:
+  allow: [allowed.example.com, "*.example.net"]
+configuration:
+  required:
+    - {key: greeting, description: "Greeting returned by echo"}
+  optional:
+    - {key: api_token, description: "Secret used by use_secret and crash", secret: true}
+execution: {timeout_seconds: 30}
+actions:
+  - id: echo
+    name: Echo
+    description: Repeats the message and returns it with its length and the configured greeting.
+    input_schema:
+      type: object
+      properties:
+        message: {type: string, minLength: 1, maxLength: 1000}
+        repeat: {type: integer, minimum: 1, maximum: 5, default: 1}
+      required: [message]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties: {message: {type: string}, length: {type: integer}, greeting: {type: string}}
+      required: [message, length, greeting]
+      additionalProperties: false
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Twice
+        input: {message: hi, repeat: 2}
+        output: {message: hi hi, length: 5, greeting: Hello}
+  - id: fail
+    name: Fail
+    description: Raises the requested error code with the given message.
+    input_schema:
+      type: object
+      properties:
+        code: {enum: [INVALID_INPUT, PERMISSION_DENIED, CONFIG_MISSING, UNAUTHORIZED, NOT_FOUND, RATE_LIMITED, UPSTREAM_ERROR, TIMEOUT, INTERNAL]}
+        message: {type: string}
+      required: [code, message]
+      additionalProperties: false
+    output_schema: {type: object}
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: bad_output
+    name: Bad output
+    description: Returns output that violates its own output schema.
+    input_schema: {type: object, additionalProperties: false}
+    output_schema: {type: object, properties: {ok: {type: boolean}}, required: [ok]}
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: sleep
+    name: Sleep
+    description: Sleeps for the given number of milliseconds, then returns.
+    input_schema:
+      type: object
+      properties: {ms: {type: integer, minimum: 0, maximum: 10000}}
+      required: [ms]
+      additionalProperties: false
+    output_schema: {type: object, properties: {slept_ms: {type: integer}}, required: [slept_ms]}
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    timeout_seconds: 1
+  - id: use_secret
+    name: Use secret
+    description: Logs and returns the api_token secret, which the SDK must redact.
+    input_schema: {type: object, additionalProperties: false}
+    output_schema: {type: object, properties: {echo: {type: string}}, required: [echo]}
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: crash
+    name: Crash
+    description: Raises an unhandled exception whose message contains the api_token secret.
+    input_schema: {type: object, additionalProperties: false}
+    output_schema: {type: object}
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: fetch
+    name: Fetch
+    description: Requests the URL with ctx.fetch and returns the HTTP status.
+    input_schema:
+      type: object
+      properties:
+        url: {type: string}
+        method: {enum: [GET, POST], default: GET}
+      required: [url]
+      additionalProperties: false
+    output_schema: {type: object, properties: {status: {type: integer}}, required: [status]}
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false

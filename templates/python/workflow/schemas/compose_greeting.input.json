@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "first_name": {
+      "title": "First Name",
+      "type": "string"
+    },
+    "phone": {
+      "title": "Phone",
+      "type": "string"
+    },
+    "known_customer": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Known Customer"
+    },
+    "crm_first_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Crm First Name"
+    }
+  },
+  "required": [
+    "first_name",
+    "phone"
+  ],
+  "title": "GreetingInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

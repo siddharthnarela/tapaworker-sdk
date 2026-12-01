@@ -1,0 +1,10 @@
+export { scan, scanProject, scanArtifact, MANIFEST_FILES } from "./scan.js";
+export { formatReport, type FormatOptions } from "./report.js";
+export { ALLOWLIST_FILE, parseAllowlist, applyAllowlist, globToRegExp, type AllowEntry, type Allowlist } from "./allowlist.js";
+export { SECRET_PATTERNS, shannonEntropy, redact } from "./checks/secrets.js";
+export { parseNpmAudit, parsePipAudit } from "./checks/deps.js";
+export { hostAllowed } from "./checks/manifest.js";
+export { PERMISSIONS, SPEC_PERMISSIONS_VERSION } from "./vocabulary.generated.js";
+export { VERSION } from "./version.js";
+export type * from "./types.js";
+export { main as runCli, type CliIO } from "./cli.js";

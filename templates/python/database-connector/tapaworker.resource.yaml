@@ -1,0 +1,62 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Runs read-only, parameterised SQL queries against a workspace's PostgreSQL or SQLite database and lists its tables.
+version: 0.1.0
+type: data_connector
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [database.read]
+auth:
+  type: basic
+configuration:
+  required:
+    - key: database_url
+      description: "Connection URL for a read-only database user: postgresql://user:password@host:5432/dbname (or sqlite:///path/to/file.db)."
+      secret: true
+      example: postgresql://readonly:password@db.example.com:5432/sales
+  optional:
+    - key: max_rows
+      description: Maximum rows a query returns (the rest are cut and truncated is true).
+      default: 500
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 30
+  memory_mb: 512
+actions:
+  - id: list_tables
+    name: List tables
+    description: Lists the tables and views the configured database user can read.
+    input_schema: schemas/list_tables.input.json
+    output_schema: schemas/list_tables.output.json
+    permissions: [database.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: All tables
+        input: {}
+  - id: query
+    name: Run query
+    description: Runs one read-only SELECT (or WITH ... SELECT) statement with named parameters (:name) and returns the rows.
+    input_schema: schemas/query.input.json
+    output_schema: schemas/query.output.json
+    permissions: [database.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 25
+    examples:
+      - name: Orders for a customer
+        input: {sql: "SELECT id, total FROM orders WHERE customer_id = :customer_id ORDER BY id", params: {customer_id: 42}}
+metadata:
+  categories: [data]
+  tags: [sql, postgres, sqlite, database, connector]

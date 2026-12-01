@@ -1,0 +1,58 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Researches topics on Wikipedia. Searches articles and fetches plain-text summaries with their source URLs.
+version: 0.1.0
+type: tool
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read]
+network:
+  # One subdomain per language (en.wikipedia.org, hi.wikipedia.org, ...). The language input is validated
+  # against a strict pattern, so the host can never be steered elsewhere.
+  allow: ["*.wikipedia.org"]
+configuration:
+  optional:
+    - key: default_language
+      description: Wikipedia language edition used when a call gives none (e.g. en, hi, ta).
+      default: en
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: search
+    name: Search
+    description: Searches Wikipedia and returns matching article titles with plain-text snippets and URLs. Use first, then get_summary.
+    input_schema: schemas/search.input.json
+    output_schema: schemas/search.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Monsoon
+        input: {query: Indian monsoon, limit: 3}
+  - id: get_summary
+    name: Get summary
+    description: Returns the plain-text summary of one Wikipedia article, its short description and URL. Cite the URL.
+    input_schema: schemas/get_summary.input.json
+    output_schema: schemas/get_summary.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Article
+        input: {title: Monsoon of South Asia}
+metadata:
+  categories: [research]
+  tags: [research, wikipedia, search, web]

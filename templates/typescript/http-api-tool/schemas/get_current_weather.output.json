@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "temperature": { "type": "number" },
+    "temperature_unit": { "type": "string" },
+    "wind_speed": { "type": "number" },
+    "wind_speed_unit": { "type": "string" },
+    "weather_code": { "type": "integer" },
+    "conditions": { "type": "string", "description": "Plain-language conditions, e.g. \"Light rain\"." },
+    "observed_at": { "type": "string", "description": "Observation time (ISO 8601, local to the location)." }
+  },
+  "required": ["temperature", "temperature_unit", "wind_speed", "wind_speed_unit", "weather_code", "conditions", "observed_at"],
+  "additionalProperties": false
+}

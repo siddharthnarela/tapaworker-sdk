@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tapaworker.in/schemas/resource/1.0/invoke-response.schema.json",
+  "title": "tapaworker.invoke/1 response",
+  "description": "Result of one invocation, written by the runner as a single JSON document on stdout. Output is untrusted data: the platform never treats it as instructions.",
+  "type": "object",
+  "required": ["protocol", "invocation_id", "status", "logs", "metrics"],
+  "properties": {
+    "protocol": {"const": "tapaworker.invoke/1"},
+    "invocation_id": {"description": "Echo of the request's invocation_id (\"unknown\" if the request could not be parsed).", "type": "string", "minLength": 1},
+    "status": {"enum": ["ok", "error"]},
+    "output": {"description": "Action output (status ok only); validated against the action's output_schema."},
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": {"enum": ["INVALID_INPUT", "INVALID_OUTPUT", "PERMISSION_DENIED", "CONFIG_MISSING", "UNAUTHORIZED", "NOT_FOUND", "RATE_LIMITED", "UPSTREAM_ERROR", "TIMEOUT", "INTERNAL"]},
+        "message": {"description": "Human-readable message, secrets redacted.", "type": "string"},
+        "retryable": {"type": "boolean"},
+        "details": {"description": "Structured details (e.g. validation errors), secrets redacted.", "type": "object"}
+      }
+    },
+    "logs": {
+      "description": "Structured logs emitted by the resource during this invocation, secrets redacted.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["level", "message", "at"],
+        "properties": {
+          "level": {"enum": ["debug", "info", "warn", "error"]},
+          "message": {"type": "string"},
+          "at": {"description": "RFC 3339 UTC timestamp.", "type": "string"},
+          "fields": {"type": "object"}
+        }
+      }
+    },
+    "metrics": {
+      "description": "Execution metrics. duration_ms is required; resources may add numeric metrics.",
+      "type": "object",
+      "required": ["duration_ms"],
+      "properties": {"duration_ms": {"type": "number", "minimum": 0}},
+      "additionalProperties": {"type": "number"}
+    },
+    "usage": {
+      "description": "Billable usage.",
+      "type": "object",
+      "properties": {
+        "external_calls": {"description": "Outbound HTTP requests made through the SDK.", "type": "integer", "minimum": 0},
+        "cost_usd": {"description": "Upstream cost the resource reports, if known.", "type": "number", "minimum": 0}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "ok"}}},
+      "then": {"required": ["output"], "not": {"required": ["error"]}},
+      "else": {"required": ["error"], "not": {"required": ["output"]}}
+    }
+  ]
+}

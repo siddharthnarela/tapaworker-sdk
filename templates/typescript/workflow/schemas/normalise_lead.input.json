@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+    "country_code": { "type": "string", "pattern": "^\\+[1-9][0-9]{0,3}$", "default": "+91" }
+  },
+  "required": ["name", "phone"],
+  "additionalProperties": false
+}

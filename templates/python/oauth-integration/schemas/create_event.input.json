@@ -1,0 +1,52 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 5000,
+      "title": "Description",
+      "type": "string"
+    },
+    "start": {
+      "format": "date-time",
+      "title": "Start",
+      "type": "string"
+    },
+    "end": {
+      "format": "date-time",
+      "title": "End",
+      "type": "string"
+    },
+    "attendees": {
+      "items": {
+        "format": "email",
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Attendees",
+      "type": "array"
+    },
+    "idempotency_key": {
+      "description": "Same key = same booking; retries never duplicate.",
+      "maxLength": 200,
+      "minLength": 6,
+      "title": "Idempotency Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "summary",
+    "start",
+    "end",
+    "idempotency_key"
+  ],
+  "title": "CreateEventInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

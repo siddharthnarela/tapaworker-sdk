@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "time_min": {
+      "description": "Start of the window (ISO 8601 with offset).",
+      "format": "date-time",
+      "title": "Time Min",
+      "type": "string"
+    },
+    "time_max": {
+      "description": "End of the window (ISO 8601 with offset).",
+      "format": "date-time",
+      "title": "Time Max",
+      "type": "string"
+    },
+    "limit": {
+      "default": 20,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "time_min",
+    "time_max"
+  ],
+  "title": "ListEventsInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

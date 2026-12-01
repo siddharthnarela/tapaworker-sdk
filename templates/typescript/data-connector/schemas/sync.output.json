@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "updated_at",
+          "attributes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "false when max_pages stopped the sync early."
+    },
+    "next_since": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as since next time (the newest updated_at seen)."
+    }
+  },
+  "required": [
+    "records",
+    "count",
+    "complete",
+    "next_since"
+  ],
+  "additionalProperties": false
+}

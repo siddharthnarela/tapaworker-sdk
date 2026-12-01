@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "first_name": { "type": "string" },
+    "phone": { "type": "string", "description": "E.164, e.g. +919876543210." }
+  },
+  "required": ["name", "first_name", "phone"],
+  "additionalProperties": false
+}

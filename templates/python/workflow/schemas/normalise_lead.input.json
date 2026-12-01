@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "phone": {
+      "maxLength": 32,
+      "minLength": 6,
+      "title": "Phone",
+      "type": "string"
+    },
+    "country_code": {
+      "default": "91",
+      "pattern": "^[1-9][0-9]{0,3}$",
+      "title": "Country Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "phone"
+  ],
+  "title": "NormaliseInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

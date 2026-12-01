@@ -1,0 +1,27 @@
+{
+  "name": "{{resource_id}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A TapAworker resource (database-connector template)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tapaworker dev",
+    "test": "tapaworker test",
+    "validate": "tapaworker validate",
+    "build": "tapaworker build",
+    "package": "tapaworker package",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tapaworker/resource-sdk": "^0.1.0"
+  },
+  "devDependencies": {
+    "@tapaworker/cli": "^0.1.0",
+    "@tapaworker/testing": "^0.1.0",
+    "@types/node": "^20.19.0",
+    "typescript": "^5.9.3"
+  }
+}

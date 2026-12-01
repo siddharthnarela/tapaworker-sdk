@@ -1,0 +1,138 @@
+# Release: push a tag vX.Y.Z (or vX.Y.Z-rc.N) and this publishes every package.
+#
+#   npm:  @tapaworker/manifest, resource-sdk, testing, security, cli   (trusted publishing + provenance)
+#   PyPI: tapaworker-resource-sdk, tapaworker-testing                    (trusted publishing + attestations)
+#
+# No tokens are stored anywhere. Both registries trust this workflow through GitHub OIDC, scoped to
+# repository tapaworker/tapaworker-sdk, workflow file release.yml and the GitHub environment "release".
+# The one-time setup on GitHub, npmjs.com and pypi.org is in CONTRIBUTING.md#releasing.
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  versions:
+    name: Check versions match the tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: node scripts/release/check-versions.mjs "$GITHUB_REF_NAME"
+
+  ci:
+    name: Full CI
+    needs: versions
+    uses: ./.github/workflows/ci.yml
+
+  python-dist:
+    name: Build Python distributions
+    needs: ci
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Build sdists and wheels
+        run: |
+          python packages/python-sdk/scripts/sync_spec.py --check
+          python -m build packages/python-sdk --outdir dist/
+          python -m build packages/python-testing --outdir dist/
+          ls -l dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-npm:
+    name: Publish to npm
+    needs: ci
+    runs-on: ubuntu-24.04
+    environment:
+      name: release
+      url: https://www.npmjs.com/org/tapaworker
+    permissions:
+      contents: read
+      id-token: write # OIDC for npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      - run: npm install -g npm@11.21.2
+      - run: npm ci
+      - run: npm run build
+      - name: Publish workspaces (dependency order, skipping versions already on npm)
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [[ "$version" == *-* ]]; then dist_tag=next; else dist_tag=latest; fi
+          for dir in $(node -p "require('./package.json').workspaces.join(' ')"); do
+            name=$(node -p "require('./$dir/package.json').name")
+            private=$(node -p "Boolean(require('./$dir/package.json').private)")
+            if [ "$private" = "true" ]; then echo "skip $name (private)"; continue; fi
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "skip $name@$version (already published)"
+              continue
+            fi
+            npm publish --workspace "$dir" --provenance --access public --tag "$dist_tag"
+          done
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: python-dist
+    runs-on: ubuntu-24.04
+    environment:
+      name: release
+      url: https://pypi.org/project/tapaworker-resource-sdk/
+    permissions:
+      id-token: write # OIDC for PyPI trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          skip-existing: true
+
+  github-release:
+    name: GitHub release
+    needs: [publish-npm, publish-pypi]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=(--generate-notes --verify-tag --title "$GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}"

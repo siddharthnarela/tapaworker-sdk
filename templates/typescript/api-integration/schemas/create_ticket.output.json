@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "status": { "type": "string" },
+    "url": { "type": "string" },
+    "created": { "type": "boolean", "description": "false when the idempotency key matched an existing ticket." }
+  },
+  "required": ["id", "status", "url", "created"],
+  "additionalProperties": false
+}

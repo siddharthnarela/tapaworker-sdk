@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "question": { "type": "string", "minLength": 3, "maxLength": 1000 },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 3, "description": "How many knowledge passages to consider." },
+    "min_score": { "type": "number", "minimum": 0, "default": 0.1, "description": "Ignore passages scoring below this." }
+  },
+  "required": ["question"],
+  "additionalProperties": false
+}

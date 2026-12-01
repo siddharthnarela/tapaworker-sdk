@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tapaworker.in/schemas/resource/1.0/describe.schema.json",
+  "title": "tapaworker.describe/1 request and response",
+  "description": "A runner that receives {\"protocol\":\"tapaworker.describe/1\"} on stdin replies with the resolved manifest: defaults applied, every schema inlined, permission list and handler registration checked. The CLI uses it to build manifest.json and the docs.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["protocol"],
+      "properties": {"protocol": {"const": "tapaworker.describe/1"}}
+    },
+    "response": {
+      "type": "object",
+      "required": ["protocol", "status"],
+      "properties": {
+        "protocol": {"const": "tapaworker.describe/1"},
+        "status": {"enum": ["ok", "error"]},
+        "manifest": {
+          "description": "The resolved manifest. It validates against manifest.schema.json, every input_schema/output_schema is an object (never a path), and execution/network/configuration/auth/tests/docs are present with defaults applied.",
+          "type": "object",
+          "required": ["schema_version", "id", "version", "type", "permissions", "network", "configuration", "auth", "execution"]
+        },
+        "sdk": {
+          "description": "The SDK that produced the description.",
+          "type": "object",
+          "required": ["language", "name", "version"],
+          "properties": {
+            "language": {"enum": ["python", "typescript"]},
+            "name": {"type": "string"},
+            "version": {"type": "string"}
+          }
+        },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "details": {"type": "object"}}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "ok"}}},
+          "then": {"required": ["manifest", "sdk"]},
+          "else": {"required": ["error"]}
+        }
+      ]
+    }
+  },
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/response"}]
+}

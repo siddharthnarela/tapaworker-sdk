@@ -1,0 +1,46 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Analyses a piece of text and returns word, sentence and character counts, reading time and the most frequent words.
+version: 0.1.0
+type: tool
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: []
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 10
+  memory_mb: 128
+actions:
+  - id: analyze_text
+    name: Analyze text
+    description: Counts words, sentences and characters in the text, estimates reading time and lists the most frequent words.
+    input_schema: schemas/analyze_text.input.json
+    output_schema: schemas/analyze_text.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Short paragraph
+        input: {text: "Workers read fast. Workers write fast too!", top: 2}
+        output:
+          words: 7
+          sentences: 2
+          characters: 42
+          reading_time_seconds: 2.1
+          top_words: [{word: fast, count: 2}, {word: workers, count: 2}]
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [text]
+  tags: [text, analysis, words]

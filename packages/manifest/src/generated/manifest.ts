@@ -1,0 +1,420 @@
+/* eslint-disable */
+/**
+ * GENERATED from spec/manifest.schema.json by scripts/gen-types.mjs. Do not edit by hand:
+ * run `npm run sync-spec && npm run gen-types` in packages/manifest.
+ */
+
+/**
+ * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector or knowledge processor) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
+ */
+export type ResourceManifest = {
+  [k: string]: unknown;
+} & {
+  /**
+   * Version of the manifest format. Spec 1.x validators accept "1.0".
+   */
+  schema_version: "1.0";
+  /**
+   * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
+   */
+  id: string;
+  /**
+   * Human-readable name shown in the Silo catalogue and to workspace admins.
+   */
+  name: string;
+  /**
+   * What the resource does and when a Worker should use it. Plain text.
+   */
+  description: string;
+  /**
+   * Semantic version (semver 2.0.0) of this release. A published version is immutable.
+   */
+  version: string;
+  /**
+   * Kind of resource. Selects the per-type rules (see SPEC.md).
+   */
+  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor";
+  /**
+   * Who maintains the resource.
+   */
+  author: {
+    /**
+     * Person or organisation name.
+     */
+    name: string;
+    /**
+     * Contact email for reviewers and users.
+     */
+    email?: string;
+    /**
+     * Author website.
+     */
+    url?: string;
+  };
+  /**
+   * SPDX license expression (e.g. "Apache-2.0", "MIT") or "proprietary".
+   */
+  license: string;
+  runtime?: Runtime;
+  /**
+   * Operations the resource exposes to Workers. Required (at least one) for every type except a content-only skill.
+   */
+  actions?: Action[];
+  /**
+   * Every permission the resource can use: exactly the union of its actions' permissions. Values come from spec/permissions.yaml.
+   */
+  permissions: Permission[];
+  /**
+   * Outbound network policy. There is no internet access by default; any internet.* permission requires a non-empty allow list.
+   */
+  network?: {
+    /**
+     * Hostnames the resource may call. Exact hosts ("api.example.com") or one leading wildcard label ("*.example.com", which matches subdomains but not example.com itself). No IPs, ports, schemes or a bare "*".
+     */
+    allow?: string[];
+  };
+  /**
+   * Values the workspace supplies when it installs the resource. Non-secret values arrive in the invocation's `config`; secret values arrive in `secrets` (KMS-encrypted at rest, never logged).
+   */
+  configuration?: {
+    /**
+     * Values that must be present for any action to run (missing -> CONFIG_MISSING).
+     */
+    required?: ConfigEntry[];
+    /**
+     * Values the resource can work without.
+     */
+    optional?: ConfigEntry[];
+  };
+  /**
+   * How the resource authenticates with its upstream service. api_key and basic credentials are ordinary secret configuration entries; for oauth2 the platform runs the OAuth flow and injects the access token as the secret `oauth_access_token`.
+   */
+  auth?: {
+    type: "none" | "api_key" | "oauth2" | "basic";
+    /**
+     * OAuth 2.0 settings. Required when type is oauth2, forbidden otherwise.
+     */
+    oauth2?: {
+      /**
+       * Provider key known to the platform (e.g. google, microsoft, hubspot) or "custom".
+       */
+      provider: string;
+      /**
+       * OAuth scopes to request. Request the fewest that work.
+       */
+      scopes: string[];
+      /**
+       * Authorization endpoint (required for provider "custom").
+       */
+      authorize_url?: string;
+      /**
+       * Token endpoint (required for provider "custom").
+       */
+      token_url?: string;
+    };
+  };
+  /**
+   * Code dependencies and other resources this one uses.
+   */
+  dependencies?: {
+    /**
+     * Dependency file, relative to the project root. Python: requirements.txt or pyproject.toml; TypeScript: package.json.
+     */
+    file?: "requirements.txt" | "pyproject.toml" | "package.json";
+    /**
+     * Other registry resources this resource (usually a workflow) invokes.
+     */
+    resources?: {
+      /**
+       * Resource id.
+       */
+      id: string;
+      /**
+       * Semver range (npm-style subset: 1.2.3, ^1.2.3, ~1.2.3, >=1.0.0 <2.0.0, 1.x, *, joined with ||).
+       */
+      version: string;
+    }[];
+  };
+  /**
+   * Runtime limits. Hard caps are enforced by the platform; the SDKs enforce the timeout locally.
+   */
+  execution?: {
+    /**
+     * Default per-invocation timeout. Actions may set a lower one.
+     */
+    timeout_seconds?: number;
+    /**
+     * Memory for one invocation.
+     */
+    memory_mb?: number;
+    /**
+     * How the platform retries a failed invocation. Only errors marked retryable on idempotent actions are retried.
+     */
+    retries?: {
+      max?: number;
+      backoff?: "none" | "fixed" | "exponential";
+    };
+  };
+  /**
+   * Where the resource's tests live.
+   */
+  tests?: {
+    /**
+     * A path relative to the project root. No absolute paths, no '..' segments.
+     */
+    directory?: string;
+  };
+  /**
+   * Documentation shipped with the resource.
+   */
+  docs?: {
+    /**
+     * A path relative to the project root. No absolute paths, no '..' segments.
+     */
+    readme?: string;
+  };
+  /**
+   * Catalogue metadata used for search and display.
+   */
+  metadata?: {
+    /**
+     * Catalogue categories (e.g. crm, calendar, research, data, communication).
+     *
+     * @maxItems 5
+     */
+    categories?: string[];
+    /**
+     * Free-form search tags.
+     *
+     * @maxItems 20
+     */
+    tags?: string[];
+    homepage?: string;
+    repository?: string;
+    /**
+     * Relative path to an SVG/PNG in the project, or an https URL.
+     */
+    icon?: string;
+  };
+  /**
+   * skill only: path to a Markdown file (e.g. SKILL.md) with the instructions a Worker follows. Required for a content-only skill.
+   */
+  instructions?: RelativePath;
+  /**
+   * workflow only: the steps the workflow's `run` action executes, in order.
+   *
+   * @minItems 1
+   */
+  steps?: [WorkflowStep, ...WorkflowStep[]];
+  /**
+   * knowledge_processor only: MIME types the processor accepts ("text/plain", "application/pdf", "text/*").
+   *
+   * @minItems 1
+   */
+  accepts?: [string, ...string[]];
+  /**
+   * knowledge_processor only: what the `process` action returns.
+   *
+   * @minItems 1
+   */
+  produces?: ["chunks" | "facts" | "metadata", ...("chunks" | "facts" | "metadata")[]];
+  /**
+   * This interface was referenced by `undefined`'s JSON-Schema definition
+   * via the `patternProperty` "^x-".
+   */
+  [k: string]: unknown;
+};
+/**
+ * Language, language version and entry point of the code. Required unless the resource is a content-only skill (type skill with no actions).
+ */
+export type Runtime = {
+  [k: string]: unknown;
+} & {
+  /**
+   * Implementation language.
+   */
+  language: "python" | "typescript";
+  /**
+   * Language runtime version: Python "3.11" | "3.12" | "3.13"; Node.js "20" | "22".
+   */
+  version: string;
+  /**
+   * Entry module relative to the project root (e.g. src/resource.py, src/index.ts).
+   */
+  entry: string;
+  /**
+   * Name of the exported Resource object. Default: "resource" (Python), "default" (TypeScript).
+   */
+  export?: string;
+};
+/**
+ * A path relative to the project root. No absolute paths, no '..' segments.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "relativePath".
+ */
+export type RelativePath = string;
+/**
+ * A permission name from spec/permissions.yaml ("<area>.<verb>"). Membership in the vocabulary is a semantic rule (unknown_permission).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "permission".
+ */
+export type Permission = string;
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "semver".
+ */
+export type Semver = string;
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "semverRange".
+ */
+export type SemverRange = string;
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "markdownPath".
+ */
+export type MarkdownPath = RelativePath;
+/**
+ * A JSON Schema (draft 2020-12): either inline, or a project-relative path to a .json file.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "jsonSchemaRef".
+ */
+export type JsonSchemaRef = RelativePath | {};
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "runtime".
+ */
+export type Runtime1 = {
+  [k: string]: unknown;
+};
+
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "action".
+ */
+export interface Action {
+  /**
+   * Action id, unique within the resource. snake_case, 1-64 characters.
+   */
+  id: string;
+  /**
+   * Human-readable action name.
+   */
+  name: string;
+  /**
+   * What the action does and when a Worker should call it. Workers read this to choose tools; be specific.
+   */
+  description: string;
+  /**
+   * JSON Schema of the action input. Must describe an object (type: object).
+   */
+  input_schema: RelativePath | {};
+  /**
+   * JSON Schema of the action output.
+   */
+  output_schema: RelativePath | {};
+  /**
+   * Permissions this action needs. All must be granted at invocation time.
+   */
+  permissions: Permission[];
+  /**
+   * Strongest effect the action can have: none (pure computation), read (reads external/workspace data), write (changes workspace data), external (acts in the outside world: sends, pays, posts).
+   */
+  side_effects: "none" | "read" | "write" | "external";
+  /**
+   * True if repeating the call with the same input has no additional effect. Only idempotent actions are retried automatically.
+   */
+  idempotent: boolean;
+  /**
+   * Harm if misused or wrong. high requires requires_approval: true.
+   */
+  risk: "low" | "medium" | "high";
+  /**
+   * If true, the platform asks a human to approve each call before it runs.
+   */
+  requires_approval: boolean;
+  /**
+   * Per-action timeout; must not exceed execution.timeout_seconds.
+   */
+  timeout_seconds?: number;
+  /**
+   * Example calls. Inputs (and outputs, when given) must validate against the schemas; the test harness runs examples whose action has side_effects none.
+   */
+  examples?: {
+    name: string;
+    /**
+     * Example input.
+     */
+    input: {
+      [k: string]: unknown;
+    };
+    /**
+     * Expected output for this input.
+     */
+    output?: {
+      [k: string]: unknown;
+    };
+  }[];
+  /**
+   * This interface was referenced by `Action`'s JSON-Schema definition
+   * via the `patternProperty` "^x-".
+   */
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "configEntry".
+ */
+export interface ConfigEntry {
+  /**
+   * Configuration key, unique across required and optional. Letters, digits, underscore.
+   */
+  key: string;
+  /**
+   * What the value is and where the workspace admin finds it.
+   */
+  description: string;
+  /**
+   * Secret values are delivered in `secrets`, stored encrypted, redacted from logs and errors, and never shown again after entry.
+   */
+  secret?: boolean;
+  /**
+   * Default for an optional, non-secret value.
+   */
+  default?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Example value shown in setup forms and .env.example (never a real credential).
+   */
+  example?: string;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "workflowStep".
+ */
+export interface WorkflowStep {
+  /**
+   * Step id, unique within the workflow. Referenced as steps.<id>.output.
+   */
+  id: string;
+  /**
+   * What the step runs: "<resource-id>@<semver-range>#<action>" (another registry resource, declared in dependencies.resources) or "action:<action-id>" (an action of this resource).
+   */
+  uses: string;
+  /**
+   * Input for the step. String values may contain {{ input.x }}, {{ steps.<id>.output.x }} or {{ config.k }} templates.
+   */
+  with?: {};
+  /**
+   * Condition; the step is skipped when it is false. Grammar in SPEC.md (e.g. "steps.lookup.output.found == true").
+   */
+  when?: string;
+  /**
+   * What happens when the step fails: fail the workflow, continue with the next step, or retry (using execution.retries) and then fail.
+   */
+  on_error?: "fail" | "continue" | "retry";
+}

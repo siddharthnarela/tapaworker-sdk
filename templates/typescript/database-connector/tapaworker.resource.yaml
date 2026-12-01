@@ -1,0 +1,72 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Runs read-only, parameterised SQL queries against a workspace's database through an HTTPS SQL gateway, so Workers can look up data safely.
+version: 0.1.0
+type: data_connector
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [database.read, internet.read]
+network:
+  allow: [sql.gateway.example.com]
+configuration:
+  required:
+    - key: gateway_token
+      description: Token for a read-only database user, issued by your SQL gateway (never a superuser).
+      secret: true
+      example: sqlgw_test_0000
+    - key: database
+      description: Database name on the gateway.
+      example: shop
+  optional:
+    - key: max_rows
+      description: Hard cap on rows returned per query.
+      default: 500
+auth:
+  type: api_key
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 30
+  memory_mb: 256
+actions:
+  - id: list_tables
+    name: List tables
+    description: Lists the tables the configured read-only user can read, with their schema names.
+    input_schema: schemas/list_tables.input.json
+    output_schema: schemas/list_tables.output.json
+    permissions: [database.read, internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Public schema
+        input: {schema: public}
+  - id: run_query
+    name: Run query
+    description: Runs one read-only SELECT (or WITH ... SELECT) with positional parameters ($1, $2, ...) and returns the rows. Never put user input into the SQL text; pass it as params.
+    input_schema: schemas/run_query.input.json
+    output_schema: schemas/run_query.output.json
+    permissions: [database.read, internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Orders for a customer
+        input:
+          sql: "SELECT id, total, status FROM orders WHERE customer_email = $1 ORDER BY created_at DESC LIMIT 5"
+          params: [asha@example.com]
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [data]
+  tags: [database, sql, read-only, connector]

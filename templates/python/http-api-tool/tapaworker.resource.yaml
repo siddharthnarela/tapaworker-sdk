@@ -1,0 +1,59 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Looks up places and weather forecasts with the free Open-Meteo HTTP API (no API key needed).
+version: 0.1.0
+type: tool
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read]
+network:
+  allow: [api.open-meteo.com, geocoding-api.open-meteo.com]
+configuration:
+  optional:
+    - key: temperature_unit
+      description: celsius or fahrenheit
+      default: celsius
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 15
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: geocode
+    name: Find place
+    description: Finds places by name and returns their coordinates, country and timezone. Use before get_forecast when you only know a place name.
+    input_schema: schemas/geocode.input.json
+    output_schema: schemas/geocode.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 10
+    examples:
+      - name: Mumbai
+        input: {name: Mumbai, limit: 1}
+  - id: get_forecast
+    name: Get forecast
+    description: Returns the current temperature and a daily forecast (max, min, precipitation) for coordinates.
+    input_schema: schemas/get_forecast.input.json
+    output_schema: schemas/get_forecast.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 10
+    examples:
+      - name: Mumbai, 3 days
+        input: {latitude: 19.07, longitude: 72.88, days: 3}
+metadata:
+  categories: [weather]
+  tags: [weather, forecast, geocoding, open-meteo]
+  homepage: https://open-meteo.com

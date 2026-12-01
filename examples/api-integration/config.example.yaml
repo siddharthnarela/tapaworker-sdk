@@ -1,0 +1,3 @@
+# Non-secret settings for local runs. Copy to config.yaml.
+freshdesk_domain: acme
+default_priority: 2

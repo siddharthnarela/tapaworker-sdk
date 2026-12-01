@@ -1,0 +1,412 @@
+"""Load, validate and resolve `tapaworker.resource.yaml` (spec 1.0).
+
+Validation = the JSON Schema (spec/manifest.schema.json) + the semantic rules of SPEC.md §2.8.
+Resolution = defaults applied and every schema inlined; it is what `describe` returns.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+import yaml
+
+from . import permissions as perms
+from ._specdata import json_schema
+from .errors import ManifestError
+
+MANIFEST_FILENAME = "tapaworker.resource.yaml"
+SUPPORTED_SCHEMA_VERSIONS = ("1.0",)
+
+_STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
+_DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
+
+
+@dataclass(frozen=True)
+class Issue:
+    """One validation problem: a stable `code` (SPEC.md §2.8), a JSON-pointer `path` and a message."""
+
+    code: str
+    path: str
+    message: str
+    severity: str = "error"  # error | warning
+
+    def __str__(self) -> str:
+        return f"[{self.code}] {self.path or '/'}: {self.message}"
+
+    def to_dict(self) -> dict[str, str]:
+        return {"code": self.code, "path": self.path, "message": self.message, "severity": self.severity}
+
+
+@dataclass
+class ValidationResult:
+    errors: list[Issue] = field(default_factory=list)
+    warnings: list[Issue] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+    @property
+    def codes(self) -> list[str]:
+        return [i.code for i in self.errors]
+
+    def error(self, code: str, path: str, message: str) -> None:
+        self.errors.append(Issue(code, path, message))
+
+    def warn(self, code: str, path: str, message: str) -> None:
+        self.warnings.append(Issue(code, path, message, "warning"))
+
+
+# --------------------------------------------------------------------------------------------- loading
+
+
+def load_manifest_file(path: str | Path) -> dict[str, Any]:
+    """Parse a manifest file (YAML or JSON). Raises ManifestError if it is not a mapping."""
+    p = Path(path)
+    if p.is_dir():
+        p = p / MANIFEST_FILENAME
+    try:
+        data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ManifestError(f"manifest not found: {p}") from None
+    except yaml.YAMLError as exc:
+        raise ManifestError(f"{p} is not valid YAML: {exc}") from None
+    if not isinstance(data, dict):
+        raise ManifestError(f"{p} must contain a mapping at the top level")
+    return data
+
+
+def find_manifest(start: str | Path) -> Path:
+    """Find tapaworker.resource.yaml in `start` or its parents."""
+    p = Path(start).resolve()
+    if p.is_file():
+        p = p.parent
+    for d in (p, *p.parents):
+        candidate = d / MANIFEST_FILENAME
+        if candidate.is_file():
+            return candidate
+    raise ManifestError(f"no {MANIFEST_FILENAME} found in {p} or its parents")
+
+
+# --------------------------------------------------------------------------------------------- validation
+
+
+def _pointer(parts: Any) -> str:
+    return "".join(f"/{str(x).replace('~', '~0').replace('/', '~1')}" for x in parts)
+
+
+def _schema_errors(data: dict[str, Any]) -> list[Issue]:
+    validator = jsonschema.Draft202012Validator(json_schema("manifest.schema.json"))
+    issues = []
+    for err in sorted(validator.iter_errors(data), key=lambda e: (list(e.absolute_path), e.message)):
+        issues.append(Issue("schema_violation", _pointer(err.absolute_path), err.message))
+    return issues
+
+
+def _is_valid_json_schema(schema: Any) -> str | None:
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+    except jsonschema.SchemaError as exc:
+        return str(exc.message)
+    return None
+
+
+def validate_manifest(data: Any, *, project_dir: str | Path | None = None) -> ValidationResult:
+    """Validate a parsed manifest. With `project_dir` (project mode) referenced files are checked too."""
+    result = ValidationResult()
+    if not isinstance(data, dict):
+        result.error("schema_violation", "", "the manifest must be a mapping")
+        return result
+    sv = data.get("schema_version")
+    if not isinstance(sv, str) or sv not in SUPPORTED_SCHEMA_VERSIONS:
+        result.error(
+            "unsupported_schema_version",
+            "/schema_version",
+            f"schema_version must be one of {', '.join(repr(v) for v in SUPPORTED_SCHEMA_VERSIONS)} (a string), got {sv!r}",
+        )
+        return result
+    result.errors.extend(_schema_errors(data))
+    if result.errors:
+        return result
+    _semantic(data, result)
+    if project_dir is not None:
+        _files(data, Path(project_dir), result)
+    return result
+
+
+def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
+    actions: list[dict[str, Any]] = m.get("actions") or []
+    vocab = perms.vocabulary()
+    ids = [a["id"] for a in actions]
+
+    seen: set[str] = set()
+    for i, aid in enumerate(ids):
+        if aid in seen:
+            r.error("duplicate_action_id", f"/actions/{i}/id", f"action id {aid!r} is used more than once")
+        seen.add(aid)
+
+    config = m.get("configuration") or {}
+    keys_seen: set[str] = set()
+    for section in ("required", "optional"):
+        for i, entry in enumerate(config.get(section) or []):
+            if entry["key"] in keys_seen:
+                r.error(
+                    "duplicate_config_key",
+                    f"/configuration/{section}/{i}/key",
+                    f"configuration key {entry['key']!r} is declared twice",
+                )
+            keys_seen.add(entry["key"])
+
+    for i, p in enumerate(m.get("permissions") or []):
+        if p not in vocab:
+            r.error("unknown_permission", f"/permissions/{i}", f"{p!r} is not in the permission vocabulary")
+    union: set[str] = set()
+    for ai, a in enumerate(actions):
+        for pi, p in enumerate(a.get("permissions") or []):
+            union.add(p)
+            if p not in vocab:
+                r.error(
+                    "unknown_permission",
+                    f"/actions/{ai}/permissions/{pi}",
+                    f"{p!r} is not in the permission vocabulary",
+                )
+    declared = set(m.get("permissions") or [])
+    if declared != union:
+        missing, extra = sorted(union - declared), sorted(declared - union)
+        parts = []
+        if missing:
+            parts.append(f"used by actions but not declared: {', '.join(missing)}")
+        if extra:
+            parts.append(f"declared but used by no action: {', '.join(extra)}")
+        r.error(
+            "permissions_mismatch",
+            "/permissions",
+            "top-level permissions must equal the union of the actions' permissions; " + "; ".join(parts),
+        )
+
+    every = declared | union
+    if any(p.startswith("internet.") for p in every) and not (m.get("network") or {}).get("allow"):
+        r.error(
+            "network_allow_required", "/network/allow", "internet.* permissions require a non-empty network.allow list"
+        )
+
+    exec_timeout = (m.get("execution") or {}).get("timeout_seconds", 30)
+    for ai, a in enumerate(actions):
+        base = f"/actions/{ai}"
+        strongest = max(
+            (perms.effect_of(p) for p in a.get("permissions") or [] if p in vocab),
+            key=perms.EFFECT_ORDER.__getitem__,
+            default="none",
+        )
+        if perms.EFFECT_ORDER[a["side_effects"]] < perms.EFFECT_ORDER[strongest]:
+            r.error(
+                "side_effects_understated",
+                f"{base}/side_effects",
+                f"side_effects {a['side_effects']!r} is weaker than {strongest!r}, required by the action's permissions",
+            )
+        if a["risk"] == "high" and not a["requires_approval"]:
+            r.error(
+                "approval_required",
+                f"{base}/requires_approval",
+                "actions with risk high must set requires_approval: true",
+            )
+        top_risk = max(
+            (perms.risk_of(p) for p in a.get("permissions") or [] if p in vocab),
+            key=perms.RISK_ORDER.__getitem__,
+            default="low",
+        )
+        if perms.RISK_ORDER[a["risk"]] < perms.RISK_ORDER[top_risk]:
+            r.warn(
+                "risk_understated",
+                f"{base}/risk",
+                f"risk {a['risk']!r} is lower than {top_risk!r}, the risk of one of its permissions",
+            )
+        if "timeout_seconds" in a and a["timeout_seconds"] > exec_timeout:
+            r.error(
+                "action_timeout_exceeds_execution",
+                f"{base}/timeout_seconds",
+                f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
+            )
+        for key in ("input_schema", "output_schema"):
+            schema = a[key]
+            if isinstance(schema, dict):
+                problem = _is_valid_json_schema(schema)
+                if problem:
+                    r.error("invalid_json_schema", f"{base}/{key}", f"not a valid JSON Schema 2020-12: {problem}")
+                elif key == "input_schema" and schema.get("type") != "object":
+                    r.error("input_schema_not_object", f"{base}/input_schema", "input_schema must have type: object")
+        if not a.get("examples"):
+            r.warn("missing_examples", f"{base}/examples", "add at least one example; reviewers and Workers use them")
+
+    t = m["type"]
+    if t == "workflow":
+        if "run" not in ids:
+            r.error("workflow_run_action_missing", "/actions", "a workflow needs an action with id 'run'")
+        dep_ids = {d["id"] for d in (m.get("dependencies") or {}).get("resources") or []}
+        step_ids: set[str] = set()
+        for si, step in enumerate(m.get("steps") or []):
+            if step["id"] in step_ids:
+                r.error("duplicate_step_id", f"/steps/{si}/id", f"step id {step['id']!r} is used more than once")
+            step_ids.add(step["id"])
+            uses = step["uses"]
+            if uses.startswith("action:"):
+                target = uses.split(":", 1)[1]
+                if target not in ids:
+                    r.error("unknown_step_action", f"/steps/{si}/uses", f"{target!r} is not an action of this resource")
+                elif target == "run":
+                    r.error(
+                        "unknown_step_action", f"/steps/{si}/uses", "a step cannot call the workflow's own run action"
+                    )
+            else:
+                match = _STEP_RESOURCE.match(uses)
+                if match and match["id"] not in dep_ids:
+                    r.error(
+                        "undeclared_dependency",
+                        f"/steps/{si}/uses",
+                        f"resource {match['id']!r} is not declared in dependencies.resources",
+                    )
+    if t == "knowledge_processor" and "process" not in ids:
+        r.error(
+            "knowledge_process_action_missing", "/actions", "a knowledge processor needs an action with id 'process'"
+        )
+
+    auth_type = (m.get("auth") or {}).get("type", "none")
+    if auth_type in ("api_key", "basic") and not any(e.get("secret") for e in config.get("required") or []):
+        r.error(
+            "auth_secret_missing",
+            "/configuration/required",
+            f"auth type {auth_type} needs at least one required secret configuration entry",
+        )
+    if auth_type == "oauth2" and "oauth_access_token" in keys_seen:
+        r.warn(
+            "reserved_config_key", "/configuration", "oauth_access_token is injected by the platform; do not declare it"
+        )
+
+    runtime = m.get("runtime")
+    dep_file = (m.get("dependencies") or {}).get("file")
+    if runtime and dep_file and dep_file not in _DEPENDENCY_FILES[runtime["language"]]:
+        r.error(
+            "dependency_file_mismatch",
+            "/dependencies/file",
+            f"{dep_file} does not suit a {runtime['language']} resource",
+        )
+
+    for di, dep in enumerate((m.get("dependencies") or {}).get("resources") or []):
+        rng = dep["version"].strip()
+        if rng in ("*", "x", "X") or (rng.startswith(">") and "<" not in rng):
+            r.warn(
+                "unbounded_dependency",
+                f"/dependencies/resources/{di}/version",
+                "the range has no upper bound; a new major version can break this resource",
+            )
+    for hi, host in enumerate((m.get("network") or {}).get("allow") or []):
+        if host.startswith("*."):
+            r.warn(
+                "wildcard_host", f"/network/allow/{hi}", f"{host} allows every subdomain; list exact hosts when you can"
+            )
+
+
+def _files(m: dict[str, Any], root: Path, r: ValidationResult) -> None:
+    def check(rel: str, path: str, what: str) -> Path | None:
+        f = root / rel
+        if not f.is_file():
+            r.error("file_not_found", path, f"{what} {rel!r} does not exist")
+            return None
+        return f
+
+    if m.get("runtime"):
+        check(m["runtime"]["entry"], "/runtime/entry", "entry")
+    if m.get("instructions"):
+        check(m["instructions"], "/instructions", "instructions file")
+    dep_file = (m.get("dependencies") or {}).get("file")
+    if dep_file:
+        check(dep_file, "/dependencies/file", "dependency file")
+    readme = (m.get("docs") or {}).get("readme", "README.md")
+    if not (root / readme).is_file():
+        r.warn("readme_missing", "/docs/readme", f"{readme} does not exist")
+    tests_dir = (m.get("tests") or {}).get("directory", "tests")
+    if not (root / tests_dir).is_dir():
+        r.warn("tests_missing", "/tests/directory", f"tests directory {tests_dir!r} does not exist")
+    for ai, a in enumerate(m.get("actions") or []):
+        for key in ("input_schema", "output_schema"):
+            if not isinstance(a[key], str):
+                continue
+            path = f"/actions/{ai}/{key}"
+            f = check(a[key], path, "schema")
+            if f is None:
+                continue
+            try:
+                schema = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                r.error("invalid_json_schema", path, f"{a[key]} is not valid JSON: {exc}")
+                continue
+            problem = _is_valid_json_schema(schema)
+            if problem:
+                r.error("invalid_json_schema", path, f"{a[key]} is not a valid JSON Schema 2020-12: {problem}")
+            elif key == "input_schema" and (not isinstance(schema, dict) or schema.get("type") != "object"):
+                r.error("input_schema_not_object", path, f"{a[key]} must have type: object")
+
+
+def ensure_valid(data: dict[str, Any], *, project_dir: str | Path | None = None) -> ValidationResult:
+    """Validate and raise ManifestError listing every error."""
+    result = validate_manifest(data, project_dir=project_dir)
+    if not result.ok:
+        raise ManifestError(f"invalid manifest for {data.get('id', '<unknown>')!r}", result.errors)
+    return result
+
+
+# --------------------------------------------------------------------------------------------- resolution
+
+
+def resolve_manifest(data: dict[str, Any], *, project_dir: str | Path | None = None) -> dict[str, Any]:
+    """Defaults applied, path-based schemas inlined. The input must already be valid."""
+    m = copy.deepcopy(data)
+    root = Path(project_dir) if project_dir is not None else None
+    m.setdefault("network", {}).setdefault("allow", [])
+    cfg = m.setdefault("configuration", {})
+    for section in ("required", "optional"):
+        entries = cfg.setdefault(section, [])
+        for e in entries:
+            e.setdefault("secret", False)
+    m.setdefault("auth", {"type": "none"})
+    ex = m.setdefault("execution", {})
+    ex.setdefault("timeout_seconds", 30)
+    ex.setdefault("memory_mb", 256)
+    rt = ex.setdefault("retries", {})
+    rt.setdefault("max", 0)
+    rt.setdefault("backoff", "exponential")
+    m.setdefault("tests", {}).setdefault("directory", "tests")
+    m.setdefault("docs", {}).setdefault("readme", "README.md")
+    m.setdefault("actions", [])
+    if m.get("runtime"):
+        m["runtime"].setdefault("export", "resource" if m["runtime"]["language"] == "python" else "default")
+    for step in m.get("steps") or []:
+        step.setdefault("with", {})
+        step.setdefault("on_error", "fail")
+    for a in m["actions"]:
+        for key in ("input_schema", "output_schema"):
+            if isinstance(a[key], str):
+                if root is None:
+                    raise ManifestError(f"cannot inline {a[key]!r} without a project directory")
+                a[key] = json.loads((root / a[key]).read_text(encoding="utf-8"))
+    return m
+
+
+def load_project_manifest(project_dir: str | Path) -> tuple[dict[str, Any], dict[str, Any], ValidationResult]:
+    """Read, validate (project mode) and resolve a project's manifest: (source, resolved, validation)."""
+    root = Path(project_dir)
+    source = load_manifest_file(root / MANIFEST_FILENAME)
+    result = ensure_valid(source, project_dir=root)
+    return source, resolve_manifest(source, project_dir=root), result
+
+
+def configuration_entries(manifest: dict[str, Any]) -> list[tuple[dict[str, Any], bool]]:
+    """Every configuration entry with whether it is required."""
+    cfg = manifest.get("configuration") or {}
+    return [(e, True) for e in cfg.get("required") or []] + [(e, False) for e in cfg.get("optional") or []]

@@ -1,0 +1,61 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "budget_confirmed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Budget Confirmed"
+    },
+    "authority": {
+      "default": "unknown",
+      "enum": [
+        "decision_maker",
+        "influencer",
+        "unknown"
+      ],
+      "title": "Authority",
+      "type": "string"
+    },
+    "need": {
+      "anyOf": [
+        {
+          "enum": [
+            "strong",
+            "some",
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Need"
+    },
+    "timeline_days": {
+      "anyOf": [
+        {
+          "maximum": 3650,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timeline Days"
+    }
+  },
+  "title": "ScoreLeadInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

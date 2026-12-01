@@ -1,0 +1,2 @@
+# Optional settings for local runs (tapaworker dev / invoke). Copy to config.yaml.
+default_base: USD

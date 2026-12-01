@@ -1,0 +1,44 @@
+# expected_error: action_timeout_exceeds_execution
+# reason: action timeout 60s exceeds execution.timeout_seconds 30
+schema_version: '1.0'
+id: word-counter
+name: Word counter
+description: Counts the words and characters in a piece of text.
+version: 1.0.0
+type: tool
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: '3.12'
+  entry: src/resource.py
+permissions: []
+actions:
+- id: count
+  name: Count words
+  description: Counts the words and characters in the given text.
+  input_schema:
+    type: object
+    properties:
+      text:
+        type: string
+    required:
+    - text
+    additionalProperties: false
+  output_schema:
+    type: object
+    properties:
+      words:
+        type: integer
+      characters:
+        type: integer
+    required:
+    - words
+    - characters
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false
+  timeout_seconds: 60

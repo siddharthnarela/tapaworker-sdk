@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "answer": { "type": ["string", "null"], "description": "The best matching approved passage, or null." },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": ["string", "null"] },
+          "score": { "type": "number" }
+        },
+        "required": ["id", "title", "score"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["answer", "sources"],
+  "additionalProperties": false
+}

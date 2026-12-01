@@ -1,0 +1,12 @@
+# A skill with no code: instructions only. No runtime, no actions, no permissions.
+schema_version: "1.0"
+id: bant-qualification
+name: BANT qualification
+description: Teaches a Worker to qualify leads on Budget, Authority, Need and Timeline during a conversation.
+version: 1.2.0
+type: skill
+author: {name: Example Co}
+license: CC-BY-4.0
+instructions: SKILL.md
+permissions: []
+metadata: {categories: [sales], tags: [qualification, bant]}

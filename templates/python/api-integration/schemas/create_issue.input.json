@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "repository": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Repository"
+    },
+    "title": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Body",
+      "type": "string"
+    },
+    "labels": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Labels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "title": "CreateIssueInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

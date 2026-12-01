@@ -1,0 +1,152 @@
+# CI for the TapAworker SDK monorepo. Also called by release.yml before anything is published.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_COLOR: "0"
+  NPM_CONFIG_FUND: "false"
+
+jobs:
+  node:
+    name: TypeScript (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Security checker on the TypeScript examples
+        run: |
+          node packages/security/dist/bin.js examples/typescript-tool --offline
+          node packages/security/dist/bin.js examples/workflow --offline
+      - name: Dependency audit of this repository (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            packages/python-sdk/pyproject.toml
+            packages/python-testing/pyproject.toml
+      - name: Install
+        run: python -m pip install -r requirements-dev.txt -e packages/python-sdk -e packages/python-testing
+      - name: Lint (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Typecheck (mypy)
+        run: mypy packages/python-sdk/src packages/python-testing/src
+      - name: Unit tests (python-sdk)
+        working-directory: packages/python-sdk
+        run: python -m pytest -q
+      - name: Unit tests (python-testing)
+        working-directory: packages/python-testing
+        run: python -m pytest -q
+      - name: Spec copies in sync
+        run: python packages/python-sdk/scripts/sync_spec.py --check
+      - name: Build sdists and wheels
+        run: |
+          python -m build packages/python-sdk --outdir dist/
+          python -m build packages/python-testing --outdir dist/
+
+  e2e:
+    name: E2E, conformance, examples (Node ${{ matrix.node }}, Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: "20", python: "3.11" }
+          - { node: "22", python: "3.12" }
+          - { node: "22", python: "3.13" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          npm ci
+          npm run build
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -r requirements-dev.txt -e packages/python-sdk -e packages/python-testing
+          echo "TAPAWORKER_PYTHON=$RUNNER_TEMP/venv/bin/python" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Spec copies in sync (manifest package, Python packages, security vocabulary)
+        run: node scripts/check-spec-sync.mjs --python "$TAPAWORKER_PYTHON"
+      - name: Conformance (spec fixtures against both SDKs)
+        run: npm run test:conformance
+      - name: Template end-to-end (tapaworker create / validate / test / package for every template)
+        run: npm run test:e2e
+      - name: Examples (tapaworker validate + test, incl. security checks and their own tests)
+        run: npm run test:examples
+      - name: Python templates build (python -m build on every rendered template)
+        run: node scripts/build-python-templates.mjs --python "$TAPAWORKER_PYTHON"
+      - name: Repository templates are up to date
+        run: |
+          node repo-templates/build.mjs
+          git diff --exit-code -- repo-templates || { echo "::error::repo-templates are stale: run node repo-templates/build.mjs and commit"; exit 1; }
+      - name: Release scripts agree on versions
+        run: node scripts/release/check-versions.mjs "v$(node -p "require('./packages/cli/package.json').version")"
+
+  action:
+    name: GitHub Action (resource-action) syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Validate action.yml and the workflow files
+        run: node scripts/check-workflows.mjs

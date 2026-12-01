@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "document": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "maxLength": 5000000,
+          "description": "Document content (UTF-8 text, or base64 when encoding is base64)."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "base64"
+          ],
+          "default": "utf-8"
+        },
+        "mime_type": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "source_uri": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "content",
+        "mime_type"
+      ],
+      "additionalProperties": false
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "max_chunk_chars": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 8000,
+          "default": 1500
+        },
+        "overlap_chars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "default": 100
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "document"
+  ],
+  "additionalProperties": false
+}

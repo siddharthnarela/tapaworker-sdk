@@ -1,0 +1,53 @@
+{
+  "properties": {
+    "score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Score",
+      "type": "integer"
+    },
+    "grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "title": "Grade",
+      "type": "string"
+    },
+    "missing": {
+      "items": {
+        "enum": [
+          "budget",
+          "authority",
+          "need",
+          "timeline"
+        ],
+        "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+    },
+    "next_question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Question"
+    }
+  },
+  "required": [
+    "score",
+    "grade",
+    "missing",
+    "next_question"
+  ],
+  "title": "ScoreLeadOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

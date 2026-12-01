@@ -1,0 +1,45 @@
+schema_version: "1.0"
+id: google-calendar
+name: Google Calendar
+description: Checks availability and books meetings in the workspace's Google Calendar.
+version: 1.0.0
+type: integration
+author: {name: Example Co}
+license: proprietary
+runtime: {language: python, version: "3.13", entry: src/resource.py}
+permissions: [calendar.read, calendar.write, internet.read, internet.write]
+network:
+  allow: [www.googleapis.com]
+auth:
+  type: oauth2
+  oauth2:
+    provider: google
+    scopes: [https://www.googleapis.com/auth/calendar.events]
+dependencies: {file: pyproject.toml}
+actions:
+  - id: check_availability
+    name: Check availability
+    description: Lists free slots in the calendar between two times.
+    input_schema:
+      type: object
+      properties: {start: {type: string, format: date-time}, end: {type: string, format: date-time}}
+      required: [start, end]
+    output_schema: {type: object, properties: {slots: {type: array}}, required: [slots]}
+    permissions: [calendar.read, internet.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: book_meeting
+    name: Book meeting
+    description: Books a meeting at a confirmed start time and invites the attendee.
+    input_schema:
+      type: object
+      properties: {start: {type: string}, attendee_email: {type: string}, idempotency_key: {type: string}}
+      required: [start, attendee_email, idempotency_key]
+    output_schema: {type: object, properties: {event_id: {type: string}}, required: [event_id]}
+    permissions: [calendar.write, internet.write]
+    side_effects: external
+    idempotent: true
+    risk: medium
+    requires_approval: false

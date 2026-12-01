@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tapaworker.in/schemas/resource/1.0/manifest.schema.json",
+  "title": "TapAworker resource manifest (tapaworker.resource.yaml)",
+  "description": "Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector or knowledge processor) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
+  "properties": {
+    "schema_version": {
+      "description": "Version of the manifest format. Spec 1.x validators accept \"1.0\".",
+      "const": "1.0"
+    },
+    "id": {
+      "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{2,62}$"
+    },
+    "name": {
+      "description": "Human-readable name shown in the Silo catalogue and to workspace admins.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "description": "What the resource does and when a Worker should use it. Plain text.",
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+    },
+    "version": {
+      "description": "Semantic version (semver 2.0.0) of this release. A published version is immutable.",
+      "$ref": "#/$defs/semver"
+    },
+    "type": {
+      "description": "Kind of resource. Selects the per-type rules (see SPEC.md).",
+      "enum": ["tool", "integration", "skill", "workflow", "data_connector", "knowledge_processor"]
+    },
+    "author": {
+      "description": "Who maintains the resource.",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "Person or organisation name.", "type": "string", "minLength": 1, "maxLength": 120},
+        "email": {"description": "Contact email for reviewers and users.", "type": "string", "format": "email", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"},
+        "url": {"description": "Author website.", "type": "string", "format": "uri", "pattern": "^https?://"}
+      }
+    },
+    "license": {
+      "description": "SPDX license expression (e.g. \"Apache-2.0\", \"MIT\") or \"proprietary\".",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9.+() -]+$"
+    },
+    "runtime": {
+      "description": "Language, language version and entry point of the code. Required unless the resource is a content-only skill (type skill with no actions).",
+      "$ref": "#/$defs/runtime"
+    },
+    "actions": {
+      "description": "Operations the resource exposes to Workers. Required (at least one) for every type except a content-only skill.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/action"}
+    },
+    "permissions": {
+      "description": "Every permission the resource can use: exactly the union of its actions' permissions. Values come from spec/permissions.yaml.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/permission"}
+    },
+    "network": {
+      "description": "Outbound network policy. There is no internet access by default; any internet.* permission requires a non-empty allow list.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "description": "Hostnames the resource may call. Exact hosts (\"api.example.com\") or one leading wildcard label (\"*.example.com\", which matches subdomains but not example.com itself). No IPs, ports, schemes or a bare \"*\".",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+            "maxLength": 253
+          }
+        }
+      },
+      "default": {"allow": []}
+    },
+    "configuration": {
+      "description": "Values the workspace supplies when it installs the resource. Non-secret values arrive in the invocation's `config`; secret values arrive in `secrets` (KMS-encrypted at rest, never logged).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {"description": "Values that must be present for any action to run (missing -> CONFIG_MISSING).", "type": "array", "items": {"$ref": "#/$defs/configEntry"}, "default": []},
+        "optional": {"description": "Values the resource can work without.", "type": "array", "items": {"$ref": "#/$defs/configEntry"}, "default": []}
+      },
+      "default": {"required": [], "optional": []}
+    },
+    "auth": {
+      "description": "How the resource authenticates with its upstream service. api_key and basic credentials are ordinary secret configuration entries; for oauth2 the platform runs the OAuth flow and injects the access token as the secret `oauth_access_token`.",
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["none", "api_key", "oauth2", "basic"], "default": "none"},
+        "oauth2": {
+          "description": "OAuth 2.0 settings. Required when type is oauth2, forbidden otherwise.",
+          "type": "object",
+          "required": ["provider", "scopes"],
+          "additionalProperties": false,
+          "properties": {
+            "provider": {"description": "Provider key known to the platform (e.g. google, microsoft, hubspot) or \"custom\".", "type": "string", "pattern": "^[a-z][a-z0-9_-]{1,40}$"},
+            "scopes": {"description": "OAuth scopes to request. Request the fewest that work.", "type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+            "authorize_url": {"description": "Authorization endpoint (required for provider \"custom\").", "type": "string", "format": "uri", "pattern": "^https://"},
+            "token_url": {"description": "Token endpoint (required for provider \"custom\").", "type": "string", "format": "uri", "pattern": "^https://"}
+          },
+          "if": {"properties": {"provider": {"const": "custom"}}},
+          "then": {"required": ["authorize_url", "token_url"]}
+        }
+      },
+      "if": {"properties": {"type": {"const": "oauth2"}}},
+      "then": {"required": ["oauth2"]},
+      "else": {"not": {"required": ["oauth2"]}},
+      "default": {"type": "none"}
+    },
+    "dependencies": {
+      "description": "Code dependencies and other resources this one uses.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {"description": "Dependency file, relative to the project root. Python: requirements.txt or pyproject.toml; TypeScript: package.json.", "enum": ["requirements.txt", "pyproject.toml", "package.json"]},
+        "resources": {
+          "description": "Other registry resources this resource (usually a workflow) invokes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "version"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"description": "Resource id.", "type": "string", "pattern": "^[a-z][a-z0-9-]{2,62}$"},
+              "version": {"description": "Semver range (npm-style subset: 1.2.3, ^1.2.3, ~1.2.3, >=1.0.0 <2.0.0, 1.x, *, joined with ||).", "$ref": "#/$defs/semverRange"}
+            }
+          }
+        }
+      }
+    },
+    "execution": {
+      "description": "Runtime limits. Hard caps are enforced by the platform; the SDKs enforce the timeout locally.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeout_seconds": {"description": "Default per-invocation timeout. Actions may set a lower one.", "type": "integer", "minimum": 1, "maximum": 300, "default": 30},
+        "memory_mb": {"description": "Memory for one invocation.", "type": "integer", "minimum": 128, "maximum": 3008, "default": 256},
+        "retries": {
+          "description": "How the platform retries a failed invocation. Only errors marked retryable on idempotent actions are retried.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max": {"type": "integer", "minimum": 0, "maximum": 5, "default": 0},
+            "backoff": {"enum": ["none", "fixed", "exponential"], "default": "exponential"}
+          },
+          "default": {"max": 0, "backoff": "exponential"}
+        }
+      },
+      "default": {"timeout_seconds": 30, "memory_mb": 256, "retries": {"max": 0, "backoff": "exponential"}}
+    },
+    "tests": {
+      "description": "Where the resource's tests live.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"directory": {"$ref": "#/$defs/relativePath", "default": "tests"}},
+      "default": {"directory": "tests"}
+    },
+    "docs": {
+      "description": "Documentation shipped with the resource.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"readme": {"$ref": "#/$defs/relativePath", "default": "README.md"}},
+      "default": {"readme": "README.md"}
+    },
+    "metadata": {
+      "description": "Catalogue metadata used for search and display.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "categories": {"description": "Catalogue categories (e.g. crm, calendar, research, data, communication).", "type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$"}, "maxItems": 5},
+        "tags": {"description": "Free-form search tags.", "type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"}, "maxItems": 20},
+        "homepage": {"type": "string", "format": "uri", "pattern": "^https?://"},
+        "repository": {"type": "string", "format": "uri", "pattern": "^(https?|git|ssh)://"},
+        "icon": {"description": "Relative path to an SVG/PNG in the project, or an https URL.", "type": "string", "pattern": "^(https://\\S+|(?!/)[A-Za-z0-9_./-]+\\.(svg|png))$"}
+      }
+    },
+    "instructions": {
+      "description": "skill only: path to a Markdown file (e.g. SKILL.md) with the instructions a Worker follows. Required for a content-only skill.",
+      "$ref": "#/$defs/markdownPath"
+    },
+    "steps": {
+      "description": "workflow only: the steps the workflow's `run` action executes, in order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/workflowStep"}
+    },
+    "accepts": {
+      "description": "knowledge_processor only: MIME types the processor accepts (\"text/plain\", \"application/pdf\", \"text/*\").",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z]+/([a-z0-9.+-]+|\\*)$"}
+    },
+    "produces": {
+      "description": "knowledge_processor only: what the `process` action returns.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["chunks", "facts", "metadata"]}
+    }
+  },
+  "patternProperties": {
+    "^x-": {"description": "Extension field. Ignored by the platform; never affects validation."}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "A content-only skill (type skill, no actions) needs instructions; everything else needs runtime and at least one action.",
+      "if": {
+        "properties": {"type": {"const": "skill"}},
+        "required": ["type"],
+        "anyOf": [{"not": {"required": ["actions"]}}, {"properties": {"actions": {"maxItems": 0}}, "required": ["actions"]}]
+      },
+      "then": {"required": ["instructions"], "not": {"required": ["runtime"]}},
+      "else": {"required": ["runtime", "actions"], "properties": {"actions": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "skill"}}, "required": ["type"]},
+      "else": {"not": {"required": ["instructions"]}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "workflow"}}, "required": ["type"]},
+      "then": {"required": ["steps"]},
+      "else": {"not": {"required": ["steps"]}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "knowledge_processor"}}, "required": ["type"]},
+      "then": {"required": ["accepts", "produces"]},
+      "else": {"allOf": [{"not": {"required": ["accepts"]}}, {"not": {"required": ["produces"]}}]}
+    }
+  ],
+  "$defs": {
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+    },
+    "semverRange": {
+      "type": "string",
+      "pattern": "^\\s*(\\*|((\\^|~|>=|<=|>|<|=)?(0|[1-9]\\d*|x|X|\\*)(\\.(0|[1-9]\\d*|x|X|\\*)){0,2}(-[0-9A-Za-z.-]+)?)(\\s+((\\^|~|>=|<=|>|<|=)?(0|[1-9]\\d*|x|X|\\*)(\\.(0|[1-9]\\d*|x|X|\\*)){0,2}(-[0-9A-Za-z.-]+)?))*)(\\s*\\|\\|\\s*(\\*|((\\^|~|>=|<=|>|<|=)?(0|[1-9]\\d*|x|X|\\*)(\\.(0|[1-9]\\d*|x|X|\\*)){0,2}(-[0-9A-Za-z.-]+)?)(\\s+((\\^|~|>=|<=|>|<|=)?(0|[1-9]\\d*|x|X|\\*)(\\.(0|[1-9]\\d*|x|X|\\*)){0,2}(-[0-9A-Za-z.-]+)?))*))*\\s*$"
+    },
+    "relativePath": {
+      "description": "A path relative to the project root. No absolute paths, no '..' segments.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9_./-]+$"
+    },
+    "markdownPath": {
+      "allOf": [{"$ref": "#/$defs/relativePath"}, {"type": "string", "pattern": "\\.md$"}]
+    },
+    "permission": {
+      "description": "A permission name from spec/permissions.yaml (\"<area>.<verb>\"). Membership in the vocabulary is a semantic rule (unknown_permission).",
+      "type": "string",
+      "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+    },
+    "jsonSchemaRef": {
+      "description": "A JSON Schema (draft 2020-12): either inline, or a project-relative path to a .json file.",
+      "oneOf": [
+        {"allOf": [{"$ref": "#/$defs/relativePath"}, {"type": "string", "pattern": "\\.json$"}]},
+        {"type": "object"}
+      ]
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["language", "version", "entry"],
+      "additionalProperties": false,
+      "properties": {
+        "language": {"description": "Implementation language.", "enum": ["python", "typescript"]},
+        "version": {"description": "Language runtime version: Python \"3.11\" | \"3.12\" | \"3.13\"; Node.js \"20\" | \"22\".", "type": "string"},
+        "entry": {"description": "Entry module relative to the project root (e.g. src/resource.py, src/index.ts).", "$ref": "#/$defs/relativePath"},
+        "export": {"description": "Name of the exported Resource object. Default: \"resource\" (Python), \"default\" (TypeScript).", "type": "string", "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"language": {"const": "python"}}},
+          "then": {"properties": {"version": {"enum": ["3.11", "3.12", "3.13"]}, "entry": {"pattern": "\\.py$"}}}
+        },
+        {
+          "if": {"properties": {"language": {"const": "typescript"}}},
+          "then": {"properties": {"version": {"enum": ["20", "22"]}, "entry": {"pattern": "\\.(ts|mts|js|mjs)$"}}}
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": ["id", "name", "description", "input_schema", "output_schema", "permissions", "side_effects", "idempotent", "risk", "requires_approval"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": {}},
+      "properties": {
+        "id": {"description": "Action id, unique within the resource. snake_case, 1-64 characters.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+        "name": {"description": "Human-readable action name.", "type": "string", "minLength": 1, "maxLength": 80},
+        "description": {"description": "What the action does and when a Worker should call it. Workers read this to choose tools; be specific.", "type": "string", "minLength": 10, "maxLength": 1000},
+        "input_schema": {"description": "JSON Schema of the action input. Must describe an object (type: object).", "$ref": "#/$defs/jsonSchemaRef"},
+        "output_schema": {"description": "JSON Schema of the action output.", "$ref": "#/$defs/jsonSchemaRef"},
+        "permissions": {"description": "Permissions this action needs. All must be granted at invocation time.", "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/permission"}},
+        "side_effects": {"description": "Strongest effect the action can have: none (pure computation), read (reads external/workspace data), write (changes workspace data), external (acts in the outside world: sends, pays, posts).", "enum": ["none", "read", "write", "external"]},
+        "idempotent": {"description": "True if repeating the call with the same input has no additional effect. Only idempotent actions are retried automatically.", "type": "boolean"},
+        "risk": {"description": "Harm if misused or wrong. high requires requires_approval: true.", "enum": ["low", "medium", "high"]},
+        "requires_approval": {"description": "If true, the platform asks a human to approve each call before it runs.", "type": "boolean"},
+        "timeout_seconds": {"description": "Per-action timeout; must not exceed execution.timeout_seconds.", "type": "integer", "minimum": 1, "maximum": 300},
+        "examples": {
+          "description": "Example calls. Inputs (and outputs, when given) must validate against the schemas; the test harness runs examples whose action has side_effects none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "input"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "minLength": 1, "maxLength": 120},
+              "input": {"description": "Example input."},
+              "output": {"description": "Expected output for this input."}
+            }
+          }
+        }
+      }
+    },
+    "configEntry": {
+      "type": "object",
+      "required": ["key", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"description": "Configuration key, unique across required and optional. Letters, digits, underscore.", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"},
+        "description": {"description": "What the value is and where the workspace admin finds it.", "type": "string", "minLength": 1, "maxLength": 500},
+        "secret": {"description": "Secret values are delivered in `secrets`, stored encrypted, redacted from logs and errors, and never shown again after entry.", "type": "boolean", "default": false},
+        "default": {"description": "Default for an optional, non-secret value."},
+        "example": {"description": "Example value shown in setup forms and .env.example (never a real credential).", "type": "string"}
+      },
+      "if": {"properties": {"secret": {"const": true}}, "required": ["secret"]},
+      "then": {"not": {"required": ["default"]}}
+    },
+    "workflowStep": {
+      "type": "object",
+      "required": ["id", "uses"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "Step id, unique within the workflow. Referenced as steps.<id>.output.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+        "uses": {
+          "description": "What the step runs: \"<resource-id>@<semver-range>#<action>\" (another registry resource, declared in dependencies.resources) or \"action:<action-id>\" (an action of this resource).",
+          "type": "string",
+          "pattern": "^(action:[a-z][a-z0-9_]{0,63}|[a-z][a-z0-9-]{2,62}@[^#\\s]+#[a-z][a-z0-9_]{0,63})$"
+        },
+        "with": {"description": "Input for the step. String values may contain {{ input.x }}, {{ steps.<id>.output.x }} or {{ config.k }} templates.", "type": "object", "default": {}},
+        "when": {"description": "Condition; the step is skipped when it is false. Grammar in SPEC.md (e.g. \"steps.lookup.output.found == true\").", "type": "string", "minLength": 1, "maxLength": 500},
+        "on_error": {"description": "What happens when the step fails: fail the workflow, continue with the next step, or retry (using execution.retries) and then fail.", "enum": ["fail", "continue", "retry"], "default": "fail"}
+      }
+    }
+  }
+}

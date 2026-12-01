@@ -1,0 +1,22 @@
+schema_version: "1.0"
+id: objection-handling
+name: Objection handling
+description: Instructions plus a lookup action that finds the approved answer to a common sales objection.
+version: 1.0.0
+type: skill
+author: {name: Example Co}
+license: MIT
+instructions: docs/SKILL.md
+runtime: {language: python, version: "3.12", entry: src/resource.py}
+permissions: [knowledge.read]
+actions:
+  - id: find_answer
+    name: Find answer
+    description: Searches the knowledge base for the approved answer to an objection.
+    input_schema: {type: object, properties: {objection: {type: string}}, required: [objection]}
+    output_schema: {type: object, properties: {answer: {type: [string, "null"]}}, required: [answer]}
+    permissions: [knowledge.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false

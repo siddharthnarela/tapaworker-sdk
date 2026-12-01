@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "subject": { "type": "string", "minLength": 3, "maxLength": 200 },
+    "description": { "type": "string", "minLength": 10, "maxLength": 5000 },
+    "requester_email": { "type": "string", "format": "email" },
+    "priority": { "type": "string", "enum": ["low", "normal", "high"], "description": "Default: the default_priority setting." },
+    "idempotency_key": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Unique per logical request; reuse it when retrying." }
+  },
+  "required": ["subject", "description", "requester_email", "idempotency_key"],
+  "additionalProperties": false
+}

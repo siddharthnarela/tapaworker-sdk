@@ -1,0 +1,26 @@
+schema_version: "1.0"
+id: py-clean
+name: Clean Python resource
+description: A resource that follows every rule, used as the negative control.
+version: 1.0.0
+type: tool
+author: {name: Test}
+license: Apache-2.0
+runtime: {language: python, version: "3.12", entry: src/resource.py}
+permissions: [internet.read]
+network:
+  allow: [example.com, "*.wikipedia.org"]
+configuration:
+  optional:
+    - {key: user_agent, description: User agent to send, default: tapaworker-example}
+actions:
+  - id: summarize
+    name: Summarize
+    description: Fetches a web page and returns its title and a summary.
+    input_schema: {type: object}
+    output_schema: {type: object}
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false

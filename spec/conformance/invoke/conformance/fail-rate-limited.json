@@ -1,0 +1,41 @@
+{
+  "name": "fail-rate-limited",
+  "description": "Handler-raised errors keep their code and default retryability.",
+  "target": "conformance-resource",
+  "request": {
+    "protocol": "tapaworker.invoke/1",
+    "invocation_id": "inv_conformance",
+    "resource": {
+      "id": "conformance-resource",
+      "version": "1.0.0"
+    },
+    "action": "fail",
+    "input": {
+      "code": "RATE_LIMITED",
+      "message": "slow down"
+    },
+    "context": {
+      "workspace_id": "ws_conformance",
+      "department_id": "dep_test",
+      "worker_id": "wkr_conformance",
+      "permissions": [],
+      "locale": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "deadline_ms": "$NOW+30000",
+      "trace_id": "tr_conformance",
+      "env": "local"
+    },
+    "config": {
+      "greeting": "Hello"
+    },
+    "secrets": {}
+  },
+  "expect": {
+    "invocation_id": "inv_conformance",
+    "status": "error",
+    "error": {
+      "code": "RATE_LIMITED",
+      "retryable": true
+    }
+  }
+}

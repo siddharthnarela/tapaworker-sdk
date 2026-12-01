@@ -1,0 +1,50 @@
+# A tool using every optional section, a path-based schema and an x- extension.
+schema_version: "1.0"
+id: weather-tool
+name: Weather forecast
+description: Looks up the current weather and a 3-day forecast for a city using the Open-Meteo public API.
+version: 2.1.0-beta.1+build.7
+type: tool
+author: {name: Example Co, email: dev@example.com, url: https://example.com}
+license: Apache-2.0
+runtime: {language: typescript, version: "22", entry: src/index.ts, export: default}
+permissions: [internet.read]
+network:
+  allow: [api.open-meteo.com, "*.open-meteo.com"]
+configuration:
+  required: []
+  optional:
+    - {key: units, description: "metric or imperial", default: metric}
+    - {key: api_key, description: "Commercial Open-Meteo key (optional)", secret: true, example: om_test_123}
+auth: {type: none}
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 20
+  memory_mb: 512
+  retries: {max: 2, backoff: exponential}
+tests: {directory: test}
+docs: {readme: README.md}
+metadata:
+  categories: [weather]
+  tags: [weather, forecast]
+  homepage: https://example.com/weather
+  repository: https://github.com/example/weather-tool
+  icon: assets/icon.svg
+x-internal-owner: team-weather
+actions:
+  - id: get_forecast
+    name: Get forecast
+    description: Returns the current temperature and a 3-day forecast for a city.
+    input_schema: schemas/get_forecast.input.json
+    output_schema: schemas/get_forecast.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+    timeout_seconds: 10
+    x-ui-hint: weather-card
+    examples:
+      - name: Mumbai
+        input: {city: Mumbai}

@@ -1,0 +1,52 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Returns the current weather (temperature, wind and conditions) for a location using the free Open-Meteo API.
+version: 0.1.0
+type: tool
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [internet.read]
+network:
+  allow: [api.open-meteo.com]
+configuration:
+  optional:
+    - key: default_units
+      description: Units when the caller does not choose, metric or imperial.
+      default: metric
+      example: metric
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 15
+  memory_mb: 128
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: get_current_weather
+    name: Get current weather
+    description: Returns the current temperature, wind speed and weather conditions at a latitude and longitude. Use it when a caller asks about the weather right now.
+    input_schema: schemas/get_current_weather.input.json
+    output_schema: schemas/get_current_weather.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 10
+    examples:
+      - name: Mumbai
+        input: {latitude: 19.076, longitude: 72.8777}
+      - name: New York in imperial units
+        input: {latitude: 40.7128, longitude: -74.006, units: imperial}
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [weather]
+  tags: [weather, forecast, http]

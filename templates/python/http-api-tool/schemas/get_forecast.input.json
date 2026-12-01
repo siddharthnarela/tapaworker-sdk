@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "latitude": {
+      "maximum": 90,
+      "minimum": -90,
+      "title": "Latitude",
+      "type": "number"
+    },
+    "longitude": {
+      "maximum": 180,
+      "minimum": -180,
+      "title": "Longitude",
+      "type": "number"
+    },
+    "days": {
+      "default": 3,
+      "description": "Number of forecast days.",
+      "maximum": 7,
+      "minimum": 1,
+      "title": "Days",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "latitude",
+    "longitude"
+  ],
+  "title": "ForecastInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,2 @@
+# Non-secret configuration for local runs. Copy to config.yaml.
+default_priority: normal

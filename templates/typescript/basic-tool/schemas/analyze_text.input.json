@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 100000, "description": "The text to analyse." },
+    "top": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5, "description": "How many of the most frequent words to return." }
+  },
+  "required": ["text"],
+  "additionalProperties": false
+}

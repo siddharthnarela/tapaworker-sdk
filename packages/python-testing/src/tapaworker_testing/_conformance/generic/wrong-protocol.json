@@ -1,0 +1,37 @@
+{
+  "name": "wrong-protocol",
+  "description": "An unknown protocol is rejected.",
+  "target": "any",
+  "request": {
+    "protocol": "tapaworker.invoke/9",
+    "invocation_id": "inv_conformance",
+    "resource": {
+      "id": "$RESOURCE_ID",
+      "version": "1.0.0"
+    },
+    "action": "$FIRST_ACTION",
+    "input": {},
+    "context": {
+      "workspace_id": "ws_conformance",
+      "department_id": "dep_test",
+      "worker_id": "wkr_conformance",
+      "permissions": [],
+      "locale": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "deadline_ms": "$NOW+30000",
+      "trace_id": "tr_conformance",
+      "env": "local"
+    },
+    "config": {
+      "greeting": "Hello"
+    },
+    "secrets": {}
+  },
+  "expect": {
+    "status": "error",
+    "error": {
+      "code": "INVALID_INPUT",
+      "retryable": false
+    }
+  }
+}

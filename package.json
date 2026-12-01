@@ -1,0 +1,40 @@
+{
+  "name": "tapaworker-sdk",
+  "private": true,
+  "type": "module",
+  "description": "TapAworker developer toolkit: spec, SDKs, testing helpers and the tapaworker CLI",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/manifest",
+    "packages/resource-sdk",
+    "packages/testing",
+    "packages/security",
+    "packages/cli"
+  ],
+  "scripts": {
+    "build": "npm run build -w @tapaworker/manifest -w @tapaworker/resource-sdk -w @tapaworker/testing -w @tapaworker/security -w @tapaworker/cli",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run build && npm run test:unit && npm run test:e2e",
+    "test:unit": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @tapaworker/cli",
+    "lint": "eslint .",
+    "check:spec": "node scripts/check-spec-sync.mjs",
+    "test:examples": "node scripts/test-examples.mjs",
+    "changeset": "changeset",
+    "test:conformance": "node scripts/conformance.mjs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@eslint/js": "10.0.1",
+    "@types/node": "20.19.43",
+    "esbuild": "0.28.2",
+    "eslint": "10.15.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
+  }
+}

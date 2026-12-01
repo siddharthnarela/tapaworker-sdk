@@ -1,0 +1,38 @@
+{
+  "name": "permission-not-granted",
+  "description": "An action whose permissions are not granted is denied.",
+  "target": "any",
+  "requires": [
+    "permissioned_action"
+  ],
+  "request": {
+    "protocol": "tapaworker.invoke/1",
+    "invocation_id": "inv_conformance",
+    "resource": {
+      "id": "$RESOURCE_ID",
+      "version": "1.0.0"
+    },
+    "action": "$PERMISSIONED_ACTION",
+    "input": {},
+    "context": {
+      "workspace_id": "ws_conformance",
+      "department_id": "dep_test",
+      "worker_id": "wkr_conformance",
+      "permissions": [],
+      "locale": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "deadline_ms": "$NOW+30000",
+      "trace_id": "tr_conformance",
+      "env": "local"
+    },
+    "config": "$REQUIRED_CONFIG",
+    "secrets": "$REQUIRED_SECRETS"
+  },
+  "expect": {
+    "status": "error",
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false
+    }
+  }
+}

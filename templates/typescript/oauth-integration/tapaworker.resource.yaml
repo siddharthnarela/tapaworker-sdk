@@ -1,0 +1,69 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Lets Workers read a workspace's Google Calendar and book meetings in it, using OAuth so no password is ever shared.
+version: 0.1.0
+type: integration
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [calendar.read, calendar.write, internet.read, internet.write]
+network:
+  allow: [www.googleapis.com]
+auth:
+  type: oauth2
+  oauth2:
+    provider: google
+    scopes: [https://www.googleapis.com/auth/calendar.events]
+configuration:
+  optional:
+    - key: calendar_id
+      description: Calendar to use when the caller does not pass one ("primary" is the connected user's main calendar).
+      default: primary
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 20
+  memory_mb: 128
+actions:
+  - id: list_events
+    name: List events
+    description: Lists events between two times, in start order. Use it to check availability before proposing a meeting time.
+    input_schema: schemas/list_events.input.json
+    output_schema: schemas/list_events.output.json
+    permissions: [calendar.read, internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: One working day
+        input: {time_min: "2026-12-02T09:00:00+05:30", time_max: "2026-12-02T18:00:00+05:30"}
+  - id: create_event
+    name: Create event
+    description: Books a meeting at a time the caller has confirmed and invites the attendees. Only call it after the person agrees to the time.
+    input_schema: schemas/create_event.input.json
+    output_schema: schemas/create_event.output.json
+    permissions: [calendar.write, internet.write]
+    side_effects: external
+    idempotent: false
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Demo call
+        input:
+          summary: Product demo with Asha
+          start: "2026-12-02T15:00:00+05:30"
+          end: "2026-12-02T15:30:00+05:30"
+          attendees: [asha@example.com]
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [calendar]
+  tags: [google, calendar, oauth, booking]

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "message": { "type": "string", "minLength": 1, "maxLength": 5000, "description": "What the customer said or wrote." }
+  },
+  "required": ["message"],
+  "additionalProperties": false
+}

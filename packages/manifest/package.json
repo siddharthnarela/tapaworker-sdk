@@ -1,0 +1,32 @@
+{
+  "name": "@tapaworker/manifest",
+  "version": "0.1.0",
+  "description": "Load, parse and validate TapAworker resource manifests (tapaworker.resource.yaml)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "spec", "README.md"],
+  "scripts": {
+    "sync-spec": "node scripts/sync-spec.mjs",
+    "gen-types": "node scripts/gen-types.mjs",
+    "build": "npm run sync-spec && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "semver": "7.7.4",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/semver": "7.7.1",
+    "json-schema-to-typescript": "15.0.4"
+  }
+}

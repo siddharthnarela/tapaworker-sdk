@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "start": { "type": "string", "format": "date-time" },
+    "end": { "type": "string", "format": "date-time" },
+    "attendees": { "type": "array", "items": { "type": "string", "format": "email" }, "maxItems": 50, "default": [] },
+    "description": { "type": "string", "maxLength": 5000 },
+    "calendar_id": { "type": "string", "minLength": 1, "maxLength": 200 }
+  },
+  "required": ["summary", "start", "end"],
+  "additionalProperties": false
+}

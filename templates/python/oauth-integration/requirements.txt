@@ -1,0 +1,2 @@
+tapaworker-resource-sdk>=0.1,<0.2
+pydantic[email]>=2.6,<3

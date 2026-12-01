@@ -1,0 +1,38 @@
+# Invocation error codes for tapaworker.invoke/1 (spec 1.0).
+# `retryable` is the default; an implementation may override it per error (e.g. an UPSTREAM_ERROR for a 400).
+# The platform retries an invocation only when the error is retryable AND the action is idempotent
+# (subject to `execution.retries`).
+version: "1.0"
+codes:
+  INVALID_INPUT:
+    retryable: false
+    description: The request is malformed, or `input` does not match the action's input_schema.
+  INVALID_OUTPUT:
+    retryable: false
+    description: The action returned output that does not match its output_schema. Always a resource bug.
+  PERMISSION_DENIED:
+    retryable: false
+    description: >-
+      The action needs a permission that was not granted in context.permissions, or the resource tried to reach
+      a host outside network.allow, or used a capability its manifest does not declare.
+  CONFIG_MISSING:
+    retryable: false
+    description: A required configuration value or secret was not supplied.
+  UNAUTHORIZED:
+    retryable: false
+    description: The upstream service rejected the credentials (expired token, wrong API key).
+  NOT_FOUND:
+    retryable: false
+    description: The requested action, resource or upstream record does not exist.
+  RATE_LIMITED:
+    retryable: true
+    description: The upstream service (or the platform) is rate limiting; retry later.
+  UPSTREAM_ERROR:
+    retryable: true
+    description: The upstream service failed (5xx, connection error, unexpected response).
+  TIMEOUT:
+    retryable: true
+    description: The action did not finish before its timeout or the request deadline.
+  INTERNAL:
+    retryable: false
+    description: An unexpected error inside the resource (an unhandled exception). Details are redacted.

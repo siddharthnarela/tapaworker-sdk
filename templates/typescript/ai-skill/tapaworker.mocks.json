@@ -1,0 +1,7 @@
+{
+  "knowledge": [
+    { "id": "kb_refunds", "title": "Refund policy", "text": "Refunds are processed within 5 to 7 business days of approval, to the original payment method." },
+    { "id": "kb_plans", "title": "Plans and pricing", "text": "The Starter plan costs 999 rupees per month; the Growth plan costs 2,499 rupees per month. Annual billing saves two months." },
+    { "id": "kb_login", "title": "Login help", "text": "If you cannot log in, use Forgot password on the sign-in page. The reset link expires after 30 minutes." }
+  ]
+}

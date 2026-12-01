@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "description": "The text to analyse.",
+      "maxLength": 100000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "words_per_minute": {
+      "default": 200,
+      "description": "Reading speed used for reading_time_seconds.",
+      "maximum": 1000,
+      "minimum": 50,
+      "title": "Words Per Minute",
+      "type": "integer"
+    },
+    "top": {
+      "default": 5,
+      "description": "How many frequent words to return.",
+      "maximum": 50,
+      "minimum": 0,
+      "title": "Top",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "AnalyzeTextInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

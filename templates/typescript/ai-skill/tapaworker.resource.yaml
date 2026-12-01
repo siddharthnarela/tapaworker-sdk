@@ -1,0 +1,55 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Teaches a Worker how to answer customer questions from the workspace knowledge base, with an intent classifier and a grounded answer lookup.
+version: 0.1.0
+type: skill
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+instructions: SKILL.md
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [knowledge.read]
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 15
+  memory_mb: 128
+actions:
+  - id: classify_intent
+    name: Classify intent
+    description: Classifies a customer message as pricing, support, cancellation, sales or other, with the keywords that matched. Use it first to pick the right playbook in SKILL.md.
+    input_schema: schemas/classify_intent.input.json
+    output_schema: schemas/classify_intent.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Cancellation
+        input: {message: "I want to cancel my subscription, the price went up"}
+        output: {intent: cancellation, confidence: 0.67, matched: [cancel, subscription]}
+  - id: find_answer
+    name: Find answer
+    description: Searches the workspace knowledge base for the approved answer to a question and returns it with its sources. Returns answer null when nothing relevant is found; never invent one.
+    input_schema: schemas/find_answer.input.json
+    output_schema: schemas/find_answer.output.json
+    permissions: [knowledge.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Refund policy
+        input: {question: How long do refunds take?}
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [support]
+  tags: [skill, knowledge, support, intent]

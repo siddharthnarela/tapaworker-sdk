@@ -1,0 +1,53 @@
+# expected_error: knowledge_process_action_missing
+# reason: a knowledge processor needs an action with id process
+schema_version: '1.0'
+id: markdown-chunker
+name: Markdown chunker
+description: Splits Markdown and plain-text documents into heading-aware chunks for the knowledge base.
+version: 1.0.0
+type: knowledge_processor
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: '3.12'
+  entry: src/resource.py
+accepts:
+- text/markdown
+- text/*
+produces:
+- chunks
+- metadata
+permissions: []
+actions:
+- id: split
+  name: Process document
+  description: Splits one document into chunks and returns document metadata.
+  input_schema:
+    type: object
+    properties:
+      document:
+        type: object
+        properties:
+          content:
+            type: string
+          mime_type:
+            type: string
+        required:
+        - content
+        - mime_type
+    required:
+    - document
+  output_schema:
+    type: object
+    properties:
+      chunks:
+        type: array
+      metadata:
+        type: object
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false

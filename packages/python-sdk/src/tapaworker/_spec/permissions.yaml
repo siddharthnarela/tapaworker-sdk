@@ -1,0 +1,126 @@
+# TapAworker permission vocabulary (spec 1.0).
+#
+# A resource may only request permissions listed here. An action declares the permissions it needs;
+# the manifest's top-level `permissions` is exactly the union of its actions' permissions.
+# At invocation time the runtime passes the permissions the workspace GRANTED in `context.permissions`;
+# an action whose permissions are not all granted fails with PERMISSION_DENIED before its code runs.
+#
+# Fields:
+#   description  what the permission allows, shown to workspace admins at install/review time
+#   risk         low | medium | high: how much harm misuse can do (drives review depth and admin prompts)
+#   effect       read | write | external: the least `side_effects` value an action holding it must declare
+#                (ordering: none < read < write < external)
+#   implies      permissions that are granted automatically with this one
+#   enforced_by  the SDK capability that checks it locally (informative)
+#
+# Adding a permission is a minor spec change; removing or renaming one is a major change (see versioning.md).
+version: "1.0"
+permissions:
+  internet.read:
+    description: Make outbound HTTP GET/HEAD/OPTIONS requests to the hosts in `network.allow`.
+    risk: medium
+    effect: read
+    implies: []
+    enforced_by: ctx.fetch
+  internet.write:
+    description: Make outbound HTTP requests with any method (POST, PUT, PATCH, DELETE) to the hosts in `network.allow`.
+    risk: medium
+    effect: external
+    implies: [internet.read]
+    enforced_by: ctx.fetch
+  knowledge.read:
+    description: Search and read the workspace knowledge base.
+    risk: low
+    effect: read
+    implies: []
+    enforced_by: ctx.knowledge.search
+  knowledge.write:
+    description: Add, update or remove documents, chunks and facts in the workspace knowledge base.
+    risk: medium
+    effect: write
+    implies: [knowledge.read]
+    enforced_by: ctx.knowledge
+  crm.read:
+    description: Read contacts, leads, companies and deals from the workspace's connected CRM.
+    risk: medium
+    effect: read
+    implies: []
+    enforced_by: platform
+  crm.write:
+    description: Create or update contacts, leads, companies, deals and notes in the connected CRM.
+    risk: medium
+    effect: write
+    implies: [crm.read]
+    enforced_by: platform
+  email.send:
+    description: Send email on behalf of the workspace.
+    risk: high
+    effect: external
+    implies: []
+    enforced_by: platform
+  calendar.read:
+    description: Read calendars, availability and bookings.
+    risk: low
+    effect: read
+    implies: []
+    enforced_by: platform
+  calendar.write:
+    description: Create, reschedule or cancel calendar bookings.
+    risk: medium
+    effect: write
+    implies: [calendar.read]
+    enforced_by: platform
+  files.read:
+    description: Read files the workspace has shared with its Workers.
+    risk: medium
+    effect: read
+    implies: []
+    enforced_by: platform
+  files.write:
+    description: Create, modify or delete files in the workspace's file storage.
+    risk: medium
+    effect: write
+    implies: [files.read]
+    enforced_by: platform
+  sheets.read:
+    description: Read spreadsheets.
+    risk: low
+    effect: read
+    implies: []
+    enforced_by: platform
+  sheets.write:
+    description: Modify spreadsheets (append rows, update cells).
+    risk: medium
+    effect: write
+    implies: [sheets.read]
+    enforced_by: platform
+  messaging.send:
+    description: Send SMS, WhatsApp or chat messages to people outside the workspace.
+    risk: high
+    effect: external
+    implies: []
+    enforced_by: platform
+  payments.read:
+    description: Read payment, invoice and subscription records.
+    risk: high
+    effect: read
+    implies: []
+    enforced_by: platform
+  database.read:
+    description: Run read-only queries against a database the workspace connected (credentials come from configuration).
+    risk: medium
+    effect: read
+    implies: []
+    enforced_by: platform
+  database.write:
+    description: Insert, update or delete rows in a database the workspace connected.
+    risk: high
+    effect: write
+    implies: [database.read]
+    enforced_by: platform
+  workspace.read:
+    description: Read workspace and department profile data (name, timezone, business hours, departments).
+    risk: low
+    effect: read
+    implies: []
+    enforced_by: platform

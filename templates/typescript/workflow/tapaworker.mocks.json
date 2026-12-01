@@ -1,0 +1,5 @@
+{
+  "resources": {
+    "crm-lookup#find_contact": { "output": { "found": true, "first_name": "Asha", "contact_id": "c_123" } }
+  }
+}

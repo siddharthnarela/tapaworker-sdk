@@ -1,0 +1,74 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Connects Workers to a helpdesk REST API with an API key, to look up support tickets and open new ones for customers.
+version: 0.1.0
+type: integration
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [internet.read, internet.write]
+network:
+  allow: [api.helpdesk.example.com]
+configuration:
+  required:
+    - key: api_key
+      description: Helpdesk API key, from Settings > API keys in the helpdesk admin.
+      secret: true
+      example: hd_test_0000000000
+  optional:
+    - key: default_priority
+      description: Priority for new tickets when the caller does not set one (low, normal or high).
+      default: normal
+auth:
+  type: api_key
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 20
+  memory_mb: 128
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: list_tickets
+    name: List tickets
+    description: Lists recent support tickets, optionally filtered by status or requester email. Use it to check whether a customer already has an open ticket.
+    input_schema: schemas/list_tickets.input.json
+    output_schema: schemas/list_tickets.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Open tickets for a customer
+        input: {status: open, requester_email: asha@example.com, limit: 10}
+  - id: create_ticket
+    name: Create ticket
+    description: Opens a new support ticket on behalf of a customer. Pass a unique idempotency_key so a retried call never creates a duplicate.
+    input_schema: schemas/create_ticket.input.json
+    output_schema: schemas/create_ticket.output.json
+    permissions: [internet.write]
+    side_effects: external
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 15
+    examples:
+      - name: Refund request
+        input:
+          subject: Refund for order 1042
+          description: The customer was charged twice for order 1042 and asks for a refund of the duplicate charge.
+          requester_email: asha@example.com
+          priority: high
+          idempotency_key: call-7f3a-refund-1042
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [support]
+  tags: [helpdesk, tickets, support, api-key]

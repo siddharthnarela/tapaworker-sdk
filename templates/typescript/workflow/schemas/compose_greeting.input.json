@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "first_name": { "type": ["string", "null"], "description": "From the CRM; null when the lookup failed." },
+    "fallback_name": { "type": "string", "minLength": 1 },
+    "known": { "type": ["boolean", "null"] }
+  },
+  "required": ["fallback_name"],
+  "additionalProperties": false
+}

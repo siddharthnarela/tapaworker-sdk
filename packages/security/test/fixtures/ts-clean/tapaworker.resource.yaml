@@ -1,0 +1,28 @@
+schema_version: "1.0"
+id: ts-clean
+name: Clean TypeScript resource
+description: A resource that follows every rule, used as the negative control.
+version: 1.0.0
+type: tool
+author: {name: Test}
+license: Apache-2.0
+runtime: {language: typescript, version: "22", entry: src/index.ts}
+permissions: [internet.read]
+network:
+  allow: [api.frankfurter.app]
+configuration:
+  required:
+    - {key: api_key, description: Upstream API key, secret: true}
+  optional:
+    - {key: base_currency, description: Default base currency, default: USD}
+actions:
+  - id: convert
+    name: Convert
+    description: Converts an amount between two currencies.
+    input_schema: {type: object}
+    output_schema: {type: object}
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false

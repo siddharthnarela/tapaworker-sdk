@@ -1,0 +1,40 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Splits Markdown and plain-text documents into heading-aware chunks with character offsets, ready for the knowledge base.
+version: 0.1.0
+type: knowledge_processor
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+accepts: [text/markdown, text/plain]
+produces: [chunks, metadata]
+permissions: []
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 60
+  memory_mb: 512
+actions:
+  - id: process
+    name: Process document
+    description: Splits one document into chunks (each with its heading path and character offsets) and returns document metadata.
+    input_schema: schemas/process.input.json
+    output_schema: schemas/process.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Small Markdown file
+        input:
+          document: {content: "# Refunds\n\nRefunds take 5 days.\n\n## Exceptions\n\nSale items are final.", mime_type: text/markdown}
+          options: {max_chars: 200}
+metadata:
+  categories: [knowledge]
+  tags: [chunking, markdown, rag, knowledge-base]

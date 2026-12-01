@@ -1,0 +1,893 @@
+/**
+ * Manifest validation: schema_version gate, JSON Schema (spec/manifest.schema.json) and the semantic rules of
+ * SPEC.md section 2.8, with file/line/column and a fix hint for every issue.
+ */
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
+import addFormatsModule from "ajv-formats";
+import semver from "semver";
+import { parseSource, pathToPointer, pointerToPath, type ParsedSource, type PathSegment } from "./source.js";
+import {
+  EFFECT_ORDER,
+  RISK_ORDER,
+  SUPPORTED_SCHEMA_VERSIONS,
+  manifestJsonSchema,
+  permissionVocabulary,
+  type Effect,
+  type Risk,
+} from "./spec.js";
+import type { ResourceManifest } from "./generated/manifest.js";
+
+export const MANIFEST_FILENAME = "tapaworker.resource.yaml";
+
+export type Severity = "error" | "warning";
+
+export interface ManifestIssue {
+  severity: Severity;
+  /** Semantic rule code from SPEC.md 2.8 (e.g. permissions_mismatch), or schema_violation / yaml_syntax. */
+  code: string;
+  message: string;
+  /** JSON Pointer into the manifest ("" is the document root). */
+  path: string;
+  /** File the issue is in (the manifest, or a referenced schema file). */
+  file: string;
+  line?: number;
+  column?: number;
+  /** How to fix it. */
+  hint?: string;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  errors: ManifestIssue[];
+  warnings: ManifestIssue[];
+  /** The parsed manifest (present when the YAML parsed, even if invalid). */
+  manifest: ResourceManifest | undefined;
+  /** Parsed schema files referenced by path, keyed by relative path (project mode). */
+  schemaFiles: Record<string, Record<string, unknown>>;
+  source: ParsedSource | undefined;
+}
+
+export interface ValidateOptions {
+  /** File name used in issues. Default "tapaworker.resource.yaml". */
+  file?: string;
+  /** Project root. When set, referenced files are checked (project mode). */
+  projectDir?: string;
+}
+
+// ajv-formats is CommonJS; normalise its default export.
+const addFormats = ((addFormatsModule as unknown as { default?: unknown }).default ?? addFormatsModule) as (a: Ajv2020) => Ajv2020;
+
+let manifestValidator: ValidateFunction | undefined;
+let schemaAjv: Ajv2020 | undefined;
+
+function getManifestValidator(): ValidateFunction {
+  if (!manifestValidator) {
+    const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
+    addFormats(ajv);
+    manifestValidator = ajv.compile(manifestJsonSchema());
+  }
+  return manifestValidator;
+}
+
+/** An ajv instance for checking/compiling user JSON Schemas (inline or files). */
+export function jsonSchemaAjv(): Ajv2020 {
+  if (!schemaAjv) {
+    schemaAjv = new Ajv2020({ allErrors: true, strict: false });
+    addFormats(schemaAjv);
+  }
+  return schemaAjv;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Helpers
+
+function levenshtein(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) (dp[0] as number[])[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const row = dp[i] as number[];
+      const prev = dp[i - 1] as number[];
+      row[j] = Math.min((prev[j] as number) + 1, (row[j - 1] as number) + 1, (prev[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return (dp[a.length] as number[])[b.length] as number;
+}
+
+/** Closest candidate within a small edit distance, for "did you mean" hints. */
+export function didYouMean(word: string, candidates: Iterable<string>): string | undefined {
+  let best: string | undefined;
+  let bestD = Infinity;
+  for (const c of candidates) {
+    const d = levenshtein(word.toLowerCase(), c.toLowerCase());
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best !== undefined && bestD <= Math.max(2, Math.floor(word.length / 3)) ? best : undefined;
+}
+
+const describePath = (path: readonly PathSegment[]): string => {
+  if (path.length === 0) return "top level";
+  let out = "";
+  for (const p of path) out += typeof p === "number" ? `[${p}]` : out ? `.${p}` : p;
+  return out;
+};
+
+function typeName(v: unknown): string {
+  if (v === null) return "null";
+  if (Array.isArray(v)) return "a list";
+  if (typeof v === "object") return "a mapping";
+  if (typeof v === "string") return `the string ${JSON.stringify(v.length > 40 ? v.slice(0, 40) + "…" : v)}`;
+  return `${typeof v} ${JSON.stringify(v)}`;
+}
+
+/** Messages for patterns, keyed by the end of the failing schemaPath. */
+const PATTERN_HINTS: Array<[RegExp, string, string?]> = [
+  [/\/properties\/id\/pattern$/, "must be 3-63 characters: lowercase letters, digits and hyphens, starting with a letter", "e.g. weather-tool"],
+  [/\$defs\/semver\/pattern$/, "must be a semantic version", "e.g. 1.0.0 or 2.1.0-beta.1"],
+  [/\$defs\/semverRange\/pattern$/, "must be a version range", 'e.g. "^1.2.0", "~1.2.3", ">=1.0.0 <2.0.0" or "1.x"'],
+  [/\$defs\/relativePath\/pattern$/, "must be a path relative to the project root (no leading /, no '..')", "e.g. schemas/get_forecast.input.json"],
+  [/\$defs\/markdownPath\/allOf\/1\/pattern$/, "must be a Markdown file ending in .md", "e.g. SKILL.md"],
+  [/\$defs\/permission\/pattern$/, 'must look like "<area>.<verb>"', "e.g. internet.read (see spec/permissions.yaml)"],
+  [/\$defs\/action\/properties\/id\/pattern$/, "must be snake_case: lowercase letters, digits and _, starting with a letter", "e.g. get_forecast"],
+  [/\$defs\/workflowStep\/properties\/id\/pattern$/, "must be snake_case: lowercase letters, digits and _, starting with a letter", "e.g. lookup"],
+  [/\$defs\/workflowStep\/properties\/uses\/pattern$/, 'must be "action:<action_id>" or "<resource-id>@<range>#<action>"', "e.g. action:normalise_lead or crm-lookup@^1.2.0#find_contact"],
+  [/\/network\/properties\/allow\/items\/pattern$/, "must be a hostname like api.example.com or *.example.com", "No scheme (https://), port, path, IP address or bare *."],
+  [/\$defs\/configEntry\/properties\/key\/pattern$/, "must start with a letter and contain only letters, digits and _", "e.g. api_key"],
+  [/\/license\/pattern$/, "must be an SPDX license expression", 'e.g. "Apache-2.0", "MIT" or "proprietary"'],
+  [/\/runtime\/allOf\/0\/then\/properties\/entry\/pattern$/, "must be a .py file for python resources", "e.g. src/resource.py"],
+  [/\/runtime\/allOf\/1\/then\/properties\/entry\/pattern$/, "must be a .ts, .mts, .js or .mjs file for typescript resources", "e.g. src/index.ts"],
+  [/\/accepts\/items\/pattern$/, 'must be a MIME type like "text/plain" or "text/*"'],
+  [/\/oauth2\/properties\/(authorize_url|token_url)\/pattern$/, "must be an https:// URL"],
+  [/\/(homepage|url)\/pattern$/, "must be an http(s):// URL"],
+];
+
+/** Messages for `not` / `required` failures in conditional parts of the schema. */
+const CONDITIONAL_MESSAGES: Array<[RegExp, string, string]> = [
+  [/^#\/allOf\/0\/then\/not$/, "A content-only skill must not declare runtime", "Remove runtime, or add actions to make it a skill with code."],
+  [/^#\/allOf\/1\/else\/not$/, "instructions is only allowed when type is skill", "Remove instructions, or change type to skill."],
+  [/^#\/allOf\/2\/else\/not$/, "steps is only allowed when type is workflow", "Remove steps, or change type to workflow."],
+  [/^#\/allOf\/3\/else\/allOf\/0\/not$/, "accepts is only allowed when type is knowledge_processor", "Remove accepts, or change type."],
+  [/^#\/allOf\/3\/else\/allOf\/1\/not$/, "produces is only allowed when type is knowledge_processor", "Remove produces, or change type."],
+  [/\/auth\/else\/not$/, "auth.oauth2 is only allowed when auth.type is oauth2", "Remove auth.oauth2, or set auth.type: oauth2."],
+  [/\$defs\/configEntry\/then\/not$/, "A secret configuration entry must not have a default", "Remove default; secrets are entered by the workspace."],
+];
+
+const REQUIRED_HINTS: Array<[RegExp, string]> = [
+  [/^#\/allOf\/0\/then\/required$/, "A skill without actions is content-only and needs instructions (e.g. instructions: SKILL.md)."],
+  [/^#\/allOf\/0\/else\/required$/, "Every resource except a content-only skill needs runtime and at least one action."],
+  [/^#\/allOf\/2\/then\/required$/, "A workflow needs steps (see SPEC.md 'Workflows')."],
+  [/^#\/allOf\/3\/then\/required$/, 'A knowledge_processor needs accepts (MIME types) and produces (e.g. [chunks]).'],
+  [/\/auth\/then\/required$/, "auth.type oauth2 needs auth.oauth2 {provider, scopes}."],
+  [/\/oauth2\/then\/required$/, 'provider "custom" needs authorize_url and token_url.'],
+];
+
+interface RawIssue {
+  code: string;
+  message: string;
+  path: PathSegment[];
+  target?: "key" | "value";
+  hint?: string;
+  severity?: Severity;
+  file?: string;
+  line?: number;
+  column?: number;
+}
+
+function convertSchemaErrors(errors: ErrorObject[], root: unknown): RawIssue[] {
+  const relevant = errors.filter((e) => e.keyword !== "if");
+  // Collapse oneOf branches: keep one message per instance path.
+  const oneOfPaths = new Set(relevant.filter((e) => e.keyword === "oneOf").map((e) => e.instancePath));
+  const out: RawIssue[] = [];
+  const seen = new Set<string>();
+  const valueAt = (path: PathSegment[]) =>
+    path.reduce<unknown>((cur, p) => (cur && typeof cur === "object" ? (cur as Record<string, unknown>)[String(p)] : undefined), root);
+
+  for (const e of relevant) {
+    if (oneOfPaths.has(e.instancePath) && e.keyword !== "oneOf") continue;
+    let path = pointerToPath(e.instancePath);
+    const where = describePath(path);
+    const value = valueAt(path);
+    const parent = (e.parentSchema ?? {}) as { description?: string; properties?: Record<string, { description?: string }> };
+    let message: string;
+    let hint: string | undefined;
+    let target: "key" | "value" = "value";
+
+    switch (e.keyword) {
+      case "additionalProperties": {
+        const key = String((e.params as { additionalProperty: string }).additionalProperty);
+        path = [...path, key];
+        target = "key";
+        message = `Unknown key "${key}"${where === "top level" ? "" : ` in ${where}`}`;
+        const known = Object.keys(parent.properties ?? {});
+        const guess = didYouMean(key, known);
+        hint = guess ? `Did you mean "${guess}"? Custom keys must start with "x-".` : `Allowed keys: ${known.join(", ")}. Custom keys must start with "x-".`;
+        break;
+      }
+      case "required": {
+        const key = String((e.params as { missingProperty: string }).missingProperty);
+        message = `Missing required key "${key}"${where === "top level" ? "" : ` in ${where}`}`;
+        hint = REQUIRED_HINTS.find(([re]) => re.test(e.schemaPath))?.[1] ?? parent.properties?.[key]?.description;
+        break;
+      }
+      case "enum": {
+        const allowed = (e.params as { allowedValues: unknown[] }).allowedValues;
+        message = `${where} must be one of: ${allowed.map((a) => JSON.stringify(a)).join(", ")} (got ${typeName(value)})`;
+        const guess = typeof value === "string" ? didYouMean(value, allowed.map(String)) : undefined;
+        if (guess) hint = `Did you mean "${guess}"?`;
+        if (/runtime\/allOf\/\d\/then\/properties\/version\/enum$/.test(e.schemaPath)) {
+          hint = `Supported versions: Python 3.11, 3.12, 3.13; Node.js 20, 22. Quote it in YAML (version: "3.12").`;
+        }
+        break;
+      }
+      case "const": {
+        const expected = (e.params as { allowedValue: unknown }).allowedValue;
+        message = `${where} must be ${JSON.stringify(expected)} (got ${typeName(value)})`;
+        if (path[0] === "schema_version") hint = 'Quote it so YAML keeps it a string: schema_version: "1.0"';
+        break;
+      }
+      case "type": {
+        const expected = (e.params as { type: string | string[] }).type;
+        const exp = Array.isArray(expected) ? expected.join(" or ") : expected;
+        const article = /^[aeiou]/.test(exp) ? "an" : "a";
+        message = `${where} must be ${article} ${exp.replace("object", "mapping").replace("array", "list")} (got ${typeName(value)})`;
+        if (exp === "string" && typeof value === "number") hint = `Quote the value in YAML: "${String(value)}"`;
+        break;
+      }
+      case "pattern": {
+        const known = PATTERN_HINTS.find(([re]) => re.test(e.schemaPath));
+        message = `${where} ${known?.[1] ?? `does not match the expected format`} (got ${typeName(value)})`;
+        hint = known?.[2] ?? parent.description;
+        break;
+      }
+      case "oneOf": {
+        message = `${where} must be a path to a .json schema file or an inline JSON Schema mapping (got ${typeName(value)})`;
+        hint = "e.g. input_schema: schemas/my_action.input.json — the path is relative to the project root, with no '..'.";
+        break;
+      }
+      case "not": {
+        const known = CONDITIONAL_MESSAGES.find(([re]) => re.test(e.schemaPath));
+        message = known?.[1] ?? `${where} is not allowed here`;
+        hint = known?.[2];
+        const m = /required":\["([a-z_0-9]+)"\]/.exec(JSON.stringify(e.schema));
+        if (m && m[1]) {
+          path = [...path, m[1]];
+          target = "key";
+        }
+        break;
+      }
+      case "uniqueItems": {
+        const { i, j } = e.params as { i: number; j: number };
+        message = `${where} has duplicate entries (items ${j} and ${i} are the same)`;
+        hint = "Remove the duplicate.";
+        break;
+      }
+      case "format": {
+        message = `${where} must be a valid ${(e.params as { format: string }).format} (got ${typeName(value)})`;
+        break;
+      }
+      default: {
+        const limit = (e.params as { limit?: number }).limit;
+        const plural = (n: number | undefined, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+        const phrase: Record<string, string> = {
+          minItems: `must have at least ${plural(limit, "item")}`,
+          maxItems: `must have at most ${plural(limit, "item")}`,
+          minimum: `must be at least ${limit}`,
+          maximum: `must be at most ${limit}`,
+          minLength: `must be at least ${plural(limit, "character")} long`,
+          maxLength: `must be at most ${plural(limit, "character")} long`,
+        };
+        message = `${where} ${phrase[e.keyword] ?? e.message ?? "is invalid"}`;
+        if (e.keyword === "minItems" && path[0] === "actions" && path.length === 1) {
+          hint = "Every resource except a content-only skill needs at least one action.";
+        }
+        if (e.keyword === "maximum" && path.join(".").endsWith("timeout_seconds")) hint = "The platform's hard limit is 300 seconds.";
+        if (e.keyword === "minLength" && path[path.length - 1] === "description") hint = "Write at least 10 characters: what it does and when to use it.";
+      }
+    }
+    const key = `${pathToPointer(path)}|${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ code: "schema_violation", message, path, target, ...(hint ? { hint } : {}) });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Semantic rules (SPEC.md 2.8)
+
+type Obj = Record<string, unknown>;
+const asObj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const strs = (v: unknown): string[] => asArr(v).filter((x): x is string => typeof x === "string");
+
+function checkInlineSchema(schema: Obj, path: PathSegment[], isInput: boolean, issues: RawIssue[], file?: string): void {
+  const ajv = jsonSchemaAjv();
+  const { $schema, ...rest } = schema;
+  if ($schema !== undefined && typeof $schema === "string" && !$schema.includes("2020-12")) {
+    issues.push({
+      code: "invalid_json_schema",
+      message: `${describePath(path)} declares $schema ${JSON.stringify($schema)}; schemas must be JSON Schema 2020-12`,
+      path: [...path, "$schema"],
+      hint: 'Use "$schema": "https://json-schema.org/draft/2020-12/schema" or omit $schema.',
+      ...(file ? { file } : {}),
+    });
+  }
+  if (!ajv.validateSchema(rest)) {
+    const first = ajv.errors?.[0];
+    issues.push({
+      code: "invalid_json_schema",
+      message: `${describePath(path)} is not a valid JSON Schema 2020-12: ${first ? `${first.instancePath || "(root)"} ${first.message}` : "invalid"}`,
+      path: [...path, ...pointerToPath(first?.instancePath ?? "")],
+      hint: "Check the keywords against https://json-schema.org/draft/2020-12.",
+      ...(file ? { file } : {}),
+    });
+    return;
+  }
+  try {
+    ajv.compile(rest);
+  } catch (err) {
+    issues.push({
+      code: "invalid_json_schema",
+      message: `${describePath(path)} cannot be compiled: ${(err as Error).message}`,
+      path,
+      hint: "Inline every $ref target under $defs; remote $refs are not supported.",
+      ...(file ? { file } : {}),
+    });
+    return;
+  }
+  if (isInput && schema.type !== "object") {
+    issues.push({
+      code: "input_schema_not_object",
+      message: `${describePath(path)} must describe an object (type: object)${schema.type !== undefined ? `, not ${JSON.stringify(schema.type)}` : ""}`,
+      path: schema.type !== undefined ? [...path, "type"] : path,
+      hint: "Wrap the input in an object: {type: object, properties: {...}, required: [...]}.",
+      ...(file ? { file } : {}),
+    });
+  }
+}
+
+interface SchemaFileResult {
+  issues: RawIssue[];
+  schema?: Obj;
+}
+
+function loadSchemaFile(projectDir: string, rel: string, manifestPath: PathSegment[], isInput: boolean): SchemaFileResult {
+  const full = join(projectDir, rel);
+  const issues: RawIssue[] = [];
+  if (!existsSync(full) || !statSync(full).isFile()) {
+    issues.push({
+      code: "file_not_found",
+      message: `${describePath(manifestPath)} points to ${rel}, which does not exist`,
+      path: manifestPath,
+      hint: `Create ${rel} with a JSON Schema, or fix the path (relative to the project root).`,
+    });
+    return { issues };
+  }
+  const text = readFileSync(full, "utf8");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    const src = parseSource(text, rel);
+    const pos = src.syntaxErrors[0];
+    issues.push({
+      code: "invalid_json_schema",
+      message: `${rel} is not valid JSON: ${(err as Error).message}`,
+      path: [],
+      file: rel,
+      ...(pos ? { line: pos.line, column: pos.column } : {}),
+      hint: "Fix the JSON syntax (trailing commas and comments are not allowed).",
+    });
+    return { issues };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    issues.push({ code: "invalid_json_schema", message: `${rel} must contain a JSON Schema object`, path: [], file: rel });
+    return { issues };
+  }
+  const fileIssues: RawIssue[] = [];
+  checkInlineSchema(parsed as Obj, [], isInput, fileIssues, rel);
+  for (const i of fileIssues) {
+    const src = parseSource(text, rel);
+    const pos = src.locate(i.path);
+    issues.push({
+      ...i,
+      message: i.message.replace(/^top level/, rel),
+      file: rel,
+      path: i.path,
+      ...(pos ? { line: pos.line, column: pos.column } : {}),
+    });
+  }
+  return { issues, schema: parsed as Obj };
+}
+
+function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Record<string, Obj>): RawIssue[] {
+  const issues: RawIssue[] = [];
+  const vocab = permissionVocabulary();
+  const vocabNames = Object.keys(vocab);
+  const actions = asArr(m.actions).map(asObj);
+  const type = m.type as string;
+  const language = asObj(m.runtime).language as string | undefined;
+  const contentOnlySkill = type === "skill" && actions.length === 0;
+
+  // duplicate_action_id
+  const actionIds = new Map<string, number>();
+  actions.forEach((a, i) => {
+    const id = a.id as string;
+    if (actionIds.has(id)) {
+      issues.push({
+        code: "duplicate_action_id",
+        message: `Action id "${id}" is used twice (actions[${actionIds.get(id)}] and actions[${i}])`,
+        path: ["actions", i, "id"],
+        hint: "Give every action a unique id.",
+      });
+    } else actionIds.set(id, i);
+  });
+
+  // duplicate_config_key
+  const config = asObj(m.configuration);
+  const seenKeys = new Map<string, string>();
+  for (const group of ["required", "optional"] as const) {
+    asArr(config[group]).forEach((entry, i) => {
+      const key = asObj(entry).key as string;
+      if (seenKeys.has(key)) {
+        issues.push({
+          code: "duplicate_config_key",
+          message: `Configuration key "${key}" appears twice (${seenKeys.get(key)} and configuration.${group}[${i}])`,
+          path: ["configuration", group, i, "key"],
+          hint: "Each key must be unique across required and optional.",
+        });
+      } else seenKeys.set(key, `configuration.${group}[${i}]`);
+    });
+  }
+
+  // unknown_permission
+  const checkPerms = (list: unknown, path: PathSegment[]) =>
+    strs(list).forEach((p, i) => {
+      if (!vocab[p]) {
+        const guess = didYouMean(p, vocabNames);
+        issues.push({
+          code: "unknown_permission",
+          message: `Unknown permission "${p}"`,
+          path: [...path, i],
+          hint: guess ? `Did you mean "${guess}"? See spec/permissions.yaml.` : `Use one of: ${vocabNames.join(", ")}.`,
+        });
+      }
+    });
+  checkPerms(m.permissions, ["permissions"]);
+  actions.forEach((a, i) => checkPerms(a.permissions, ["actions", i, "permissions"]));
+
+  // permissions_mismatch
+  const top = new Set(strs(m.permissions));
+  const union = new Set(actions.flatMap((a) => strs(a.permissions)));
+  if (contentOnlySkill) {
+    if (top.size > 0) {
+      issues.push({
+        code: "permissions_mismatch",
+        message: "A content-only skill has no code, so its permissions must be empty",
+        path: ["permissions"],
+        hint: "Set permissions: [].",
+      });
+    }
+  } else {
+    const extra = [...top].filter((p) => !union.has(p));
+    const missing = [...union].filter((p) => !top.has(p));
+    if (extra.length > 0 || missing.length > 0) {
+      const parts: string[] = [];
+      if (missing.length > 0) parts.push(`used by actions but not listed: ${missing.join(", ")}`);
+      if (extra.length > 0) parts.push(`listed but used by no action: ${extra.join(", ")}`);
+      issues.push({
+        code: "permissions_mismatch",
+        message: `Top-level permissions must be exactly the union of the actions' permissions (${parts.join("; ")})`,
+        path: ["permissions"],
+        hint: `Set permissions: [${[...union].sort().join(", ")}]`,
+      });
+    }
+  }
+
+  // network_allow_required
+  const allPerms = new Set([...top, ...union]);
+  const allow = strs(asObj(m.network).allow);
+  if ([...allPerms].some((p) => p.startsWith("internet.")) && allow.length === 0) {
+    issues.push({
+      code: "network_allow_required",
+      message: "internet.* permissions need a non-empty network.allow list",
+      path: m.network === undefined ? [] : ["network"],
+      hint: "Add the hosts the resource calls, e.g.\nnetwork:\n  allow: [api.example.com]",
+    });
+  }
+
+  allow.forEach((host, i) => {
+    if (host.startsWith("*.")) {
+      issues.push({
+        severity: "warning",
+        code: "wildcard_host",
+        message: `network.allow entry "${host}" matches every subdomain of ${host.slice(2)}`,
+        path: ["network", "allow", i],
+        hint: "Prefer exact hosts when you know them; reviewers ask why a wildcard is needed.",
+      });
+    }
+  });
+
+  // Per-action rules
+  const execTimeout = (asObj(m.execution).timeout_seconds as number | undefined) ?? 30;
+  actions.forEach((a, i) => {
+    const perms = strs(a.permissions).filter((p) => vocab[p]);
+    const side = a.side_effects as Effect;
+    const strongest = perms.reduce<Effect>((acc, p) => (EFFECT_ORDER[(vocab[p] as { effect: Effect }).effect] > EFFECT_ORDER[acc] ? (vocab[p] as { effect: Effect }).effect : acc), "none");
+    if (EFFECT_ORDER[side] < EFFECT_ORDER[strongest]) {
+      issues.push({
+        code: "side_effects_understated",
+        message: `Action "${String(a.id)}" declares side_effects: ${side}, but its permissions allow ${strongest} effects`,
+        path: ["actions", i, "side_effects"],
+        hint: `Set side_effects: ${strongest} (order: none < read < write < external).`,
+      });
+    }
+    if (a.risk === "high" && a.requires_approval === false) {
+      issues.push({
+        code: "approval_required",
+        message: `Action "${String(a.id)}" has risk: high, so it must set requires_approval: true`,
+        path: ["actions", i, "requires_approval"],
+        hint: "Set requires_approval: true (a human approves each call), or lower the risk if it is really lower.",
+      });
+    }
+    if (typeof a.timeout_seconds === "number" && a.timeout_seconds > execTimeout) {
+      issues.push({
+        code: "action_timeout_exceeds_execution",
+        message: `Action "${String(a.id)}" has timeout_seconds ${a.timeout_seconds}, more than execution.timeout_seconds (${execTimeout})`,
+        path: ["actions", i, "timeout_seconds"],
+        hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
+      });
+    }
+    for (const [key, isInput] of [["input_schema", true], ["output_schema", false]] as const) {
+      const s = a[key];
+      if (s && typeof s === "object" && !Array.isArray(s)) checkInlineSchema(s as Obj, ["actions", i, key], isInput, issues);
+      else if (typeof s === "string" && projectDir) {
+        const res = loadSchemaFile(projectDir, s, ["actions", i, key], isInput);
+        issues.push(...res.issues);
+        if (res.schema) schemaFiles[s] = res.schema;
+      }
+    }
+    // Warnings
+    const riskiest = perms.reduce<Risk>((acc, p) => (RISK_ORDER[(vocab[p] as { risk: Risk }).risk] > RISK_ORDER[acc] ? (vocab[p] as { risk: Risk }).risk : acc), "low");
+    if (RISK_ORDER[a.risk as Risk] < RISK_ORDER[riskiest]) {
+      issues.push({
+        severity: "warning",
+        code: "risk_understated",
+        message: `Action "${String(a.id)}" has risk: ${String(a.risk)} but uses a ${riskiest}-risk permission`,
+        path: ["actions", i, "risk"],
+        hint: `Consider risk: ${riskiest}${riskiest === "high" ? " (and requires_approval: true)" : ""}.`,
+      });
+    }
+    if (a.examples === undefined || asArr(a.examples).length === 0) {
+      issues.push({
+        severity: "warning",
+        code: "examples_missing",
+        message: `Action "${String(a.id)}" has no examples`,
+        path: ["actions", i, "id"],
+        hint: "Add examples: [{name, input, output?}]. Workers and reviewers use them, and tests run them for side_effects: none.",
+      });
+    }
+  });
+
+  // Workflows
+  if (type === "workflow") {
+    if (!actionIds.has("run")) {
+      issues.push({
+        code: "workflow_run_action_missing",
+        message: 'A workflow needs an action with id "run"',
+        path: ["actions"],
+        hint: "Add an action `run` whose input_schema/output_schema describe the workflow's input and final output.",
+      });
+    }
+    const declared = new Set(asArr(asObj(m.dependencies).resources).map((r) => asObj(r).id as string));
+    const stepIds = new Map<string, number>();
+    asArr(m.steps).forEach((s, i) => {
+      const step = asObj(s);
+      const id = step.id as string;
+      if (stepIds.has(id)) {
+        issues.push({
+          code: "duplicate_step_id",
+          message: `Step id "${id}" is used twice (steps[${stepIds.get(id)}] and steps[${i}])`,
+          path: ["steps", i, "id"],
+          hint: "Give every step a unique id.",
+        });
+      } else stepIds.set(id, i);
+      const uses = String(step.uses);
+      if (uses.startsWith("action:")) {
+        const target = uses.slice(7);
+        if (!actionIds.has(target)) {
+          const guess = didYouMean(target, actionIds.keys());
+          issues.push({
+            code: "unknown_step_action",
+            message: `Step "${id}" uses action "${target}", which is not an action of this resource`,
+            path: ["steps", i, "uses"],
+            hint: guess ? `Did you mean action:${guess}?` : `Actions: ${[...actionIds.keys()].join(", ")}.`,
+          });
+        } else if (target === "run") {
+          issues.push({
+            code: "unknown_step_action",
+            message: `Step "${id}" uses action:run, which would make the workflow call itself`,
+            path: ["steps", i, "uses"],
+            hint: "Steps call helper actions or other resources, never run.",
+          });
+        }
+      } else {
+        const rid = uses.split("@")[0] as string;
+        if (!declared.has(rid)) {
+          issues.push({
+            code: "undeclared_dependency",
+            message: `Step "${id}" uses resource "${rid}", which is not declared in dependencies.resources`,
+            path: ["steps", i, "uses"],
+            hint: `Add it:\ndependencies:\n  resources:\n    - {id: ${rid}, version: "${uses.split("@")[1]?.split("#")[0] ?? "^1.0.0"}"}`,
+          });
+        }
+      }
+    });
+  }
+  asArr(asObj(m.dependencies).resources).forEach((r, i) => {
+    const range = asObj(r).version as string;
+    try {
+      if (semver.satisfies("999999.0.0", range)) {
+        issues.push({
+          severity: "warning",
+          code: "unbounded_version_range",
+          message: `Dependency "${String(asObj(r).id)}" range "${range}" has no upper bound`,
+          path: ["dependencies", "resources", i, "version"],
+          hint: "A new major version could break this resource; prefer ^x.y.z.",
+        });
+      }
+    } catch {
+      /* the schema pattern already reported it */
+    }
+  });
+
+  // Knowledge processors
+  if (type === "knowledge_processor" && !actionIds.has("process")) {
+    issues.push({
+      code: "knowledge_process_action_missing",
+      message: 'A knowledge_processor needs an action with id "process"',
+      path: ["actions"],
+      hint: "Add an action `process` that takes {document: {content, mime_type}} and returns {chunks, facts?, metadata?}.",
+    });
+  }
+
+  // auth_secret_missing
+  const auth = asObj(m.auth);
+  if ((auth.type === "api_key" || auth.type === "basic") && !asArr(config.required).some((e) => asObj(e).secret === true)) {
+    issues.push({
+      code: "auth_secret_missing",
+      message: `auth.type is ${String(auth.type)} but no required configuration entry is secret`,
+      path: ["auth", "type"],
+      hint: "Add the credential, e.g.\nconfiguration:\n  required:\n    - {key: api_key, description: \"API key from the provider's dashboard\", secret: true}",
+    });
+  }
+  if (auth.type === "oauth2" && seenKeys.has("oauth_access_token")) {
+    issues.push({
+      severity: "warning",
+      code: "oauth_token_declared",
+      message: "oauth_access_token is injected by the platform for oauth2; do not declare it in configuration",
+      path: ["configuration"],
+    });
+  }
+
+  // dependency_file_mismatch
+  const depFile = asObj(m.dependencies).file as string | undefined;
+  if (depFile && language) {
+    const ok = language === "python" ? depFile !== "package.json" : depFile === "package.json";
+    if (!ok) {
+      issues.push({
+        code: "dependency_file_mismatch",
+        message: `dependencies.file ${depFile} does not suit a ${language} resource`,
+        path: ["dependencies", "file"],
+        hint: language === "python" ? "Use requirements.txt or pyproject.toml." : "Use package.json.",
+      });
+    }
+  }
+
+  // Project mode: referenced files must exist.
+  if (projectDir) {
+    const mustExist: Array<[string | undefined, PathSegment[], string]> = [
+      [asObj(m.runtime).entry as string | undefined, ["runtime", "entry"], "the entry module"],
+      [m.instructions as string | undefined, ["instructions"], "the skill instructions"],
+      [asObj(m.docs).readme as string | undefined, ["docs", "readme"], "the README"],
+      [depFile, ["dependencies", "file"], "the dependency file"],
+    ];
+    for (const [rel, path, what] of mustExist) {
+      if (typeof rel === "string" && !existsSync(join(projectDir, rel))) {
+        issues.push({
+          code: "file_not_found",
+          message: `${describePath(path)} points to ${rel}, which does not exist`,
+          path,
+          hint: `Create ${what} at ${rel}, or fix the path (relative to the project root).`,
+        });
+      }
+    }
+    if (m.docs === undefined && !existsSync(join(projectDir, "README.md"))) {
+      issues.push({ severity: "warning", code: "readme_missing", message: "No README.md in the project", path: [], hint: "Add a README.md describing the resource." });
+    }
+    const testsDir = (asObj(m.tests).directory as string | undefined) ?? "tests";
+    if (!contentOnlySkill && !existsSync(join(projectDir, testsDir))) {
+      issues.push({
+        severity: "warning",
+        code: "tests_missing",
+        message: `No tests directory (${testsDir})`,
+        path: m.tests === undefined ? [] : ["tests", "directory"],
+        hint: "Add tests; `tapaworker create` templates include a starting set.",
+      });
+    }
+  }
+
+  // Examples must validate against the schemas (reported as warnings here; the test report fails on them).
+  actions.forEach((a, i) => {
+    const resolveSchema = (s: unknown): Obj | undefined =>
+      typeof s === "string" ? schemaFiles[s] : s && typeof s === "object" && !Array.isArray(s) ? (s as Obj) : undefined;
+    const input = resolveSchema(a.input_schema);
+    const output = resolveSchema(a.output_schema);
+    asArr(a.examples).forEach((ex, j) => {
+      const e = asObj(ex);
+      for (const [field, schema] of [["input", input], ["output", output]] as const) {
+        if (!schema || !(field in e)) continue;
+        const errs = validateAgainst(schema, e[field]);
+        if (errs) {
+          issues.push({
+            severity: "warning",
+            code: "example_invalid",
+            message: `Example "${String(e.name)}" of action "${String(a.id)}": ${field} does not match ${field}_schema (${errs})`,
+            path: ["actions", i, "examples", j, field],
+            hint: `Fix the example or the schema; examples[].${field} must validate against ${field}_schema.`,
+          });
+        }
+      }
+    });
+  });
+
+  return issues;
+}
+
+/** Validate `value` against a JSON Schema; returns a short error string, or undefined when valid. */
+export function validateAgainst(schema: Obj, value: unknown): string | undefined {
+  try {
+    const { $schema: _s, ...rest } = schema;
+    const fn = jsonSchemaAjv().compile(rest);
+    if (fn(value)) return undefined;
+    return (fn.errors ?? [])
+      .slice(0, 3)
+      .map((e) => `${e.instancePath || "(root)"} ${e.message ?? "is invalid"}`)
+      .join("; ");
+  } catch (err) {
+    return `schema error: ${(err as Error).message}`;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entry points
+
+function finalize(raw: RawIssue[], source: ParsedSource | undefined, file: string): { errors: ManifestIssue[]; warnings: ManifestIssue[] } {
+  const errors: ManifestIssue[] = [];
+  const warnings: ManifestIssue[] = [];
+  for (const r of raw) {
+    const pos = r.line !== undefined ? { line: r.line, column: r.column ?? 1 } : r.file ? undefined : source?.locate(r.path, r.target);
+    const issue: ManifestIssue = {
+      severity: r.severity ?? "error",
+      code: r.code,
+      message: r.message,
+      path: pathToPointer(r.path),
+      file: r.file ?? file,
+      ...(pos ? { line: pos.line, column: pos.column } : {}),
+      ...(r.hint ? { hint: r.hint } : {}),
+    };
+    (issue.severity === "error" ? errors : warnings).push(issue);
+  }
+  const order = (a: ManifestIssue, b: ManifestIssue) => (a.file === b.file ? (a.line ?? 0) - (b.line ?? 0) : a.file < b.file ? -1 : 1);
+  return { errors: errors.sort(order), warnings: warnings.sort(order) };
+}
+
+/** Validate an already-parsed manifest value (e.g. from JSON), or a ParsedSource for positions. */
+export function validateManifest(input: unknown, options: ValidateOptions = {}): ValidationResult {
+  const file = options.file ?? MANIFEST_FILENAME;
+  const source = isParsedSource(input) ? input : undefined;
+  const value = source ? source.value : input;
+  const schemaFiles: Record<string, Obj> = {};
+  const result = (raw: RawIssue[]): ValidationResult => {
+    const { errors, warnings } = finalize(raw, source, file);
+    return {
+      valid: errors.length === 0,
+      errors,
+      warnings,
+      manifest: value && typeof value === "object" ? (value as ResourceManifest) : undefined,
+      schemaFiles,
+      source,
+    };
+  };
+
+  if (source && source.syntaxErrors.length > 0) {
+    const { errors } = finalize([], source, file);
+    return {
+      valid: false,
+      errors: [
+        ...errors,
+        ...source.syntaxErrors.map((e) => ({
+          severity: "error" as const,
+          code: "yaml_syntax",
+          message: `YAML syntax error: ${e.message}`,
+          path: "",
+          file,
+          line: e.line,
+          column: e.column,
+          hint: "Check indentation (spaces, not tabs) and quoting around values containing ':' or '#'.",
+        })),
+      ],
+      warnings: [],
+      manifest: undefined,
+      schemaFiles,
+      source,
+    };
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return result([{ code: "schema_violation", message: "The manifest must be a YAML mapping (key: value pairs)", path: [], hint: "Start from `tapaworker create`, or see spec/SPEC.md section 2." }]);
+  }
+  const m = value as Obj;
+
+  // 0. schema_version gate.
+  const sv = m.schema_version;
+  if (typeof sv !== "string" || !(SUPPORTED_SCHEMA_VERSIONS as readonly string[]).includes(sv)) {
+    return result([
+      {
+        code: "unsupported_schema_version",
+        message:
+          sv === undefined
+            ? "schema_version is missing"
+            : typeof sv !== "string"
+              ? `schema_version must be a string (got ${typeName(sv)})`
+              : `schema_version "${sv}" is not supported by this validator (supported: ${SUPPORTED_SCHEMA_VERSIONS.join(", ")})`,
+        path: sv === undefined ? [] : ["schema_version"],
+        hint:
+          typeof sv === "number"
+            ? 'Quote it so YAML keeps it a string: schema_version: "1.0"'
+            : 'Add schema_version: "1.0" as the first line, or upgrade @tapaworker/cli for a newer format.',
+      },
+    ]);
+  }
+
+  // 1. JSON Schema.
+  const validate = getManifestValidator();
+  if (!validate(structuredClone(m))) return result(convertSchemaErrors(validate.errors ?? [], m));
+
+  // 2. Semantic rules.
+  return result(semanticIssues(m, options.projectDir, schemaFiles));
+}
+
+function isParsedSource(v: unknown): v is ParsedSource {
+  return !!v && typeof v === "object" && typeof (v as ParsedSource).locate === "function" && "syntaxErrors" in (v as object);
+}
+
+/** Validate manifest text (YAML or JSON). */
+export function validateManifestText(text: string, options: ValidateOptions = {}): ValidationResult {
+  return validateManifest(parseSource(text, options.file ?? MANIFEST_FILENAME), options);
+}
+
+/**
+ * Validate a manifest file. `project` (default true) also checks referenced files relative to the manifest's
+ * directory. Issue `file` fields are relative to the current directory when possible.
+ */
+export function validateManifestFile(path: string, options: { project?: boolean; cwd?: string } = {}): ValidationResult {
+  const full = resolve(options.cwd ?? process.cwd(), path);
+  const text = readFileSync(full, "utf8");
+  const rel = relative(options.cwd ?? process.cwd(), full);
+  const display = rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : full;
+  const projectDir = resolve(full, "..");
+  const res = validateManifestText(text, { file: display, ...(options.project !== false ? { projectDir } : {}) });
+  // Schema files are reported relative to the project; show them relative to cwd as well.
+  for (const issue of [...res.errors, ...res.warnings]) {
+    if (issue.file !== display && !isAbsolute(issue.file)) {
+      const p = relative(options.cwd ?? process.cwd(), join(projectDir, issue.file));
+      issue.file = p && !p.startsWith("..") ? p : join(projectDir, issue.file);
+    }
+  }
+  return res;
+}

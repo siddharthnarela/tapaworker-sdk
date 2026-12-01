@@ -1,0 +1,18 @@
+# expected_error: schema_violation
+# reason: a skill without actions must declare instructions
+schema_version: '1.0'
+id: bant-qualification
+name: BANT qualification
+description: Teaches a Worker to qualify leads on Budget, Authority, Need and Timeline during a conversation.
+version: 1.2.0
+type: skill
+author:
+  name: Example Co
+license: CC-BY-4.0
+permissions: []
+metadata:
+  categories:
+  - sales
+  tags:
+  - qualification
+  - bant

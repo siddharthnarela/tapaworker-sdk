@@ -1,0 +1,38 @@
+# Planted issues for @tapaworker/security tests. Not a real resource.
+schema_version: "1.0"
+id: ts-planted
+name: Planted TypeScript resource
+description: A resource with deliberately planted security problems.
+version: 0.1.0
+type: tool
+author: {name: Test}
+license: Apache-2.0
+runtime: {language: typescript, version: "22", entry: src/index.ts}
+permissions: [internet.read, email.send]
+network:
+  allow: [api.example.com, "*.github.io", "*.example.org"]
+configuration:
+  required:
+    - {key: api_key, description: Upstream API key, secret: true}
+    - {key: auth_token, description: Token for the upstream service}
+actions:
+  - id: lookup
+    name: Lookup
+    description: Looks something up on the upstream API.
+    input_schema: {type: object}
+    output_schema: {type: object}
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+  - id: send_report
+    name: Send report
+    description: Emails a report to a customer.
+    input_schema: {type: object}
+    output_schema: {type: object}
+    permissions: [email.send]
+    side_effects: external
+    idempotent: false
+    risk: medium
+    requires_approval: false

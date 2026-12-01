@@ -1,0 +1,95 @@
+schema_version: "1.0"
+id: freshdesk-helpdesk
+name: Freshdesk helpdesk
+description: Looks up customers and opens support tickets in the workspace's Freshdesk helpdesk through the Freshdesk REST API (API key auth). Use it when a caller reports a problem that support must follow up on.
+version: 1.0.0
+type: integration
+author:
+  name: TapAworker Examples
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read, internet.write]
+network:
+  # Every Freshdesk account has its own subdomain (acme.freshdesk.com), so this is a deliberate wildcard
+  # over a domain Freshdesk controls. The code also validates the configured subdomain.
+  allow: ["*.freshdesk.com"]
+auth:
+  type: api_key
+configuration:
+  required:
+    - key: freshdesk_domain
+      description: "Your Freshdesk subdomain: for https://acme.freshdesk.com enter acme."
+      example: acme
+    - key: freshdesk_api_key
+      description: API key from Freshdesk > Profile settings > View API key.
+      secret: true
+  optional:
+    - key: default_priority
+      description: Ticket priority when the caller does not give one (1 low, 2 medium, 3 high, 4 urgent).
+      default: 2
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: find_contact
+    name: Find contact
+    description: Finds a helpdesk contact by email address and returns their id, name and company, or found=false.
+    input_schema:
+      type: object
+      properties:
+        email: {type: string, pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", maxLength: 254}
+      required: [email]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        found: {type: boolean}
+        contact_id: {type: [integer, "null"]}
+        name: {type: [string, "null"]}
+        company_id: {type: [integer, "null"]}
+      required: [found, contact_id, name, company_id]
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Known customer
+        input: {email: priya@example.com}
+  - id: create_ticket
+    name: Create ticket
+    description: Opens a support ticket for a customer with a subject, a description and a priority. Use only when the caller wants support to follow up.
+    input_schema:
+      type: object
+      properties:
+        email: {type: string, pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", maxLength: 254}
+        subject: {type: string, minLength: 3, maxLength: 255}
+        description: {type: string, minLength: 1, maxLength: 20000}
+        priority: {type: integer, minimum: 1, maximum: 4}
+      required: [email, subject, description]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        ticket_id: {type: integer}
+        url: {type: string}
+        status: {type: string}
+      required: [ticket_id, url, status]
+    permissions: [internet.write]
+    side_effects: external   # internet.write can act outside the workspace, so the spec requires "external"
+    idempotent: false
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Broken invoice link
+        input: {email: priya@example.com, subject: Invoice link does not open, description: The link in invoice 1042 returns an error., priority: 2}
+tests:
+  directory: tests
+metadata:
+  categories: [support]
+  tags: [helpdesk, tickets, freshdesk]

@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from conftest import action, base_manifest, write_project
+from tapaworker import ManifestError, resolve_manifest, validate_manifest
+from tapaworker.manifest import find_manifest, load_manifest_file
+
+
+def test_resolve_applies_defaults_and_inlines_schemas(tmp_path):
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/in.json").write_text(json.dumps({"type": "object"}))
+    m = base_manifest(actions=[action("echo", input_schema="schemas/in.json")])
+    resolved = resolve_manifest(m, project_dir=tmp_path)
+    assert resolved["actions"][0]["input_schema"] == {"type": "object"}
+    assert resolved["execution"] == {
+        "timeout_seconds": 30,
+        "memory_mb": 256,
+        "retries": {"max": 0, "backoff": "exponential"},
+    }
+    assert resolved["network"] == {"allow": []}
+    assert resolved["auth"] == {"type": "none"}
+    assert resolved["runtime"]["export"] == "resource"
+    assert m["actions"][0]["input_schema"] == "schemas/in.json"  # source untouched
+
+
+def test_project_mode_reports_missing_files(tmp_path):
+    m = base_manifest(actions=[action("echo", output_schema="schemas/missing.json")])
+    result = validate_manifest(m, project_dir=tmp_path)
+    paths = {e.path for e in result.errors if e.code == "file_not_found"}
+    assert paths == {"/runtime/entry", "/actions/0/output_schema"}
+
+
+def test_path_schema_must_describe_an_object(tmp_path):
+    write_project(tmp_path, base_manifest(), "")
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/in.json").write_text(json.dumps({"type": "array"}))
+    result = validate_manifest(
+        base_manifest(actions=[action("echo", input_schema="schemas/in.json")]), project_dir=tmp_path
+    )
+    assert "input_schema_not_object" in result.codes
+
+
+def test_warnings_do_not_fail(tmp_path):
+    m = base_manifest(
+        network={"allow": ["*.example.com"]},
+        permissions=["internet.read"],
+        actions=[action("echo", permissions=["internet.read"], side_effects="read")],
+    )
+    result = validate_manifest(m)
+    assert result.ok
+    assert {w.code for w in result.warnings} >= {"wildcard_host", "risk_understated", "missing_examples"}
+
+
+def test_implied_permission_effects():
+    # internet.write has effect external: side_effects must be external.
+    m = base_manifest(
+        network={"allow": ["api.example.com"]},
+        permissions=["internet.write"],
+        actions=[action("post", permissions=["internet.write"], side_effects="write")],
+    )
+    assert "side_effects_understated" in validate_manifest(m).codes
+
+
+def test_non_mapping_and_yaml_errors(tmp_path):
+    assert validate_manifest(["not", "a", "mapping"]).codes == ["schema_violation"]
+    bad = tmp_path / "tapaworker.resource.yaml"
+    bad.write_text("id: [unclosed")
+    with pytest.raises(ManifestError, match="not valid YAML"):
+        load_manifest_file(bad)
+
+
+def test_find_manifest_walks_up(tmp_path):
+    write_project(tmp_path, base_manifest(), "")
+    nested = tmp_path / "tests" / "deep"
+    nested.mkdir(parents=True)
+    assert find_manifest(nested) == tmp_path / "tapaworker.resource.yaml"
+    with pytest.raises(ManifestError):
+        find_manifest(tmp_path.parent / "elsewhere-that-does-not-exist")

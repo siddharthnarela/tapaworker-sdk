@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "words": { "type": "integer", "minimum": 0 },
+    "sentences": { "type": "integer", "minimum": 0 },
+    "characters": { "type": "integer", "minimum": 0 },
+    "reading_time_seconds": { "type": "number", "minimum": 0, "description": "At 200 words per minute, rounded to 0.1 s." },
+    "top_words": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "word": { "type": "string" }, "count": { "type": "integer", "minimum": 1 } },
+        "required": ["word", "count"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["words", "sentences", "characters", "reading_time_seconds", "top_words"],
+  "additionalProperties": false
+}

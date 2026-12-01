@@ -1,0 +1,64 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Reads contact records from a REST data source (JSONPlaceholder users, a public test API) with list, get and search actions.
+version: 0.1.0
+type: data_connector
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read]
+network:
+  allow: [jsonplaceholder.typicode.com]
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: list
+    name: List contacts
+    description: Lists contacts one page at a time. Follow next_page until it is null to read everything.
+    input_schema: schemas/list.input.json
+    output_schema: schemas/list.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: First page
+        input: {page: 1, limit: 5}
+  - id: get
+    name: Get contact
+    description: Returns one contact by id.
+    input_schema: schemas/get.input.json
+    output_schema: schemas/get.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Contact 1
+        input: {id: 1}
+  - id: search
+    name: Search contacts
+    description: Finds contacts whose name, email or company contains the query (case-insensitive).
+    input_schema: schemas/search.input.json
+    output_schema: schemas/search.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: By company
+        input: {query: romaguera}
+metadata:
+  categories: [data]
+  tags: [connector, contacts, rest]

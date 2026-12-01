@@ -1,0 +1,57 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Teaches a Worker to qualify sales leads with BANT (budget, authority, need, timeline), scores the answers and finds approved replies to objections.
+version: 0.1.0
+type: skill
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+instructions: SKILL.md
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [knowledge.read]
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 10
+actions:
+  - id: score_lead
+    name: Score lead
+    description: Scores a lead from its BANT answers (0-100), grades it A-D and says which question to ask next.
+    input_schema: schemas/score_lead.input.json
+    output_schema: schemas/score_lead.output.json
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Hot lead
+        input: {budget_confirmed: true, authority: decision_maker, need: strong, timeline_days: 20}
+        output: {score: 100, grade: A, missing: [], next_question: null}
+      - name: Unknown authority
+        input: {budget_confirmed: true, need: some}
+        output:
+          score: 45
+          grade: C
+          missing: [authority, timeline]
+          next_question: Who else will be involved in deciding on this?
+  - id: find_answer
+    name: Find approved answer
+    description: Searches the workspace knowledge base for the approved answer to a customer objection or question.
+    input_schema: schemas/find_answer.input.json
+    output_schema: schemas/find_answer.output.json
+    permissions: [knowledge.read]
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Price objection
+        input: {question: "It's too expensive"}
+metadata:
+  categories: [sales]
+  tags: [qualification, bant, objections, skill]

@@ -1,0 +1,72 @@
+# Troubleshooting
+
+Find the error you see, then the fix. Run any command with `--verbose` for stack traces and full test output.
+
+## Install and setup
+
+| Symptom | Cause and fix |
+|---|---|
+| `npm error 404 '@tapaworker/...' is not in this registry` | The packages are not published yet. Use a clone of this repository and `npm link` ([quickstart](quickstart.md)). |
+| `pip: No matching distribution found for tapaworker-resource-sdk` | Same cause for Python: `pip install -e <clone>/packages/python-sdk -e <clone>/packages/python-testing`, or `tapaworker create --install` from the clone. |
+| `ModuleNotFoundError: No module named 'tapaworker'` when the CLI runs a Python resource | The CLI uses `.venv/bin/python` in the project, then `venv/`, then `python3`. Create `.venv` and install the SDK there, or set `TAPAWORKER_PYTHON=/path/to/python`. |
+| `No module named pip` during `tapaworker build` / `package` (Python) | Vendoring needs pip in that interpreter. Use `python -m venv .venv` (which includes pip), or run `python -m ensurepip`. |
+| `TypeScript entries need a build` | The TypeScript runner needs the bundle the CLI makes. Run through `tapaworker dev` / `test`, not by starting the runner by hand. |
+
+## Validation
+
+| Error code | Fix |
+|---|---|
+| `schema_violation` | The message names the field and line. Unknown top-level keys are errors, unless they start with `x-`. |
+| `unknown_permission` | Use a name from [`spec/permissions.yaml`](../spec/permissions.yaml). |
+| `permissions_mismatch` | The top-level `permissions` must be exactly the union of the actions' `permissions`. |
+| `network_allow_required` | An `internet.*` permission needs at least one host in `network.allow`. |
+| `side_effects_understated` | For example, `internet.write` implies `side_effects: external`. Raise the action's `side_effects`. |
+| `approval_required` | An action with `risk: high` must set `requires_approval: true`. |
+| `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
+| `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root. |
+| `unsupported_schema_version` | Use `schema_version: "1.0"`, as a string in quotes. |
+
+## Invocation errors (in `dev`, tests or the report)
+
+| Code | Typical cause |
+|---|---|
+| `PERMISSION_DENIED` | One of: the action did not declare the permission; the test passed `permissions` without it; `ctx.fetch` went to a host not in `network.allow`; the URL was `http://` (allowed only for `localhost` with `env: local`); the method needs `internet.write`; the URL had `user:pass@`; or a **redirect** led to a host that is not allowed. Add the final host to `network.allow` too. |
+| `CONFIG_MISSING` | A required key is missing or empty. Locally: add it to `config.yaml` (non-secret) or `.env` (secret). In tests: pass `config` / `secrets`. |
+| `INVALID_INPUT` | The input failed `input_schema`; `details.errors` lists `{path, message}`. Or your code raised it on purpose. |
+| `INVALID_OUTPUT` | Your handler returned something that does not match `output_schema`. This is always a resource bug. Compare the output with the schema in the message. |
+| `TIMEOUT` | The handler ran past `timeout_seconds` (action) or `execution.timeout_seconds`. Pass `ctx.signal` to slow calls, and use `ctx.remainingMs()` / `ctx.remaining_seconds()` to stop early. |
+| `INTERNAL` | An unhandled exception. Run `tapaworker dev --verbose` to see the stack trace locally. In production the message is redacted. |
+| `UPSTREAM_ERROR` / `UNAUTHORIZED` / `RATE_LIMITED` | Mapped from the upstream HTTP status by `ctx.fetch`. Check your credentials and the provider's status. |
+
+## Tests
+
+| Symptom | Fix |
+|---|---|
+| `Result: NOT READY` | The failing section lists each failed check. Fix those first; warnings do not block. |
+| `Execution Tests ✗ unit tests N failing` | Re-run with `--verbose` to see the test output. TypeScript tests run with `node --test`: use `node:test` and `node:assert`, not Jest or Vitest APIs. |
+| `example "..." returns the expected output ... got ...` | The manifest's `examples[].output` disagrees with what the code returns, for an action with `side_effects: none`. Fix whichever one is wrong. |
+| `UnexpectedRequest` / an unmatched fake-fetch route | The code called a URL you did not register. Register the exact URL, a `*` prefix or a RegExp. |
+| A live test is skipped | Live tests run only with `TAPAWORKER_LIVE=1`. |
+
+## Security checks
+
+| Finding | Fix |
+|---|---|
+| `ts.raw-network` / `py.raw-network` | Replace `fetch`, `axios`, `requests` or `httpx.get` with `ctx.fetch`. Importing `httpx` only for types is allowed. |
+| `manifest.config-undeclared` | The code reads `ctx.config` or `ctx.secrets` with a key the manifest does not declare. Declare it. |
+| `secret.*` in a test file | Build fake credentials at runtime, or use obvious placeholders such as `test-key`. Real-looking tokens get blocked by GitHub push protection too. |
+| `secret.dotenv-not-ignored` | Add `.env` to `.gitignore`. |
+| `dependencies: SKIPPED` / `ERROR` | `npm audit` needs `package-lock.json` and network access; `pip-audit` must be installed and able to resolve `requirements.txt`. The report never counts a skipped audit as passed. CI uses `--strict` to make it fail. |
+| A false positive | Allowlist it with a reason. See [Security](security.md#false-positives). |
+
+## Packaging
+
+| Symptom | Fix |
+|---|---|
+| `package` stops after tests | It refuses to package a `NOT READY` resource. Fix the tests. `--allow-not-ready` exists only for local inspection. |
+| Python wheels fail to install for Lambda | A dependency has no `manylinux2014` wheel for the target architecture. Pin a version that has one, try `--arch arm64`, or replace the dependency. |
+| `artifact.checksum-mismatch` when checking an artifact | The archive was edited after packaging. Rebuild it; never edit artifacts by hand. |
+
+## Still stuck?
+
+Open an issue with the command, the full output from `--verbose`, your OS, and your Node and Python versions. Remove any secrets first. For security problems, follow [SECURITY.md](../SECURITY.md) instead.

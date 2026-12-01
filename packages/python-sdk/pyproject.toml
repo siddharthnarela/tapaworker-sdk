@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tapaworker-resource-sdk"
+version = "0.1.0"
+description = "Build TapAworker resources (tools, integrations, skills, workflows, connectors) in Python."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "TapAworker" }]
+keywords = ["tapaworker", "workers", "resources", "sdk"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pydantic>=2.6,<3",
+  "jsonschema>=4.21,<5",
+  "PyYAML>=6.0,<7",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.urls]
+Homepage = "https://tapaworker.in"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tapaworker"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/tapaworker", "README.md", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

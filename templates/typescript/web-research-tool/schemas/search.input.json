@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "query": { "type": "string", "minLength": 2, "maxLength": 300, "description": "What to search for." },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5, "description": "Maximum number of results." }
+  },
+  "required": ["query"],
+  "additionalProperties": false
+}

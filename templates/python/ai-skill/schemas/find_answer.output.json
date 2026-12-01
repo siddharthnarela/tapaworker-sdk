@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "Answer": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "source",
+        "score"
+      ],
+      "title": "Answer",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "answers": {
+      "items": {
+        "$ref": "#/$defs/Answer"
+      },
+      "title": "Answers",
+      "type": "array"
+    },
+    "found": {
+      "title": "Found",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "answers",
+    "found"
+  ],
+  "title": "FindAnswerOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

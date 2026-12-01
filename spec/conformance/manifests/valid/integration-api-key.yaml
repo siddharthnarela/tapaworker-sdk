@@ -1,0 +1,32 @@
+schema_version: "1.0"
+id: hubspot-contacts
+name: HubSpot contacts
+description: Creates or updates HubSpot contacts and logs notes against them.
+version: 1.0.0
+type: integration
+author: {name: Example Co}
+license: MIT
+runtime: {language: python, version: "3.11", entry: src/resource.py}
+permissions: [crm.write, internet.write]
+network: {allow: [api.hubapi.com]}
+configuration:
+  required:
+    - {key: access_token, description: "HubSpot private app access token", secret: true}
+  optional:
+    - {key: owner_id, description: "Default contact owner id"}
+auth: {type: api_key}
+dependencies: {file: requirements.txt}
+actions:
+  - id: upsert_contact
+    name: Upsert contact
+    description: Creates the contact, or updates it when one with the same email exists.
+    input_schema:
+      type: object
+      properties: {email: {type: string}, first_name: {type: string}}
+      required: [email]
+    output_schema: {type: object, properties: {contact_id: {type: string}, created: {type: boolean}}, required: [contact_id, created]}
+    permissions: [crm.write, internet.write]
+    side_effects: external
+    idempotent: true
+    risk: medium
+    requires_approval: false

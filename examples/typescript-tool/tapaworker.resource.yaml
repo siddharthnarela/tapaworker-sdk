@@ -1,0 +1,86 @@
+schema_version: "1.0"
+id: currency-converter
+name: Currency converter
+description: Converts amounts between currencies using the European Central Bank reference rates published by the Frankfurter API. Use it when a caller asks what an amount is worth in another currency.
+version: 1.0.0
+type: tool
+author:
+  name: TapAworker Examples
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [internet.read]
+network:
+  allow: [api.frankfurter.dev]
+configuration:
+  optional:
+    - key: default_base
+      description: Currency to convert from when the caller does not name one (ISO 4217 code).
+      default: USD
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 15
+  memory_mb: 128
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: convert
+    name: Convert currency
+    description: Converts an amount from one currency to another at today's ECB reference rate and returns the rate and its date.
+    input_schema:
+      type: object
+      properties:
+        amount: {type: number, exclusiveMinimum: 0, description: Amount to convert.}
+        from: {type: string, pattern: "^[A-Z]{3}$", description: "ISO 4217 code to convert from (default: the default_base setting)."}
+        to: {type: string, pattern: "^[A-Z]{3}$", description: ISO 4217 code to convert to.}
+      required: [amount, to]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        amount: {type: number}
+        from: {type: string}
+        to: {type: string}
+        rate: {type: number}
+        converted: {type: number}
+        date: {type: string, description: Date of the reference rate (YYYY-MM-DD).}
+      required: [amount, from, to, rate, converted, date]
+      additionalProperties: false
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    timeout_seconds: 10
+    examples:
+      - name: 100 US dollars in euros
+        input: {amount: 100, from: USD, to: EUR}
+  - id: list_currencies
+    name: List currencies
+    description: Lists the currencies the converter supports, as ISO 4217 code and English name.
+    input_schema: {type: object, properties: {}, additionalProperties: false}
+    output_schema:
+      type: object
+      properties:
+        currencies:
+          type: array
+          items:
+            type: object
+            properties: {code: {type: string}, name: {type: string}}
+            required: [code, name]
+      required: [currencies]
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: All currencies
+        input: {}
+tests:
+  directory: test
+metadata:
+  categories: [finance]
+  tags: [currency, exchange-rates, conversion]

@@ -1,0 +1,28 @@
+# Planted issues for @tapaworker/security tests. Not a real resource.
+schema_version: "1.0"
+id: py-planted
+name: Planted Python resource
+description: A resource with deliberately planted security problems.
+version: 0.1.0
+type: integration
+author: {name: Test}
+license: Apache-2.0
+runtime: {language: python, version: "3.12", entry: src/resource.py}
+permissions: [internet.write, crm.wrte]
+network:
+  allow: [api.example.com, "169.254.169.254.nip.io", metadata.google.internal]
+configuration:
+  required:
+    - {key: API_KEY, description: Upstream API key, secret: true}
+auth: {type: api_key}
+actions:
+  - id: push
+    name: Push
+    description: Pushes a record to the upstream API.
+    input_schema: {type: object}
+    output_schema: {type: object}
+    permissions: [internet.write, crm.wrte]
+    side_effects: external
+    idempotent: false
+    risk: high
+    requires_approval: false

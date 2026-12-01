@@ -1,0 +1,26 @@
+{
+  "name": "missing-context",
+  "description": "A request without context is rejected.",
+  "target": "any",
+  "request": {
+    "protocol": "tapaworker.invoke/1",
+    "invocation_id": "inv_conformance",
+    "resource": {
+      "id": "$RESOURCE_ID",
+      "version": "1.0.0"
+    },
+    "action": "$FIRST_ACTION",
+    "input": {},
+    "config": {
+      "greeting": "Hello"
+    },
+    "secrets": {}
+  },
+  "expect": {
+    "status": "error",
+    "error": {
+      "code": "INVALID_INPUT",
+      "retryable": false
+    }
+  }
+}

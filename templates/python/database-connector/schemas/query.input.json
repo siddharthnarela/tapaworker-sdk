@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "sql": {
+      "description": "One SELECT or WITH statement; use :name placeholders.",
+      "maxLength": 10000,
+      "minLength": 6,
+      "title": "Sql",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "Values for the :name placeholders.",
+      "title": "Params",
+      "type": "object"
+    }
+  },
+  "required": [
+    "sql"
+  ],
+  "title": "QueryInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,149 @@
+schema_version: "1.0"
+id: lead-intake-workflow
+name: Lead intake workflow
+description: Normalises a new inbound lead, scores it, looks it up in the CRM and writes the opening line a Worker should use. Use it when a new lead arrives from a form, a call or a chat.
+version: 1.0.0
+type: workflow
+author:
+  name: TapAworker Examples
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: []
+configuration:
+  optional:
+    - key: company_name
+      description: Name the Worker introduces itself with.
+      default: our team
+    - key: default_country_code
+      description: Country calling code added to local phone numbers, without the plus sign.
+      default: "91"
+dependencies:
+  file: package.json
+  resources:
+    - {id: crm-lookup, version: "^1.0.0"}
+execution:
+  timeout_seconds: 20
+actions:
+  - id: run
+    name: Run lead intake
+    description: Runs the whole intake for one lead and returns the lead's tier and the greeting to open with.
+    input_schema:
+      type: object
+      properties:
+        name: {type: string, minLength: 1}
+        phone: {type: string, minLength: 6}
+        message: {type: string, description: What the lead wrote or said, if anything.}
+      required: [name, phone]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        greeting: {type: string}
+        tier: {type: string, enum: [hot, warm, cold]}
+        known_contact: {type: boolean}
+      required: [greeting, tier, known_contact]
+    permissions: []
+    side_effects: read
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: New lead asking for a demo
+        input: {name: priya sharma, phone: "98765 43210", message: Can I get a demo this week?}
+  - id: normalise_lead
+    name: Normalise lead
+    description: Trims and title-cases the name, extracts the first name and converts the phone number to E.164.
+    input_schema:
+      type: object
+      properties: {name: {type: string}, phone: {type: string}}
+      required: [name, phone]
+    output_schema:
+      type: object
+      properties: {name: {type: string}, first_name: {type: string}, phone: {type: string}}
+      required: [name, first_name, phone]
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Local Indian number
+        input: {name: "  priya sharma ", phone: "98765 43210"}
+        output: {name: Priya Sharma, first_name: Priya, phone: "+919876543210"}
+  - id: score_lead
+    name: Score lead
+    description: Scores how ready the lead is to buy from the words in their message and returns hot, warm or cold.
+    input_schema:
+      type: object
+      properties: {message: {type: [string, "null"]}}
+    output_schema:
+      type: object
+      properties: {score: {type: integer}, tier: {type: string, enum: [hot, warm, cold]}}
+      required: [score, tier]
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: Ready to buy
+        input: {message: "Need a quote today, budget approved"}
+        output: {score: 85, tier: hot}
+  - id: compose_greeting
+    name: Compose greeting
+    description: Writes the Worker's opening line, personalised for known contacts, plus the tier.
+    input_schema:
+      type: object
+      properties:
+        first_name: {type: string}
+        known_first_name: {type: [string, "null"]}
+        tier: {type: string}
+      required: [first_name, tier]
+    output_schema:
+      type: object
+      properties:
+        greeting: {type: string}
+        tier: {type: string, enum: [hot, warm, cold]}
+        known_contact: {type: boolean}
+      required: [greeting, tier, known_contact]
+    permissions: []
+    side_effects: none
+    idempotent: true
+    risk: low
+    requires_approval: false
+    examples:
+      - name: New warm lead
+        input: {first_name: Priya, tier: warm}
+        output: {greeting: "Hi Priya, thanks for reaching out to our team.", tier: warm, known_contact: false}
+steps:
+  - id: normalise
+    uses: action:normalise_lead
+    with: {name: "{{ input.name }}", phone: "{{ input.phone }}"}
+  - id: score
+    uses: action:score_lead
+    with: {message: "{{ input.message }}"}
+  - id: lookup
+    uses: crm-lookup@^1.0.0#find_contact
+    with: {phone: "{{ steps.normalise.output.phone }}"}
+    on_error: continue
+  - id: greet_known
+    uses: action:compose_greeting
+    when: steps.lookup.output.found == true
+    with:
+      first_name: "{{ steps.normalise.output.first_name }}"
+      known_first_name: "{{ steps.lookup.output.first_name }}"
+      tier: "{{ steps.score.output.tier }}"
+  - id: greet_new
+    uses: action:compose_greeting
+    when: steps.greet_known.status != "ok"
+    with:
+      first_name: "{{ steps.normalise.output.first_name }}"
+      tier: "{{ steps.score.output.tier }}"
+tests:
+  directory: test
+metadata:
+  categories: [sales]
+  tags: [leads, workflow, crm]

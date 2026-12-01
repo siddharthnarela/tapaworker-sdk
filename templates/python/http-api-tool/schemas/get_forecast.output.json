@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "DailyForecast": {
+      "properties": {
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "max_temperature": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Temperature"
+        },
+        "min_temperature": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Temperature"
+        },
+        "precipitation_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Precipitation Mm"
+        }
+      },
+      "required": [
+        "date",
+        "max_temperature",
+        "min_temperature",
+        "precipitation_mm"
+      ],
+      "title": "DailyForecast",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "timezone": {
+      "title": "Timezone",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    },
+    "current_temperature": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Current Temperature"
+    },
+    "daily": {
+      "items": {
+        "$ref": "#/$defs/DailyForecast"
+      },
+      "title": "Daily",
+      "type": "array"
+    }
+  },
+  "required": [
+    "timezone",
+    "unit",
+    "current_temperature",
+    "daily"
+  ],
+  "title": "ForecastOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

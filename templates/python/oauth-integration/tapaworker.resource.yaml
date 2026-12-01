@@ -1,0 +1,67 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Lists upcoming events and books meetings in a workspace's Google Calendar, connected with OAuth 2.0.
+version: 0.1.0
+type: integration
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [calendar.read, calendar.write, internet.read, internet.write]
+network:
+  allow: [www.googleapis.com]
+auth:
+  type: oauth2
+  oauth2:
+    provider: google
+    scopes: [https://www.googleapis.com/auth/calendar.events]
+configuration:
+  optional:
+    - key: calendar_id
+      description: Calendar to use (an email-like id from Google Calendar settings).
+      default: primary
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: list_events
+    name: List events
+    description: Lists events between two times, ordered by start time. Use to check what is already booked.
+    input_schema: schemas/list_events.input.json
+    output_schema: schemas/list_events.output.json
+    permissions: [calendar.read, internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Tomorrow
+        input: {time_min: "2026-12-02T00:00:00+05:30", time_max: "2026-12-03T00:00:00+05:30"}
+  - id: create_event
+    name: Book meeting
+    description: Books a meeting and invites the attendees. Repeating a call with the same idempotency_key never creates a duplicate.
+    input_schema: schemas/create_event.input.json
+    output_schema: schemas/create_event.output.json
+    permissions: [calendar.write, internet.write]
+    side_effects: external
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Demo call
+        input:
+          summary: Product demo
+          start: "2026-12-02T15:00:00+05:30"
+          end: "2026-12-02T15:30:00+05:30"
+          attendees: [lead@example.com]
+          idempotency_key: lead-123-demo
+metadata:
+  categories: [calendar]
+  tags: [google, calendar, booking, oauth]
+  homepage: https://developers.google.com/calendar/api

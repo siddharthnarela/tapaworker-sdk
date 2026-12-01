@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "Chunk": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "index",
+        "start",
+        "end",
+        "metadata"
+      ],
+      "title": "Chunk",
+      "type": "object"
+    },
+    "DocumentMetadata": {
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        },
+        "mime_type": {
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "characters": {
+          "title": "Characters",
+          "type": "integer"
+        },
+        "word_count": {
+          "title": "Word Count",
+          "type": "integer"
+        },
+        "headings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Headings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "mime_type",
+        "characters",
+        "word_count",
+        "headings"
+      ],
+      "title": "DocumentMetadata",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "chunks": {
+      "items": {
+        "$ref": "#/$defs/Chunk"
+      },
+      "title": "Chunks",
+      "type": "array"
+    },
+    "metadata": {
+      "$ref": "#/$defs/DocumentMetadata"
+    }
+  },
+  "required": [
+    "chunks",
+    "metadata"
+  ],
+  "title": "ProcessOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

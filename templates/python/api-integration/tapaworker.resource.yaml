@@ -1,0 +1,63 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Lists and creates GitHub issues in a repository using a personal access token (API key auth).
+version: 0.1.0
+type: integration
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions: [internet.read, internet.write]
+network:
+  allow: [api.github.com]
+auth:
+  type: api_key
+configuration:
+  required:
+    - key: github_token
+      description: "Fine-grained personal access token with Issues: read and write on the repositories Workers may use."
+      secret: true
+      example: github_pat_xxxxxxxx
+  optional:
+    - key: default_repository
+      description: Repository used when an action gets none, as owner/name.
+dependencies:
+  file: requirements.txt
+execution:
+  timeout_seconds: 20
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: list_issues
+    name: List issues
+    description: Lists open (or closed) issues in a GitHub repository, newest first. Pull requests are excluded.
+    input_schema: schemas/list_issues.input.json
+    output_schema: schemas/list_issues.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Open issues
+        input: {repository: octocat/hello-world, state: open, limit: 5}
+  - id: create_issue
+    name: Create issue
+    description: Creates a GitHub issue with a title, body and optional labels. Use only when the user asked to file an issue.
+    input_schema: schemas/create_issue.input.json
+    output_schema: schemas/create_issue.output.json
+    permissions: [internet.write]
+    side_effects: external
+    idempotent: false
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Bug report
+        input: {repository: octocat/hello-world, title: Checkout fails on Safari, body: Steps to reproduce..., labels: [bug]}
+metadata:
+  categories: [developer-tools]
+  tags: [github, issues, integration]
+  homepage: https://docs.github.com/en/rest/issues/issues

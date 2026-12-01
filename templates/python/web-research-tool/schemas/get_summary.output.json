@@ -1,0 +1,41 @@
+{
+  "properties": {
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Description"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    },
+    "disambiguation": {
+      "title": "Disambiguation",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title",
+    "description",
+    "summary",
+    "url",
+    "disambiguation"
+  ],
+  "title": "SummaryOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

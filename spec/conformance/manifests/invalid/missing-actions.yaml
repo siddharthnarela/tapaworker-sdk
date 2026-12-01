@@ -1,0 +1,17 @@
+# expected_error: schema_violation
+# reason: a tool needs at least one action
+schema_version: '1.0'
+id: word-counter
+name: Word counter
+description: Counts the words and characters in a piece of text.
+version: 1.0.0
+type: tool
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: '3.12'
+  entry: src/resource.py
+permissions: []
+actions: []

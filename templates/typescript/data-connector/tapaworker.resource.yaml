@@ -1,0 +1,90 @@
+schema_version: "1.0"
+id: "{{resource_id}}"
+name: "{{resource_name}}"
+description: Reads customer records from a paginated REST data source so Workers can list, look up, search and sync them.
+version: 0.1.0
+type: data_connector
+author:
+  name: "{{author_name}}"
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+permissions: [internet.read]
+network:
+  allow: [api.records.example.com]
+configuration:
+  required:
+    - key: api_token
+      description: Read-only API token for the data source, from its developer settings.
+      secret: true
+      example: rec_test_0000
+auth:
+  type: api_key
+dependencies:
+  file: package.json
+execution:
+  timeout_seconds: 60
+  memory_mb: 256
+  retries: {max: 2, backoff: exponential}
+actions:
+  - id: list
+    name: List records
+    description: Lists one page of records, newest first, optionally only those updated since a time. Pass next_cursor back to get the next page.
+    input_schema: schemas/list.input.json
+    output_schema: schemas/page.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: First page
+        input: {limit: 25}
+  - id: get
+    name: Get record
+    description: Returns one record by id. Fails with NOT_FOUND when it does not exist.
+    input_schema: schemas/get.input.json
+    output_schema: schemas/get.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: By id
+        input: {id: rec_42}
+  - id: search
+    name: Search records
+    description: Finds records whose name or email matches the query. Use it to find a customer from what they say on a call.
+    input_schema: schemas/search.input.json
+    output_schema: schemas/page.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: By email
+        input: {query: asha@example.com}
+  - id: sync
+    name: Sync records
+    description: Pulls every record updated since a time, following pagination up to max_pages, and returns them with the next sync point.
+    input_schema: schemas/sync.input.json
+    output_schema: schemas/sync.output.json
+    permissions: [internet.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Since yesterday
+        input: {since: "2026-11-30T00:00:00Z", max_pages: 5}
+tests:
+  directory: tests
+docs:
+  readme: README.md
+metadata:
+  categories: [data]
+  tags: [connector, records, sync, pagination]

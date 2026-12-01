@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "WordCount": {
+      "properties": {
+        "word": {
+          "title": "Word",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "word",
+        "count"
+      ],
+      "title": "WordCount",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "words": {
+      "title": "Words",
+      "type": "integer"
+    },
+    "sentences": {
+      "title": "Sentences",
+      "type": "integer"
+    },
+    "characters": {
+      "title": "Characters",
+      "type": "integer"
+    },
+    "reading_time_seconds": {
+      "title": "Reading Time Seconds",
+      "type": "number"
+    },
+    "top_words": {
+      "items": {
+        "$ref": "#/$defs/WordCount"
+      },
+      "title": "Top Words",
+      "type": "array"
+    }
+  },
+  "required": [
+    "words",
+    "sentences",
+    "characters",
+    "reading_time_seconds",
+    "top_words"
+  ],
+  "title": "AnalyzeTextOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

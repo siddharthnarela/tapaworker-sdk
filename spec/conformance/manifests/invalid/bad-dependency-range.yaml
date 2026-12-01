@@ -1,0 +1,112 @@
+# expected_error: schema_violation
+# reason: dependencies.resources[].version must be a semver range
+schema_version: '1.0'
+id: lead-intake-flow
+name: Lead intake
+description: Normalises a new lead, looks it up in the CRM and composes a greeting for the Worker.
+version: 1.0.0
+type: workflow
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: '3.12'
+  entry: src/resource.py
+permissions: []
+dependencies:
+  resources:
+  - id: crm-lookup
+    version: latest
+actions:
+- id: run
+  name: Run lead intake
+  description: Runs the whole lead intake workflow for one lead.
+  input_schema:
+    type: object
+    properties:
+      name:
+        type: string
+      phone:
+        type: string
+    required:
+    - name
+    - phone
+  output_schema:
+    type: object
+    properties:
+      greeting:
+        type: string
+    required:
+    - greeting
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false
+- id: normalise_lead
+  name: Normalise lead
+  description: Trims the name and converts the phone number to E.164.
+  input_schema:
+    type: object
+    properties:
+      name:
+        type: string
+      phone:
+        type: string
+    required:
+    - name
+    - phone
+  output_schema:
+    type: object
+    properties:
+      name:
+        type: string
+      phone:
+        type: string
+    required:
+    - name
+    - phone
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false
+- id: compose_greeting
+  name: Compose greeting
+  description: Builds a greeting that uses the lead's first name.
+  input_schema:
+    type: object
+    properties:
+      first_name:
+        type:
+        - string
+        - 'null'
+  output_schema:
+    type: object
+    properties:
+      greeting:
+        type: string
+    required:
+    - greeting
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false
+steps:
+- id: normalise
+  uses: action:normalise_lead
+  with:
+    name: '{{ input.name }}'
+    phone: '{{ input.phone }}'
+- id: lookup
+  uses: crm-lookup@^1.2.0#find_contact
+  with:
+    phone: '{{ steps.normalise.output.phone }}'
+  on_error: continue
+- id: greet
+  uses: action:compose_greeting
+  when: steps.lookup.status == "ok"
+  with:
+    first_name: '{{ steps.lookup.output.first_name }}'

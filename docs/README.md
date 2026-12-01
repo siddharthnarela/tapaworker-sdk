@@ -1,0 +1,29 @@
+# TapAworker developer documentation
+
+Build **resources** (tools, integrations, AI skills, workflows, data connectors and knowledge processors) that TapAworker Workers use. You can write them in TypeScript or Python, and one CLI, `tapaworker`, covers both.
+
+## Start here
+
+1. [Quickstart](quickstart.md): install the CLI, create a resource in each language, test it, package it
+2. [Concepts](concepts.md): resources, actions, permissions, the network allowlist, configuration and secrets, workspaces, departments and Workers, lifecycle, versioning
+3. [Examples](../examples/): four complete, tested resources
+
+## Guides
+
+| Guide | For |
+|---|---|
+| [TypeScript SDK](sdk-typescript.md) | `Resource.create`, the context, `ctx.fetch` rules, errors, secrets, OAuth, workflows |
+| [Python SDK](sdk-python.md) | `Resource()` and `@resource.action`, Pydantic models, the context, `ctx.fetch` rules |
+| [Testing](testing.md) | `tapaworker test`, the standard report, fakes and fixtures in both languages |
+| [Security](security.md) | What the security checker blocks and why, dependency audits, allowlisting |
+| [Packaging](packaging.md) | The `.tapaworker.tgz` artifact, reproducible builds, verification |
+| [Troubleshooting](troubleshooting.md) | Error codes and fixes |
+| [CLI reference](cli-reference.md) | Every command and option |
+| [From a missing resource to a published one](missing-resources.md) | How a gap in TapAworker Admin becomes a resource request, and how it gets filled |
+| [What's coming](whats-coming.md) | Registry, publishing, review, distribution, runtime |
+
+## Reference
+
+- [Resource specification](../spec/SPEC.md): the normative contract (manifest, `tapaworker.invoke/1`, runner protocol)
+- [Permissions vocabulary](../spec/permissions.yaml) · [Error codes](../spec/error-codes.yaml) · [Artifact format](../spec/artifact.md) · [Lifecycle](../spec/lifecycle.md) · [Versioning](../spec/versioning.md)
+- [GitHub Action](../actions/resource-action/README.md) · [Repository templates](../repo-templates/README.md)
