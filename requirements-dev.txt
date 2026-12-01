@@ -6,6 +6,6 @@ pytest==9.2.0
 pytest-asyncio==1.5.0
 pip-audit==2.10.1
 build==1.6.1
-types-PyYAML==6.0.12.20261113
+types-PyYAML==6.0.12.20261122
 # needed by the oauth-integration template's tests (pydantic EmailStr) in python-testing's template suite
 email-validator==2.4.0
