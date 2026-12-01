@@ -136,7 +136,8 @@ Provenance is generated automatically. Anyone can check it with `npm audit signa
    - Repository name: `tapaworker-sdk`
    - Workflow name: `release.yml`
    - Environment name: `release`
-3. Do not create API tokens for these projects. The publish action produces PEP 740 attestations automatically.
+3. In GitHub *Settings → Secrets and variables → Actions → Variables*, add `PYPI_ENABLED` = `true`. Until this variable exists, releases skip PyPI and publish to npm and GitHub only.
+4. Do not create API tokens for these projects. The publish action produces PEP 740 attestations automatically.
 
 **The GitHub Action** is used straight from this repository as `siddharthnarela/tapaworker-sdk/actions/resource-action@vX.Y.Z`. Each release tag publishes it; see [`actions/resource-action/README.md`](actions/resource-action/README.md#publishing-the-action).
 

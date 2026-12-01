@@ -162,10 +162,12 @@ jobs:
             npm publish "$tarball" --provenance --access public --tag "$DIST_TAG"
           done
 
+  # PyPI is switched on with the repository variable PYPI_ENABLED=true (Settings → Variables) once the
+  # pending trusted publishers exist on pypi.org. Until then releases go to npm and GitHub only.
   publish-pypi:
     name: Publish to PyPI
     needs: [versions, build]
-    if: needs.versions.outputs.publish == 'true'
+    if: needs.versions.outputs.publish == 'true' && vars.PYPI_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -189,6 +191,8 @@ jobs:
   verify:
     name: Install from the registries and verify signatures
     needs: [versions, publish-npm, publish-pypi]
+    # Runs after npm is published, whether PyPI was published or skipped (PYPI_ENABLED off), but not if it failed.
+    if: always() && needs.publish-npm.result == 'success' && (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -208,6 +212,7 @@ jobs:
           npx --no tapaworker --version | grep -F "$VERSION"
           npm audit signatures
       - name: PyPI (install both packages in a clean venv)
+        if: vars.PYPI_ENABLED == 'true'
         env:
           PEP440: ${{ needs.versions.outputs.pep440 }}
         run: |
@@ -219,6 +224,7 @@ jobs:
   github-release:
     name: GitHub release
     needs: [versions, verify]
+    if: always() && needs.verify.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
