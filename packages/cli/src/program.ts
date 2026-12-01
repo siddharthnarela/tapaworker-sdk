@@ -32,8 +32,10 @@ Getting started:
   $ tapaworker dev                 watch + playground at http://localhost:4799
   $ tapaworker test                standard test report (READY FOR REVIEW / NOT READY)
   $ tapaworker package             dist/<id>-<version>.tapaworker.tgz
+  $ tapaworker login --token       store your developer token (from TapAworker staff)
+  $ tapaworker publish --wait      upload for validation and review
 
-Run "tapaworker <command> --help" for details. Exit codes: 0 ok, 1 failure, 2 not available yet, 64 usage.`,
+Run "tapaworker <command> --help" for details. Exit codes: 0 ok, 1 failure, 2 not available, 64 usage.`,
     );
 
   registerCreate(program, globalsOf);
@@ -43,8 +45,11 @@ Run "tapaworker <command> --help" for details. Exit codes: 0 ok, 1 failure, 2 no
   registerConfigure(program, globalsOf);
   registerRegistryCommands(program, globalsOf);
 
-  program.exitOverride();
-  for (const sub of program.commands) sub.exitOverride();
+  const override = (cmd: Command): void => {
+    cmd.exitOverride();
+    for (const sub of cmd.commands) override(sub);
+  };
+  override(program);
   return program;
 }
 

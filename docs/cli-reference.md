@@ -20,7 +20,7 @@ npm install --global @tapaworker/cli      # or: npx @tapaworker/cli <command>
 |---|---|
 | `0` | Success |
 | `1` | Validation, test or build failure (including `NOT READY`) |
-| `2` | Feature not available yet (registry commands) |
+| `2` | Not available: `deploy`, `deployment-status`, `rollback` (deployment is done by TapAworker) |
 | `64` | Bad usage: unknown option or missing argument |
 
 ## Environment variables
@@ -134,23 +134,25 @@ Test, build and write `dist/<id>-<version>.tapaworker.tgz`. See [Packaging](pack
 
 ## Registry and account
 
-These commands store credentials and settings today. Everything that talks to the registry exits with code **2** and prints "The TapAworker registry is not available yet". Nothing is sent anywhere. See [What's coming](whats-coming.md).
+These commands talk to the TapAworker registry ([Publishing](publishing.md); API: [`spec/registry-api.yaml`](../spec/registry-api.yaml)). Every command that needs the registry takes `--profile <name>`; the built-in profiles are `default` (`https://api.tapaworker.in/registry`) and `staging` (`https://staging-api.tapaworker.in/registry`). Tokens are never printed.
 
-| Command | Today |
+| Command | What it does |
 |---|---|
-| `tapaworker configure [--profile <name>] [--base-url <url>] [--use] [--list]` | Manage profiles and the registry base URL |
-| `tapaworker login [--token [token]] [--token-stdin] [--profile <name>]` | Store a token in the OS keychain (or an encrypted file). In CI: `echo "$TOKEN" \| tapaworker login --token-stdin`. |
+| `tapaworker configure [--profile <name>] [--base-url <url>] [--use] [--list]` | Manage profiles and the registry base URL. A 0.1.x default (`https://api.tapaworker.in`) is migrated to `…/registry` automatically. |
+| `tapaworker login [--token [token]] [--token-stdin] [--profile <name>] [--no-verify]` | Check a developer token (`twp_…`) with the registry (`whoami`), then store it in the OS keychain (or an encrypted file). In CI: `echo "$TOKEN" \| tapaworker login --token-stdin`, or set `TAPAWORKER_TOKEN`. |
 | `tapaworker logout [--profile <name>]` | Remove the stored token |
-| `tapaworker whoami [--profile <name>]` | Show the profile and whether a token is stored |
-| `tapaworker publish [artifact] [--channel <channel>]` | Not available yet (exit 2) |
-| `tapaworker search <query> [--type <type>]` | Not available yet |
-| `tapaworker info <resource>` | Not available yet |
-| `tapaworker versions <resource>` | Not available yet |
-| `tapaworker deploy <resource@version> --workspace <id> [--department <id>]` | Not available yet |
-| `tapaworker deployment-status <deployment>` | Not available yet |
-| `tapaworker rollback <resource> --to <version> --workspace <id>` | Not available yet |
+| `tapaworker whoami [--offline]` | Your developer account, token id, scopes, expiry and uploads left today. `--offline` only shows whether a token is stored. |
+| `tapaworker publish [artifact] [--request <id>] [--notes <text>] [--wait] [--timeout <min>] [--skip-local-checks] [--channel staging\|production]` | Local checks, upload (checksum-verified, straight to storage), submit, and with `--wait` follow validation. Default artifact: the project's `dist/<id>-<version>.tapaworker.tgz`. `--channel` picks the staging or production registry when `--profile` is not given. Exit 1 when local checks or validation fail. |
+| `tapaworker status <sub_…\|id@version> [--wait]` | A submission's state, failed checks and reviewer notes |
+| `tapaworker versions <id>` | Versions and their states (all of yours; published, deprecated and yanked ones of others) |
+| `tapaworker info <id>[@version]` | A resource's details: permissions, network hosts, actions |
+| `tapaworker search <query> [--limit <n>]` | Search published resources |
+| `tapaworker deprecate <id@version> [--replacement <version>] [--message <text>]` | Deprecate one of your published versions; installs keep working |
+| `tapaworker yank <id@version> --reason <text> [--yes]` | Withdraw one of your versions everywhere, irreversibly. `--yes` is required without a terminal. |
+| `tapaworker requests list [--mine]` · `requests show <id>` · `requests claim <id>` · `requests release <id>` | Missing-resource requests from TapAworker: browse, read the spec, claim for 14 days, give back |
+| `tapaworker deploy` · `deployment-status` · `rollback` | Exit 2: deployment is not a developer command. Published resources reach workspaces through TapAworker, and each workspace Owner approves them. |
 
-With `--json`, an unavailable command prints `{"ok": false, "error": {"code": "registry_unavailable", ...}}`. The [GitHub Action](../actions/resource-action/README.md) uses this to report "registry not available yet" without failing your build.
+Registry errors print the registry's error code and a hint; with `--json`, `{"ok": false, "error": {"code", "message", "hint"}}`. Environment: `TAPAWORKER_TOKEN` (token, overrides the stored one), `TAPAWORKER_PROFILE`, `TAPAWORKER_BASE_URL`, `TAPAWORKER_CONFIG_DIR`, `TAPAWORKER_KEYRING=file` (skip the OS keychain), `TAPAWORKER_CREDENTIALS_PASSPHRASE`.
 
 ---
 

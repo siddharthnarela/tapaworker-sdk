@@ -6,7 +6,7 @@ export const EXIT = {
   OK: 0,
   /** Validation, test or build failure. */
   FAILURE: 1,
-  /** Feature not available yet (registry commands). */
+  /** Not available (deploy, deployment-status, rollback: TapAworker deploys). */
   UNAVAILABLE: 2,
   /** Bad usage (unknown option, missing argument). */
   USAGE: 64,

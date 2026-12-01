@@ -14,9 +14,14 @@ import {
   loadLocalSettings,
   mockContext,
   parseDotenv,
+  callRunner,
+  customRunnerTarget,
+  isCustomRunnerTarget,
+  runInvokeConformance,
   runManifestConformance,
   substituteTokens,
 } from "../src/index.js";
+import { handleRequestText } from "@tapaworker/resource-sdk/runner";
 
 const resource = Resource.create({
   actions: {
@@ -126,5 +131,43 @@ describe("conformance helpers", () => {
     const results = runManifestConformance();
     expect(results.length).toBe(49);
     expect(results.filter((r) => r.status !== "passed")).toEqual([]);
+  });
+});
+
+describe("custom runner targets", () => {
+  const example = join(__dirname, "..", "..", "..", "examples", "typescript-tool");
+
+  it("runs the generic conformance suite through an async invoke function (e.g. a Lambda)", async () => {
+    const seen: string[] = [];
+    // Stand-in for a deployed function: the platform wraps the request text in its envelope and returns the
+    // invoke/1 response text. Here the SDK's own request handler plays the function.
+    const target = customRunnerTarget(
+      async (text) => {
+        seen.push(text);
+        return JSON.stringify(await handleRequestText(text, { projectDir: example }));
+      },
+      { name: "fake lambda", timeoutMs: 30_000 },
+    );
+    expect(isCustomRunnerTarget(target)).toBe(true);
+    const describeRes = await callRunner(target, { protocol: "tapaworker.describe/1" });
+    const manifest = (describeRes.response as { manifest: never }).manifest;
+    const results = await runInvokeConformance(target, manifest);
+    expect(results.length).toBeGreaterThan(5);
+    expect(results.filter((r) => r.status === "failed")).toEqual([]);
+    expect(seen.some((t) => { try { JSON.parse(t); return false; } catch { return true; } })).toBe(true); // raw fixtures pass through unchanged
+  });
+
+  it("reports thrown errors, bad shapes, non-zero exits and timeouts as protocol errors", async () => {
+    const thrown = await callRunner(customRunnerTarget(async () => { throw new Error("Lambda said no"); }, { name: "cand" }), {});
+    expect(thrown.protocolError).toBe("cand failed: Lambda said no");
+    const shape = await callRunner(customRunnerTarget(async () => ({}) as never), {});
+    expect(shape.protocolError).toMatch(/neither text nor/);
+    const exit = await callRunner(customRunnerTarget(async () => ({ stdout: "{}", exitCode: 3 })), {});
+    expect(exit.protocolError).toMatch(/exited with code 3/);
+    const slow = await callRunner(customRunnerTarget(() => new Promise<string>(() => undefined), { timeoutMs: 50 }), {});
+    expect(slow.protocolError).toMatch(/timed out after 50 ms/);
+    const ok = await callRunner(customRunnerTarget(async (text) => text), { a: 1 });
+    expect(ok.response).toEqual({ a: 1 });
+    expect(ok.exitCode).toBe(0);
   });
 });

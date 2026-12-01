@@ -8,7 +8,7 @@ tapaworker package
 #   Tests: READY FOR REVIEW
 ```
 
-`package` runs `tapaworker test`, builds the code, and writes **one language-independent artifact** per version: `dist/<id>-<version>.tapaworker.tgz`. The registry will accept only this format. The full specification is [`spec/artifact.md`](../spec/artifact.md).
+`package` runs `tapaworker test`, builds the code, and writes **one language-independent artifact** per version: `dist/<id>-<version>.tapaworker.tgz`. The registry accepts only this format. The full specification is [`spec/artifact.md`](../spec/artifact.md).
 
 ## What is inside
 
@@ -50,4 +50,4 @@ The security checker reads the archive in memory and verifies every checksum and
 
 ## Versions
 
-A version, once submitted, is immutable. To change anything, bump `version` in the manifest and package again. The semver rules the registry will enforce are in [Concepts → Versioning](concepts.md#versioning).
+A version, once uploaded to the registry, is immutable. To change anything, bump `version` in the manifest and package again. The semver rules the registry enforces are in [Concepts → Versioning](concepts.md#versioning).

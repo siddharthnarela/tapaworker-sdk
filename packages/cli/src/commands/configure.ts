@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { text, isCancel } from "@clack/prompts";
 import {
   DEFAULT_BASE_URL,
+  STAGING_BASE_URL,
   activeProfile,
   configDir,
   readConfig,
@@ -28,8 +29,8 @@ TAPAWORKER_CONFIG_DIR.
 
 Examples:
   $ tapaworker configure --list
-  $ tapaworker configure --profile staging --base-url https://staging-api.tapaworker.in
-  $ tapaworker configure --profile staging --use
+  $ tapaworker configure --profile staging --use        # built-in profile: ${STAGING_BASE_URL}
+  $ tapaworker configure --profile local --base-url http://localhost:8004/registry
 `,
     )
     .action(async (o: { profile?: string; baseUrl?: string; use?: boolean; list?: boolean }, cmd: Command) => {

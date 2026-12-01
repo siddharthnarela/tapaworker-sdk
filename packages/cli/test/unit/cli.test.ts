@@ -89,33 +89,22 @@ describe("CLI commands", () => {
     expect(tw(["frobnicate"]).code).toBe(64);
   });
 
-  it("registry commands say plainly that the registry is not available and exit 2", () => {
-    for (const args of [["publish"], ["search", "calendar"], ["info", "x"], ["versions", "x"], ["deploy", "x@1.0.0"], ["deployment-status", "d1"], ["rollback", "x", "--to", "1.0.0"]]) {
-      const r = tw(args);
-      expect(r.code, args.join(" ")).toBe(2);
-      expect(r.stderr).toContain("registry is not available yet");
-    }
-    const j = tw(["publish", "--json"]);
-    expect(j.json()).toMatchObject({ ok: false, error: { code: "registry_unavailable" } });
-  });
-
-  it("stores tokens without printing them (file fallback, mode 600)", () => {
+  it("stores tokens without printing them (file fallback, mode 600) and removes them on logout", () => {
     const config = tmp();
     const env = { TAPAWORKER_CONFIG_DIR: config };
-    const token = "twk_live_0123456789abcdef";
-    const login = tw(["login", "--token-stdin", "--json"], { env, input: token + "\n" });
+    // Built at runtime: no secret-shaped literal in the repository.
+    const token = ["twp", "0123abcd", "s".repeat(43)].join("_");
+    const login = tw(["login", "--token-stdin", "--no-verify", "--json"], { env, input: token + "\n" });
     expect(login.code).toBe(0);
     expect(login.stdout + login.stderr).not.toContain(token);
-    expect(login.json()).toMatchObject({ ok: true, profile: "default", store: "encrypted-file", registry_available: false });
+    expect(login.json()).toMatchObject({ ok: true, profile: "default", store: "encrypted-file", verified: false, identity: null });
     const file = join(config, "credentials.enc.json");
     expect(readFileSync(file, "utf8")).not.toContain(token);
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
-    const who = tw(["whoami", "--json"], { env });
+    const who = tw(["whoami", "--offline", "--json"], { env });
     expect(who.code).toBe(0);
-    expect(who.json()).toMatchObject({ token_stored: true, registry_available: false, identity: null });
+    expect(who.json()).toMatchObject({ token_stored: true, identity: null });
     expect(who.stdout).not.toContain(token);
-    const human = tw(["whoami"], { env });
-    expect(human.stdout).toContain("registry is not available yet");
     expect(tw(["logout", "--json"], { env }).json()).toMatchObject({ removed: true });
     expect(tw(["whoami", "--json"], { env }).json()).toMatchObject({ token_stored: false });
   });

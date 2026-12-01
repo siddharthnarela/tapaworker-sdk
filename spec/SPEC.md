@@ -10,7 +10,8 @@ This is the contract every TapAworker resource follows, whatever language it is 
 | [`describe.schema.json`](describe.schema.json) | The `tapaworker.describe/1` protocol |
 | [`error-codes.yaml`](error-codes.yaml) | Invocation error codes |
 | [`artifact.md`](artifact.md) | The `.tapaworker.tgz` package |
-| [`lifecycle.md`](lifecycle.md) | Review statuses, immutability, channels |
+| [`lifecycle.md`](lifecycle.md) | Registry states, immutability, environments |
+| [`registry-api.yaml`](registry-api.yaml) | The developer registry API (OpenAPI 3.1) the CLI uses to publish |
 | [`versioning.md`](versioning.md) | Versioning of resources, the manifest format and the protocols |
 | [`conformance/`](conformance/) | Fixtures every SDK and the CLI must pass |
 | [`VERSION`](VERSION) | Version of this specification |
@@ -98,6 +99,8 @@ network:
 - The SDKs enforce the allowlist and the permissions locally (`ctx.fetch`), so a violation fails in local tests just as it does on the platform: the error is `PERMISSION_DENIED`, and no request is sent.
 - Inside an action, the effective permissions are the **granted** permissions intersected with the permissions **that action declares** (both with `implies` expanded). An action cannot use a permission that only another action declares.
 - Connections other than HTTP(S), such as database drivers, are not mediated by the SDK. The platform enforces egress for them at the network layer. For `database.*`, the platform allows the host of the connection string the workspace configured.
+- **On the platform**, code runs in an isolated function with no direct internet access and no DNS. Its only way out is the platform's egress proxy, which the runtime sets per invocation through the standard proxy variables (`HTTPS_PROXY`; in Node.js a global proxy dispatcher, so `fetch` uses it). The proxy allows `CONNECT` to port 443 only, only to the hosts in `network.allow` (same wildcard rules), and never to private, loopback, link-local or cloud-metadata addresses; it resolves names itself and connects to the address it resolved. Plain HTTP, other ports and raw sockets fail. `ctx.fetch` in both SDKs honours the proxy; other HTTP clients work only if they honour `HTTPS_PROXY`.
+- **Supported permissions in this registry release:** code resources published through the registry may declare only `internet.read` and `internet.write`. Platform-mediated permissions (`crm.*`, `email.send`, `knowledge.*`, `calendar.*`, `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) and `dependencies.resources` are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. Content-only resources are not published through the registry yet.
 
 ### 2.5 Configuration and auth
 

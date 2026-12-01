@@ -9,7 +9,7 @@ import {
   validateManifestText,
   type ResolvedManifest,
 } from "@tapaworker/manifest";
-import { callRunner, type RunnerResult, type RunnerTarget } from "./process.js";
+import { callRunner, type AnyRunnerTarget, type RunnerResult } from "./process.js";
 
 export interface InvokeFixture {
   name: string;
@@ -160,9 +160,12 @@ export interface InvokeConformanceOptions {
   onResult?: (result: ConformanceResult) => void;
 }
 
-/** Run invoke fixtures against a project through its runner. */
+/**
+ * Run invoke fixtures against a project through its runner: a local process (`RunnerTarget`) or any async
+ * invoke function (`customRunnerTarget(fn)`, e.g. a deployed AWS Lambda).
+ */
 export async function runInvokeConformance(
-  target: RunnerTarget,
+  target: AnyRunnerTarget,
   manifest: ResolvedManifest,
   options: InvokeConformanceOptions = {},
 ): Promise<ConformanceResult[]> {
