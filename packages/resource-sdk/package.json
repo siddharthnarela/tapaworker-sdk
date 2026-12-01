@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "Build TapAworker resources (tools, integrations, skills, workflows, connectors) in TypeScript",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
+    "directory": "packages/resource-sdk"
+  },
+  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/resource-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -40,5 +49,9 @@
   "devDependencies": {
     "@tapaworker/testing": "0.1.0",
     "esbuild": "0.28.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

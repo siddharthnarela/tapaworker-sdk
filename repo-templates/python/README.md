@@ -1,7 +1,7 @@
 <!-- Replace OWNER/REPO in the badge links with your repository after you create it from this template. -->
 [![tapaworker](https://github.com/OWNER/REPO/actions/workflows/tapaworker.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/tapaworker.yml)
-[![TapAworker resource](https://img.shields.io/badge/TapAworker-resource-2563eb)](https://github.com/tapaworker/tapaworker-sdk)
-[![spec 1.0](https://img.shields.io/badge/spec-1.0-informational)](https://github.com/tapaworker/tapaworker-sdk/tree/main/spec)
+[![TapAworker resource](https://img.shields.io/badge/TapAworker-resource-2563eb)](https://github.com/siddharthnarela/tapaworker-sdk)
+[![spec 1.0](https://img.shields.io/badge/spec-1.0-informational)](https://github.com/siddharthnarela/tapaworker-sdk/tree/main/spec)
 
 > Created from the TapAworker **Python** repository template. To make it yours:
 >

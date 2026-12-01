@@ -14,7 +14,7 @@ tapaworker --version
 > **Before the first public release.** The packages are not on npm or PyPI yet. Use them from a clone of this repository instead:
 >
 > ```bash
-> git clone https://github.com/tapaworker/tapaworker-sdk && cd tapaworker-sdk
+> git clone https://github.com/siddharthnarela/tapaworker-sdk && cd tapaworker-sdk
 > npm ci && npm run build
 > npm link -w @tapaworker/manifest -w @tapaworker/resource-sdk -w @tapaworker/testing -w @tapaworker/security -w @tapaworker/cli
 > ```
@@ -104,7 +104,7 @@ tapaworker package
 Add the GitHub Action to your repository, or start from a [repository template](../repo-templates/):
 
 ```yaml
-- uses: tapaworker/resource-action@v0.1.0
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
 ```
 
 It runs `validate`, `test`, `build` and `package` on every push. Its publish step will release to `staging` once the registry exists. See [the action's README](../actions/resource-action/README.md).

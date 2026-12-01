@@ -3,20 +3,45 @@
   "version": "0.1.0",
   "description": "Security checks for TapAworker resources: secret scanning, dependency audits, static analysis and manifest risk review",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
+    "directory": "packages/security"
+  },
+  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/security#readme",
+  "bugs": {
+    "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
+  },
   "type": "module",
-  "engines": { "node": ">=20" },
-  "repository": { "type": "git", "url": "git+https://github.com/tapaworker/tapaworker-sdk.git", "directory": "packages/security" },
-  "homepage": "https://github.com/tapaworker/tapaworker-sdk/tree/main/packages/security#readme",
-  "keywords": ["tapaworker", "security", "secret-scanning", "sast"],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "tapaworker",
+    "security",
+    "secret-scanning",
+    "sast"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": { "tapaworker-security": "./dist/bin.js" },
+  "bin": {
+    "tapaworker-security": "./dist/bin.js"
+  },
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
-  "publishConfig": { "access": "public", "provenance": true },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "sync-spec": "node scripts/sync-spec.mjs",
     "build": "npm run sync-spec && tsc -p tsconfig.build.json",

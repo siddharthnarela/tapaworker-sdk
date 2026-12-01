@@ -20,7 +20,7 @@ function walk(node, file) {
   if (Array.isArray(node)) return node.forEach((n) => walk(n, file));
   if (!node || typeof node !== "object") return;
   for (const [k, v] of Object.entries(node)) {
-    if (k === "uses" && typeof v === "string" && !v.startsWith("./") && !v.startsWith("tapaworker/resource-action@") && !SHA.test(v)) {
+    if (k === "uses" && typeof v === "string" && !v.startsWith("./") && !v.startsWith("siddharthnarela/tapaworker-sdk/actions/resource-action@") && !SHA.test(v)) {
       problems.push(`${file}: "${v}" is not pinned to a commit SHA`);
     }
     walk(v, file);

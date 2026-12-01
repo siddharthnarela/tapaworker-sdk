@@ -1,5 +1,5 @@
 // Set the version of every Python package (pyproject.toml, version modules, and the testing package's
-// pin on the SDK). Usage: node scripts/release/bump-python.mjs <version>   (e.g. 0.2.0 or 0.2.0-rc.1)
+// pin on the SDK) and the resource action's default CLI version. Usage: node scripts/release/bump-python.mjs <version>   (e.g. 0.2.0 or 0.2.0-rc.1)
 // With no argument it uses the version of the npm packages, so after `npx changeset version` you can run it bare.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,4 +32,6 @@ for (const p of PYTHON_PACKAGES) {
       .replace(/"tapaworker-resource-sdk\s*[<>=~!][^"]*"/, `"tapaworker-resource-sdk${range}"`));
   for (const f of p.versionFiles) edit(`${p.dir}/${f}`, (t) => t.replace(/__version__\s*=\s*"[^"]+"/, `__version__ = "${pep}"`));
 }
-console.log(`Python packages set to ${pep}`);
+// The resource action's default CLI version moves with every release (check-versions.mjs enforces it).
+edit("actions/resource-action/action.yml", (t) => t.replace(/(cli-version:[\s\S]*?default:\s*")[^"]+(")/, `$1${arg}$2`));
+console.log(`Python packages and the resource action set to ${pep}`);

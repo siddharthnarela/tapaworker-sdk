@@ -1,4 +1,4 @@
-# `tapaworker/resource-action`
+# TapAworker resource action (`siddharthnarela/tapaworker-sdk/actions/resource-action`)
 
 A composite GitHub Action that runs the whole TapAworker resource pipeline for a TypeScript or Python resource:
 
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: tapaworker/resource-action@v0.1.0
+      - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
         with:
           publish: ${{ startsWith(github.ref, 'refs/tags/v') }}
           channel: staging
@@ -61,9 +61,10 @@ jobs:
 
 ## Publishing the action
 
-The action lives here so that it is tested with the CLI it wraps. To list it on the Marketplace as `tapaworker/resource-action`:
+The action lives in this repository, so it is always tested together with the CLI it wraps. Workflows use it by path and tag:
 
-1. Create the public repository `tapaworker/resource-action`.
-2. Copy `action.yml`, `read-manifest.mjs`, this README and `LICENSE` to its root.
-3. Tag a release, for example `v0.1.0` (and a moving `v0` tag if you like), then publish it to the Marketplace from the release page.
-4. Bump `cli-version`'s default together with each SDK release.
+```yaml
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
+```
+
+Every SDK release tag (`vX.Y.Z`) therefore also publishes a matching version of the action. Bump `cli-version`'s default together with each SDK release (`scripts/release/check-versions.mjs` checks this). A Marketplace listing needs a repository with `action.yml` at its root. If we want one later, copy `action.yml`, `read-manifest.mjs`, this README and `LICENSE` into a separate repository and tag it in step with the SDK.

@@ -32,6 +32,9 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.urls]
 Homepage = "https://tapaworker.in"
+Source = "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/python-sdk"
+Issues = "https://github.com/siddharthnarela/tapaworker-sdk/issues"
+Changelog = "https://github.com/siddharthnarela/tapaworker-sdk/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tapaworker"]

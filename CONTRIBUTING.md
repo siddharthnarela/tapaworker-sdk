@@ -13,7 +13,7 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report 
 | `packages/python-sdk`, `python-testing` | PyPI packages `tapaworker-resource-sdk`, `tapaworker-testing` | Python |
 | `templates/` | Starter projects used by `tapaworker create` | both |
 | `examples/` | Complete, tested example resources | both |
-| `actions/resource-action/` | The `tapaworker/resource-action` GitHub Action | YAML/Bash |
+| `actions/resource-action/` | The `siddharthnarela/tapaworker-sdk/actions/resource-action` GitHub Action | YAML/Bash |
 | `repo-templates/` | GitHub repository templates for resource authors | both |
 | `docs/` | User documentation | Markdown |
 
@@ -90,11 +90,14 @@ git tag v0.2.0 && git push origin main v0.2.0
 
 The tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
 
-1. checks that every package carries the tag's version (`scripts/release/check-versions.mjs`);
-2. runs the full CI;
-3. publishes the npm packages with `npm publish --provenance` through **npm trusted publishing**, skipping versions already on npm (a tag with a prerelease suffix publishes under the `next` dist-tag);
-4. builds the Python sdists and wheels and publishes them with `pypa/gh-action-pypi-publish` through **PyPI trusted publishing**;
-5. creates a GitHub release with generated notes.
+1. checks that every package (and the resource action's default CLI version) carries the tag's version (`scripts/release/check-versions.mjs`);
+2. runs the full CI (`ci.yml`);
+3. builds the release artifacts once: npm tarballs that are installed and smoke-tested outside the repository (`scripts/smoke-packed.mjs`), Python sdists and wheels (`twine check --strict`), `SHA256SUMS`, and a GitHub build-provenance attestation for each file;
+4. after a reviewer approves the `release` environment, publishes those exact tarballs to npm (`npm publish --provenance`, trusted publishing; versions already on npm are skipped; a prerelease tag uses the `next` dist-tag) and the Python distributions to PyPI (trusted publishing, PEP 740 attestations);
+5. installs the packages back from npm and PyPI in a clean environment and runs `npm audit signatures`;
+6. creates a GitHub release with generated notes and every artifact attached.
+
+Before the first real tag, rehearse: *Actions → release → Run workflow* on `main` runs every step (CI, packing, smoke test, `npm publish --dry-run`) without uploading anything.
 
 No registry token is stored anywhere. If a job fails halfway, fix the cause and re-run the failed jobs; versions that were already published are skipped.
 
@@ -104,22 +107,22 @@ Do these steps once, before the first tag. Every value must match exactly, becau
 
 | Setting | Value |
 |---|---|
-| Repository | `tapaworker/tapaworker-sdk` |
+| Repository | `siddharthnarela/tapaworker-sdk` |
 | Workflow file | `release.yml` |
 | Environment | `release` |
 
-**GitHub** (repository settings):
+**GitHub** (repository settings; already applied to this repository through the API, listed here for reference):
 
 1. *Environments → New environment →* `release`. Add **required reviewers** (the release managers). Under *Deployment branches and tags*, choose *Selected branches and tags* and add the tag rule `v*`.
-2. *Rules → Rulesets*: protect tags matching `v*`, so that only maintainers can create them, and protect `main` (require the CI checks and a review).
+2. *Rules → Rulesets*: protect tags matching `v*`, so that only maintainers can create them, and protect `main` (require the `ci-ok` check, no force-pushes or deletion).
 3. *Code security*: enable **Private vulnerability reporting** (SECURITY.md relies on it), plus Dependabot alerts and secret scanning with push protection.
 4. *Actions → General*: set *Workflow permissions* to **read repository contents** (the workflows ask for more only where needed).
 
 **npmjs.com**:
 
 1. Create the organization **`tapaworker`** (scope `@tapaworker`) and add the maintainers with 2FA required.
-2. npm lets you add a trusted publisher only to a package that already exists. Publish the first version of each of the five packages by hand, from a clean checkout of the tag, by a maintainer with 2FA: `npm run build && npm publish -w packages/<name> --access public`.
-3. For each package (`@tapaworker/manifest`, `@tapaworker/resource-sdk`, `@tapaworker/testing`, `@tapaworker/security`, `@tapaworker/cli`), open *Settings → Trusted publishing → GitHub Actions* and enter organization/user `tapaworker`, repository `tapaworker-sdk`, workflow filename `release.yml`, environment `release`.
+2. npm lets you add a trusted publisher only to a package that already exists. Run `npm login`, then `bash scripts/release/npm-bootstrap.sh`. It publishes an empty placeholder (`0.0.0-bootstrap.0`, README only) for each of the five packages, so every real version comes from CI with provenance.
+3. For each package (`@tapaworker/manifest`, `@tapaworker/resource-sdk`, `@tapaworker/testing`, `@tapaworker/security`, `@tapaworker/cli`), open *Settings → Trusted publishing → GitHub Actions* and enter organization/user `siddharthnarela`, repository `tapaworker-sdk`, workflow filename `release.yml`, environment `release`.
 4. Then, in each package's *Settings → Publishing access*, choose **"Require two-factor authentication and disallow tokens"**. Trusted publishing keeps working, and no token can publish.
 
 Provenance is generated automatically. Anyone can check it with `npm audit signatures` or on the package page ("Built and signed on GitHub Actions").
@@ -129,13 +132,13 @@ Provenance is generated automatically. Anyone can check it with `npm audit signa
 1. Create the organization or account that will own the projects, with 2FA.
 2. For each project, add a trusted publisher. For new projects, use *Your account → Publishing → Add a new pending publisher*, which creates the project on first upload. For existing projects, use *Manage → Publishing*. Enter:
    - PyPI project name: `tapaworker-resource-sdk` (then again for `tapaworker-testing`)
-   - Owner: `tapaworker`
+   - Owner: `siddharthnarela`
    - Repository name: `tapaworker-sdk`
    - Workflow name: `release.yml`
    - Environment name: `release`
 3. Do not create API tokens for these projects. The publish action produces PEP 740 attestations automatically.
 
-**The GitHub Action** (`tapaworker/resource-action`): see [`actions/resource-action/README.md`](actions/resource-action/README.md#publishing-the-action) for publishing it as its own repository and Marketplace listing.
+**The GitHub Action** is used straight from this repository as `siddharthnarela/tapaworker-sdk/actions/resource-action@vX.Y.Z`. Each release tag publishes it; see [`actions/resource-action/README.md`](actions/resource-action/README.md#publishing-the-action).
 
 ### Versioning rules
 

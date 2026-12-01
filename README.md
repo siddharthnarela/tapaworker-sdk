@@ -1,6 +1,6 @@
 # TapAworker SDK
 
-[![ci](https://github.com/tapaworker/tapaworker-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/tapaworker/tapaworker-sdk/actions/workflows/ci.yml)
+[![ci](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml) [![codeql](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/siddharthnarela/tapaworker-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/siddharthnarela/tapaworker-sdk)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![spec 1.0](https://img.shields.io/badge/spec-1.0-informational)](spec/SPEC.md)
 
@@ -33,7 +33,7 @@ tapaworker package    # dist/weather-now-0.1.0.tapaworker.tgz
 | [`packages/python-testing`](packages/python-testing) | `tapaworker-testing`: pytest plugin, fakes, conformance, review report |
 | [`templates/`](templates/) | Starter projects for `tapaworker create`, in both languages (10 each) |
 | [`examples/`](examples/) | Complete, tested resources: currency tool, page summariser, REST integration, workflow |
-| [`actions/resource-action`](actions/resource-action) | GitHub Action: validate, test, build, package, publish (`tapaworker/resource-action`) |
+| [`actions/resource-action`](actions/resource-action) | GitHub Action: validate, test, build, package, publish (`siddharthnarela/tapaworker-sdk/actions/resource-action`) |
 | [`repo-templates/`](repo-templates/) | GitHub repository templates for resource authors |
 | [`docs/`](docs/) | Guides and references |
 

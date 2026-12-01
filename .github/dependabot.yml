@@ -1,0 +1,35 @@
+# Weekly dependency updates, grouped so each ecosystem opens at most one routine PR.
+# Security updates are separate and immediate (enable "Dependabot security updates" in Settings → Code security).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/actions/resource-action"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: npm
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    versioning-strategy: increase
+    ignore:
+      - dependency-name: "@tapaworker/*"
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    commit-message: { prefix: "deps" }
+
+  - package-ecosystem: pip
+    directories: ["/", "/packages/python-sdk", "/packages/python-testing"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python:
+        update-types: [minor, patch]
+    commit-message: { prefix: "deps" }

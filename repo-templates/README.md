@@ -1,6 +1,6 @@
 # Repository templates
 
-Two ready-to-use GitHub repositories for resource authors. Each is a working `basic-tool` resource, plus CI that uses [`tapaworker/resource-action`](../actions/resource-action/), Dependabot, and README badges.
+Two ready-to-use GitHub repositories for resource authors. Each is a working `basic-tool` resource, plus CI that uses [the TapAworker resource action](../actions/resource-action/), Dependabot, and README badges.
 
 | Template | Contents |
 |---|---|
