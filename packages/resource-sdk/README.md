@@ -25,8 +25,11 @@ export default Resource.create({
 
 `ctx` gives `workspaceId`, `workerId`, `permissions`, `deadline`/`remainingMs()`, `signal`, `config.get/require`,
 `secrets.get/require` (redacted everywhere), a structured `logger`, `fetch` (enforces `network.allow`, https,
-`internet.*` permissions, every redirect hop; maps HTTP errors to codes), `knowledge.search` and
-`resources.invoke`. Throw `TapaworkerError` / `errors.*`; anything else becomes `INTERNAL`. Helpers: `retry`,
+`internet.*` permissions, every redirect hop; maps HTTP errors to codes), and the platform capabilities
+`knowledge` (search, addDocument, deleteDocument), `crm` (contacts.search/get/upsert, notes.create), `email.send`,
+`calendar` (availability, bookings.create/cancel) and `resources.invoke`, each checking its permission locally before
+calling the platform gateway (SPEC.md §3.4; the runtime wires it with `createGatewayServices({ url, proxyUrl, token })`,
+also exported from `@tapaworker/resource-sdk/platform`). Throw `TapaworkerError` / `errors.*`; anything else becomes `INTERNAL`. Helpers: `retry`,
 `withTimeout`, `jsonSchema<T>()`.
 
 The SDK implements `tapaworker.invoke/1` exactly as SPEC.md §3.1 (including the workflow engine for `steps`).

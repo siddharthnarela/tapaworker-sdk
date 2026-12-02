@@ -24,8 +24,10 @@ def test_conformance(tapaworker_conformance):
 | `invoke(action, input, *, config, secrets, permissions, context)` | Runs the action in-process through the SDK engine and returns an `InvokeResult` (`.ok`, `.output`, `.error_code`, `.logs`, `.usage`, `.assert_ok()`, `.assert_error(code)`). `permissions` defaults to the action's own. |
 | `tapaworker_config`, `tapaworker_secrets` | Defaults for every invoke. Override them in `conftest.py`. |
 | `fake_http` | Canned HTTP responses for `ctx.fetch` (`.get/.post/.add(method, url_or_regex, json=..., status=..., handler=...)`, `.requests`, `route.calls`). A request with no matching route fails the test. |
-| `fake_knowledge` | In-memory knowledge base behind `ctx.knowledge.search` (`.add(text, source=...)`). |
-| `fake_resources` | Other registry resources for workflow steps (`.register(id, action, output_or_fn)`, `.fail(id, action, code)`). |
+| `fake_knowledge` | In-memory knowledge base behind `ctx.knowledge.search` (`.add(text, source=...)`) and `add_document` / `delete_document` (`.added`, `.deleted`). |
+| `fake_resources` | Other registry resources for `ctx.resources.invoke` and workflow steps (`.register(id, action, output_or_fn)`, `.fail(id, action, code)`, `.refs`). |
+| `fake_crm`, `fake_email`, `fake_calendar` | Views of one `fake_platform` (a `tapaworker.fake_platform.FakePlatform`) behind `ctx.crm`, `ctx.email` and `ctx.calendar`: `.add_contact(...)`, `.contacts`, `.notes`; `.sent`, `.captured`, `.outbox`; `.add_slots(...)`, `.bookings`. The gateway's request rules, limits (`approved=True`), safe mode (`safe_mode=True`) and connections (`connected={"crm": False}`) apply. |
+| `FakeGateway(platform)` | The fakes on a real socket that plays the egress proxy: `gateway_services(gw.url, gw.proxy_url, gw.token)`. |
 | `harness` | The `ResourceHarness`: `.manifest`, `.module` (your entry module), `.ainvoke(...)` for async tests. |
 | `mock_context(action, ...)` | A real `ActionContext` for unit-testing helpers. |
 | `tapaworker_conformance` | Runs `spec/conformance/invoke/generic` against the project through `python -m tapaworker.runner`. |

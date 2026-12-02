@@ -1,6 +1,6 @@
 # tapaworker-resource-sdk
 
-Build TapAworker **resources** (tools, integrations, skills, workflows, data connectors, knowledge processors) in Python. Workers call them through the platform. This SDK implements [spec 1.0](../../spec/SPEC.md), the same contract as the TypeScript SDK.
+Build TapAworker **resources** (tools, integrations, skills, workflows, data connectors, knowledge processors) in Python. Workers call them through the platform. This SDK implements [spec 1.1](../../spec/SPEC.md), the same contract as the TypeScript SDK.
 
 ```bash
 pip install tapaworker-resource-sdk        # import name: tapaworker
@@ -51,8 +51,14 @@ async def get_forecast(input: In, ctx: ActionContext) -> Out:
 | `ctx.secrets.get(k)` / `.require(k)` | secrets, redacted from logs, errors and output |
 | `ctx.logger.info(msg, **fields)` | structured logs, returned in the response |
 | `await ctx.fetch(url, method=..., ...)` / `ctx.fetch_sync(...)` | httpx request that enforces `network.allow` and `internet.*` (redirects included); maps 401/403/404/429/5xx/timeouts to standard errors |
-| `await ctx.knowledge.search(q)` | workspace knowledge base (needs `knowledge.read`; provided by the platform) |
-| `await ctx.resources.invoke(ref, action, input)` | other resources (workflows; provided by the platform) |
+| `await ctx.knowledge.search(q)`, `add_document(title, text)`, `delete_document(id)` | workspace knowledge base (`knowledge.read` / `knowledge.write`) |
+| `await ctx.crm.contacts.search(email=...)`, `.get(id)`, `.upsert(records)`, `ctx.crm.notes.create(contact_id, body)` | the workspace CRM (`crm.read` / `crm.write`) |
+| `await ctx.email.send(to, subject, text)` | email, one copy per recipient (`email.send`) |
+| `await ctx.calendar.availability(start, end)`, `.bookings.create(start, attendee)`, `.bookings.cancel(uid)` | the workspace calendar (`calendar.read` / `calendar.write`) |
+| `await ctx.resources.invoke(id, action, input)` | a resource declared in `dependencies.resources` |
+
+Each platform capability checks its permission locally, then calls the platform gateway (SPEC §3.4); the runtime wires
+it with `tapaworker.gateway_services(url, proxy_url, token)`.
 
 ## Errors
 

@@ -5,7 +5,7 @@ npm install @tapaworker/resource-sdk
 npm install --save-dev @tapaworker/testing @tapaworker/cli
 ```
 
-Supported runtimes: Node.js 20 and 22 (`runtime.version: "20" | "22"`). The SDK implements spec 1.0. Read [Concepts](concepts.md) first if you have not.
+Supported runtimes: Node.js 20 and 22 (`runtime.version: "20" | "22"`). The SDK implements spec 1.1. Read [Concepts](concepts.md) first if you have not.
 
 ## A resource
 
