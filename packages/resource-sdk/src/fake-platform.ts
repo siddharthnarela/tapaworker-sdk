@@ -379,7 +379,9 @@ export class FakePlatform {
       case "resources/invoke": {
         const ref = String(b.ref);
         const id = ref.split("@")[0] as string;
-        const mock = this.resources[`${id}#${String(b.action)}`];
+        const key = `${id}#${String(b.action)}`;
+        // Own keys only: a caller-chosen name must never reach Object.prototype (CodeQL js/unvalidated-dynamic-method-call).
+        const mock = Object.hasOwn(this.resources, key) ? this.resources[key] : undefined;
         if (!mock) throw fail("NOT_FOUND", `No mock for ${id}#${String(b.action)}`, { reason: "dependency_not_installed" });
         if (typeof mock === "function") return { output: (await mock(b.input, ref)) ?? null };
         if (mock.error) {
