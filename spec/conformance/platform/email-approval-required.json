@@ -1,0 +1,114 @@
+{
+  "name": "email-approval-required",
+  "description": "Over the per-call limit: the gateway refuses with reason approval_required and the SDK keeps code, retryable and every detail.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "lead1@example.com",
+      "lead2@example.com",
+      "lead3@example.com",
+      "lead4@example.com",
+      "lead5@example.com",
+      "lead6@example.com",
+      "lead7@example.com",
+      "lead8@example.com",
+      "lead9@example.com",
+      "lead10@example.com",
+      "lead11@example.com",
+      "lead12@example.com",
+      "lead13@example.com",
+      "lead14@example.com",
+      "lead15@example.com",
+      "lead16@example.com",
+      "lead17@example.com",
+      "lead18@example.com",
+      "lead19@example.com",
+      "lead20@example.com",
+      "lead21@example.com",
+      "lead22@example.com",
+      "lead23@example.com",
+      "lead24@example.com",
+      "lead25@example.com"
+    ],
+    "subject": "Offer",
+    "text": "Hi"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 403,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "PERMISSION_DENIED",
+        "message": "25 recipients is over the limit of 20 per call; the workspace owner must approve",
+        "retryable": false,
+        "details": {
+          "reason": "approval_required",
+          "permission": "email.send",
+          "window": "call",
+          "limit": 20,
+          "requested": 25
+        }
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "email/send",
+      "body": {
+        "to": [
+          "lead1@example.com",
+          "lead2@example.com",
+          "lead3@example.com",
+          "lead4@example.com",
+          "lead5@example.com",
+          "lead6@example.com",
+          "lead7@example.com",
+          "lead8@example.com",
+          "lead9@example.com",
+          "lead10@example.com",
+          "lead11@example.com",
+          "lead12@example.com",
+          "lead13@example.com",
+          "lead14@example.com",
+          "lead15@example.com",
+          "lead16@example.com",
+          "lead17@example.com",
+          "lead18@example.com",
+          "lead19@example.com",
+          "lead20@example.com",
+          "lead21@example.com",
+          "lead22@example.com",
+          "lead23@example.com",
+          "lead24@example.com",
+          "lead25@example.com"
+        ],
+        "subject": "Offer",
+        "text": "Hi"
+      },
+      "idempotency_key": "4099637ad5bc197e6a95c2b44f7822c6c41772e710c7fd4fbec538f4212a626c",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "details": {
+        "reason": "approval_required",
+        "permission": "email.send",
+        "window": "call",
+        "limit": 20,
+        "requested": 25
+      }
+    }
+  }
+}

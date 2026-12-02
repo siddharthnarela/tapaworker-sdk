@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml) [![codeql](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/siddharthnarela/tapaworker-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/siddharthnarela/tapaworker-sdk)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![spec 1.0](https://img.shields.io/badge/spec-1.0-informational)](spec/SPEC.md)
+[![spec 1.1](https://img.shields.io/badge/spec-1.1-informational)](spec/SPEC.md)
 
 Build capabilities ("**resources**") for TapAworker **Workers**, the AI employees businesses hire on TapAworker. Write them in **TypeScript** or **Python**, and use one CLI, `tapaworker`, for both.
 
@@ -50,7 +50,7 @@ Resource code is treated as untrusted. A resource reaches the network only throu
 
 ## Status
 
-The developer toolkit (spec 1.0, both SDKs, the CLI, the security checker) builds, tests and packages resources, and since 0.2.0 the CLI publishes them to the TapAworker registry (invite-only). See [What's coming](docs/whats-coming.md) for what the registry supports today.
+The developer toolkit (spec 1.1, both SDKs, the CLI, the security checker) builds, tests and packages resources, and since 0.2.0 the CLI publishes them to the TapAworker registry (invite-only). Since 0.3.0 resources can use the workspace's CRM, email, calendar and knowledge base, and call other resources, through the platform gateway. See [What's coming](docs/whats-coming.md) for what the registry supports today.
 
 ## Publishing
 

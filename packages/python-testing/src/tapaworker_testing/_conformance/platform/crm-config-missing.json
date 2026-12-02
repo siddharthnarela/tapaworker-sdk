@@ -1,0 +1,51 @@
+{
+  "name": "crm-config-missing",
+  "description": "The workspace has no CRM connected: 412 CONFIG_MISSING.",
+  "call": "crm.contacts.search",
+  "args": {
+    "query": "Asha"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.read"
+    ],
+    "declared": [
+      "crm.read"
+    ]
+  },
+  "gateway": {
+    "status": 412,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "CONFIG_MISSING",
+        "message": "No CRM is connected to this workspace",
+        "retryable": false,
+        "details": {
+          "service": "crm"
+        }
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/search",
+      "body": {
+        "query": "Asha",
+        "limit": 10
+      },
+      "idempotency_key": "f2a50de1397ad87928611ce186edba4a780a9527047cc6641f45f0a7bdc0f25a",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "CONFIG_MISSING",
+      "retryable": false,
+      "details": {
+        "service": "crm"
+      }
+    }
+  }
+}

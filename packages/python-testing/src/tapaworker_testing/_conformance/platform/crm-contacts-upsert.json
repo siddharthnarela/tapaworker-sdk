@@ -1,0 +1,75 @@
+{
+  "name": "crm-contacts-upsert",
+  "description": "crm.contacts.upsert sends the records unchanged.",
+  "call": "crm.contacts.upsert",
+  "args": {
+    "records": [
+      {
+        "email": "asha@example.com",
+        "properties": {
+          "firstname": "Asha",
+          "lifecyclestage": "lead"
+        }
+      },
+      {
+        "phone": "+919811111111",
+        "properties": {}
+      }
+    ]
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.write"
+    ],
+    "declared": [
+      "crm.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "ids": [
+          "c_101",
+          "c_102"
+        ]
+      },
+      "usage": {
+        "cost_usd": 0,
+        "counted": 2
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/upsert",
+      "body": {
+        "records": [
+          {
+            "email": "asha@example.com",
+            "properties": {
+              "firstname": "Asha",
+              "lifecyclestage": "lead"
+            }
+          },
+          {
+            "phone": "+919811111111",
+            "properties": {}
+          }
+        ]
+      },
+      "idempotency_key": "313e733b2bdfae2bc2acd806eddc2c6bd16923725c5309ec09c2ede1c08459a3",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "ids": [
+        "c_101",
+        "c_102"
+      ]
+    }
+  }
+}

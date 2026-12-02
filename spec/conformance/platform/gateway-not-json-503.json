@@ -1,0 +1,39 @@
+{
+  "name": "gateway-not-json-503",
+  "description": "A 5xx that is not a gateway body is a retryable UPSTREAM_ERROR.",
+  "call": "knowledge.search",
+  "args": {
+    "query": "z"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.read"
+    ],
+    "declared": [
+      "knowledge.read"
+    ]
+  },
+  "gateway": {
+    "status": 503,
+    "raw": "<html>Service Unavailable</html>",
+    "content_type": "text/html"
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/search",
+      "body": {
+        "query": "z",
+        "limit": 5
+      },
+      "idempotency_key": "f4a2171003dc09f3df5772c700dd901642ffcb1bfe5ebee4d9b04d1f93af9e8e",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "UPSTREAM_ERROR",
+      "retryable": true
+    }
+  }
+}

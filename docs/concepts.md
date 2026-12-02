@@ -58,7 +58,25 @@ Permissions come from a fixed vocabulary, [`spec/permissions.yaml`](../spec/perm
 
 Each action lists the permissions it needs, and the top-level `permissions` list must be exactly the union of the actions' lists. When a workspace installs your resource, its admin sees the permissions and grants them. At invocation time, an action whose permissions are not all granted fails with `PERMISSION_DENIED` before your code runs.
 
-Request the least you need. Reviewers look harder at high-risk permissions, and so do the admins who decide whether to install your resource.
+Request the least you need. Reviewers look harder at high-risk permissions, and so do the admins who decide whether to install your resource. A reviewer ticks every permission your resource requests before approving it.
+
+## Platform capabilities
+
+Some permissions are not about the internet: they give your code access to the workspace's own systems through the platform. Your code never holds those credentials and needs no `network.allow` entry for them.
+
+| Capability | Permission | Does |
+|---|---|---|
+| `ctx.knowledge.search` / `addDocument`, `deleteDocument` (Python `add_document`, `delete_document`) | `knowledge.read` / `knowledge.write` | Search the workspace knowledge base; add documents to it and remove the ones you added |
+| `ctx.crm.contacts.search`, `.get` / `.upsert`, `ctx.crm.notes.create` | `crm.read` / `crm.write` | The workspace's connected CRM (HubSpot today) |
+| `ctx.email.send` | `email.send` | Email from TapAworker's sender on behalf of the workspace, one copy per recipient |
+| `ctx.calendar.availability` / `.bookings.create`, `.cancel` | `calendar.read` / `calendar.write` | The workspace's connected calendar (Cal.com today) |
+| `ctx.resources.invoke(id, action, input)` | the dependency is listed in `dependencies.resources` | Call another published resource; it runs with **its own** permissions |
+
+Each call is checked twice: locally by the SDK (the action must declare the permission and the workspace must grant it, otherwise `PERMISSION_DENIED` with `details.reason: "permission_not_granted"` and nothing is sent), then by the platform's gateway. The gateway also applies **limits**: by default `email.send` allows 20 recipients per call and 200 per day per install, and `crm.write` 50 records per call and 500 per day. Over a limit the call is refused with `details.reason: "approval_required"`; inside a task the workspace Owner is asked to approve, and an approved re-run may go up to 500. Every call carries an idempotency key, so a re-run does not repeat emails or CRM writes that already went out.
+
+A version that is approved but not yet published runs in **safe mode** in TapAworker's own workspaces: email to anyone outside `@tapaworker.in` is captured instead of sent, and CRM and calendar calls use TapAworker's test accounts.
+
+Locally, all of this is faked: `tapaworker.mocks.json` for `tapaworker dev`, and `createFakePlatform` / the `fake_crm`, `fake_email`, `fake_calendar` fixtures in tests ([Testing](testing.md)). The wire contract is [SPEC §3.4](../spec/SPEC.md#34-platform-gateway).
 
 ## Network allowlist
 
@@ -108,7 +126,7 @@ uploaded → validating → in_review → approved → published → deprecated
 1. **Build locally**: `tapaworker create`, `dev`, `test`, `package`.
 2. **Publish**: `tapaworker publish` uploads the artifact; `id@version` can never change again.
 3. **Validation**: the registry verifies the artifact, re-runs the manifest rules and the security scan in a sandbox, deploys the code as an isolated function and runs the platform conformance suite against it.
-4. **Review**: one TapAworker reviewer (never the submitter) approves it or requests changes. Approved versions can be tried in TapAworker's own workspaces.
+4. **Review**: one TapAworker reviewer (never the submitter) ticks every requested permission and approves it, or requests changes. The platform then **signs** exactly what was approved (a KMS key only it holds) and checks that signature before every deploy, so an artifact changed after approval never runs. Approved versions can be tried in TapAworker's own workspaces, in safe mode.
 5. **Published**: workspaces can install it; each workspace Owner approves its permissions and domains first.
 
 Details are in [`spec/lifecycle.md`](../spec/lifecycle.md) and the [publishing guide](publishing.md).
@@ -132,6 +150,7 @@ The specification, manifest format and protocols are versioned separately; see [
 ```
 Worker ──▶ platform ──▶ check permissions, configuration, input ──▶ your action(input, ctx)
                                                                         │ ctx.fetch → allowlisted host
+                                                                        │ ctx.crm / email / ... → platform gateway
 Worker ◀── validated output, logs, usage ◀──────────────────────────────┘
 ```
 

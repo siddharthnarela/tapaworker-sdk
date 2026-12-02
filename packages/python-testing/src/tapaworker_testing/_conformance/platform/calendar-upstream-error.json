@@ -1,0 +1,46 @@
+{
+  "name": "calendar-upstream-error",
+  "description": "A gateway 502 keeps retryable from the body.",
+  "call": "calendar.availability",
+  "args": {
+    "start_date": "2026-12-07",
+    "end_date": "2026-12-07"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "calendar.read"
+    ],
+    "declared": [
+      "calendar.read"
+    ]
+  },
+  "gateway": {
+    "status": 502,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "UPSTREAM_ERROR",
+        "message": "Cal.com did not answer",
+        "retryable": true
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "calendar/availability",
+      "body": {
+        "start_date": "2026-12-07",
+        "end_date": "2026-12-07"
+      },
+      "idempotency_key": "c891570fe313d06029c89510ffed962ffd5ca5e62752b12c27763210f0e7296e",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "UPSTREAM_ERROR",
+      "retryable": true
+    }
+  }
+}

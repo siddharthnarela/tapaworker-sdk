@@ -1,7 +1,21 @@
 /**
  * The context passed to every action (SPEC.md section 3.3): who is calling, what is granted, config, secrets,
- * a structured logger, a policy-enforcing fetch, the knowledge interface and resource invocation for workflows.
+ * a structured logger, a policy-enforcing fetch, and the platform capabilities (knowledge, crm, email, calendar,
+ * resources; see capabilities.ts).
  */
+import {
+  createCapabilities,
+  type CalendarCapability,
+  type CalendarClient,
+  type CrmCapability,
+  type CrmClient,
+  type EmailCapability,
+  type EmailClient,
+  type KnowledgeCapability,
+  type KnowledgeClient,
+  type ResourceInvoker,
+  type ResourcesCapability,
+} from "./capabilities.js";
 import { TapaworkerError, errorFromStatus, isTapaworkerError } from "./errors.js";
 import type { InvocationContextWire, LogEntry, LogLevel } from "./protocol.js";
 import { expandPermissions } from "./permissions.js";
@@ -31,32 +45,15 @@ export interface SecretReader {
   has(key: string): boolean;
 }
 
-export interface KnowledgeHit {
-  id: string;
-  text: string;
-  score: number;
-  title?: string;
-  source?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface KnowledgeSearchOptions {
-  limit?: number;
-  filters?: Record<string, unknown>;
-}
-
-/** Implemented by the platform (and by local stubs in dev and tests). */
-export interface KnowledgeClient {
-  search(query: string, options: KnowledgeSearchOptions): Promise<KnowledgeHit[]>;
-}
-
-/** Reference to another registry resource: "crm-lookup@^1.2.0" or { id, version }. */
-export type ResourceRef = string | { id: string; version?: string };
-
-/** Implemented by the platform (and by mocks in tests): invoke another resource's action. */
-export interface ResourceInvoker {
-  invoke(ref: ResourceRef, action: string, input: unknown, ctx: { invocationId: string; traceId: string | undefined }): Promise<unknown>;
-}
+export type {
+  CallInfo,
+  CallOptions,
+  KnowledgeClient,
+  KnowledgeHit,
+  KnowledgeSearchOptions,
+  ResourceInvoker,
+  ResourceRef,
+} from "./capabilities.js";
 
 export interface FetchInit extends RequestInit {
   /**
@@ -98,14 +95,16 @@ export interface Context {
    * x-tapaworker-trace-id header, counts usage.external_calls and maps HTTP errors (see FetchInit).
    */
   fetch(input: string | URL, init?: FetchInit): Promise<Response>;
-  readonly knowledge: {
-    /** Search the workspace knowledge base (needs knowledge.read). */
-    search(query: string, options?: number | KnowledgeSearchOptions): Promise<KnowledgeHit[]>;
-  };
-  readonly resources: {
-    /** Invoke another registry resource's action (workflows; declare it in dependencies.resources). */
-    invoke<T = unknown>(ref: ResourceRef, action: string, input: unknown): Promise<T>;
-  };
+  /** The workspace knowledge base: search (knowledge.read), addDocument / deleteDocument (knowledge.write). */
+  readonly knowledge: KnowledgeCapability;
+  /** The workspace's connected CRM: contacts.search / get (crm.read), contacts.upsert, notes.create (crm.write). */
+  readonly crm: CrmCapability;
+  /** Email on behalf of the workspace (email.send). */
+  readonly email: EmailCapability;
+  /** The workspace's connected calendar: availability (calendar.read), bookings.create / cancel (calendar.write). */
+  readonly calendar: CalendarCapability;
+  /** Invoke another registry resource's action (declare it in dependencies.resources). */
+  readonly resources: ResourcesCapability;
   /** Add to the response's `usage` (e.g. { cost_usd: 0.002 }). */
   recordUsage(usage: Record<string, number>): void;
 }
@@ -116,7 +115,7 @@ export interface ContextInit {
   invocationId: string;
   action: string;
   wire: InvocationContextWire;
-  /** Permissions the action declared; ctx.fetch and ctx.knowledge may only use these (and only if granted). */
+  /** Permissions the action declared; ctx.fetch and the platform capabilities may only use these (and only if granted). */
   actionPermissions: Iterable<string>;
   networkAllow: readonly string[];
   config: Record<string, unknown>;
@@ -130,6 +129,11 @@ export interface ContextInit {
   fetch?: FetchLike;
   knowledge?: KnowledgeClient;
   resources?: ResourceInvoker;
+  crm?: CrmClient;
+  email?: EmailClient;
+  calendar?: CalendarClient;
+  /** The manifest's dependencies.resources; ctx.resources.invoke refuses other ids and sends the declared range. */
+  dependencies?: ReadonlyArray<{ id: string; version: string }>;
   usage: Record<string, number>;
 }
 
@@ -272,12 +276,6 @@ export function createGuardedFetch(opts: GuardedFetchOptions): (input: string | 
   };
 }
 
-function parseRef(ref: ResourceRef): { id: string; version?: string } {
-  if (typeof ref !== "string") return ref;
-  const at = ref.indexOf("@");
-  return at === -1 ? { id: ref } : { id: ref.slice(0, at), version: ref.slice(at + 1) };
-}
-
 export function createContext(init: ContextInit): Context {
   const granted = expandPermissions(init.wire.permissions ?? []);
   const declared = expandPermissions(init.actionPermissions);
@@ -326,6 +324,19 @@ export function createContext(init: ContextInit): Context {
     },
   });
 
+  const platform = createCapabilities({
+    services: {
+      ...(init.knowledge ? { knowledge: init.knowledge } : {}),
+      ...(init.resources ? { resources: init.resources } : {}),
+      ...(init.crm ? { crm: init.crm } : {}),
+      ...(init.email ? { email: init.email } : {}),
+      ...(init.calendar ? { calendar: init.calendar } : {}),
+    },
+    usable,
+    dependencies: init.dependencies,
+    call: { invocationId: init.invocationId, traceId, taskId: opt(w.task_id), deadline: init.deadline, signal: init.signal },
+  });
+
   return {
     invocationId: init.invocationId,
     action: init.action,
@@ -348,29 +359,11 @@ export function createContext(init: ContextInit): Context {
     secrets,
     logger,
     fetch,
-    knowledge: {
-      search: async (query, options) => {
-        if (!usable.has("knowledge.read")) {
-          throw permissionDenied("ctx.knowledge.search needs the knowledge.read permission", { permission: "knowledge.read" });
-        }
-        if (!init.knowledge) {
-          throw new TapaworkerError("UPSTREAM_ERROR", "No knowledge base is available in this environment", { retryable: false });
-        }
-        const opts: KnowledgeSearchOptions = typeof options === "number" ? { limit: options } : { ...(options ?? {}) };
-        opts.limit ??= 5;
-        return init.knowledge.search(query, opts);
-      },
-    },
-    resources: {
-      invoke: async <T>(ref: ResourceRef, action: string, input: unknown) => {
-        if (!init.resources) {
-          throw new TapaworkerError("UPSTREAM_ERROR", `Resource invocation is not available here (${parseRef(ref).id}#${action})`, {
-            retryable: false,
-          });
-        }
-        return (await init.resources.invoke(ref, action, input, { invocationId: init.invocationId, traceId })) as T;
-      },
-    },
+    knowledge: platform.knowledge,
+    crm: platform.crm,
+    email: platform.email,
+    calendar: platform.calendar,
+    resources: platform.resources,
     recordUsage: (usage) => {
       for (const [k, v] of Object.entries(usage)) if (typeof v === "number" && Number.isFinite(v)) init.usage[k] = (init.usage[k] ?? 0) + v;
     },

@@ -13,6 +13,10 @@ export interface PermissionInfo {
   effect: Effect;
   implies: string[];
   enforced_by?: string;
+  /** Whether registry-published code resources may declare it in this registry release (spec 1.1+). */
+  registry?: "supported" | "not_supported_yet";
+  /** Default per-install limits of a counted platform permission (spec 1.1+). */
+  limits?: { per_call: number; per_day: number };
 }
 
 export interface ErrorCodeInfo {
@@ -48,6 +52,8 @@ export const invokeRequestSchema = (): Record<string, unknown> => load("invoke-r
 export const invokeResponseSchema = (): Record<string, unknown> => load("invoke-response.schema.json", "json");
 export const describeSchema = (): Record<string, unknown> => load("describe.schema.json", "json");
 export const specVersion = (): string => load("VERSION", "text");
+/** The platform gateway schema (SPEC.md section 3.4): per-op requests and responses, limits, reasons. */
+export const platformGatewaySchema = (): Record<string, unknown> => load("platform-gateway.schema.json", "json");
 
 export function permissionVocabulary(): Record<string, PermissionInfo> {
   return load<{ permissions: Record<string, PermissionInfo> }>("permissions.yaml", "yaml").permissions;
@@ -57,8 +63,15 @@ export function errorCodes(): Record<string, ErrorCodeInfo> {
   return load<{ codes: Record<string, ErrorCodeInfo> }>("error-codes.yaml", "yaml").codes;
 }
 
+/** Permissions code resources published through the registry may declare in this registry release. */
+export function registrySupportedPermissions(): string[] {
+  return Object.entries(permissionVocabulary())
+    .filter(([, p]) => p.registry === "supported")
+    .map(([name]) => name);
+}
+
 /** Manifest schema_version values this validator accepts. */
-export const SUPPORTED_SCHEMA_VERSIONS = ["1.0"] as const;
+export const SUPPORTED_SCHEMA_VERSIONS = ["1.0", "1.1"] as const;
 
 export const EFFECT_ORDER: Record<Effect, number> = { none: 0, read: 1, write: 2, external: 3 };
 export const RISK_ORDER: Record<Risk, number> = { low: 0, medium: 1, high: 2 };

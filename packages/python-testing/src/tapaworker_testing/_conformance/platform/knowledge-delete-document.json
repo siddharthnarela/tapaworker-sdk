@@ -1,0 +1,45 @@
+{
+  "name": "knowledge-delete-document",
+  "description": "knowledge.delete_document sends knowledge/documents/delete.",
+  "call": "knowledge.delete_document",
+  "args": {
+    "document_id": "doc_77"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.write"
+    ],
+    "declared": [
+      "knowledge.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "deleted": true
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/documents/delete",
+      "body": {
+        "document_id": "doc_77"
+      },
+      "idempotency_key": "4566c8edd669e0971950104e1a5392957cd23836bb10801313fd89108ea12c9d",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "deleted": true
+    }
+  }
+}

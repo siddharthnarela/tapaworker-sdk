@@ -1,0 +1,49 @@
+{
+  "name": "knowledge-add-document",
+  "description": "knowledge.write adds a document; optional fields the caller did not give are omitted.",
+  "call": "knowledge.add_document",
+  "args": {
+    "title": "Opening hours",
+    "text": "We are open 9 to 6, Monday to Saturday."
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.write"
+    ],
+    "declared": [
+      "knowledge.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "document_id": "doc_77",
+        "status": "indexed"
+      },
+      "usage": {
+        "cost_usd": 0.002,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/documents",
+      "body": {
+        "title": "Opening hours",
+        "text": "We are open 9 to 6, Monday to Saturday."
+      },
+      "idempotency_key": "8ba69908990f0e4386aa0210c2efaaa564e31fa82285928f2ec2840efe917e8f",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "document_id": "doc_77",
+      "status": "indexed"
+    }
+  }
+}

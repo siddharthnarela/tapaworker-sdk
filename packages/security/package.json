@@ -1,6 +1,6 @@
 {
   "name": "@tapaworker/security",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Security checks for TapAworker resources: secret scanning, dependency audits, static analysis and manifest risk review",
   "license": "Apache-2.0",
   "repository": {

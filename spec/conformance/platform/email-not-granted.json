@@ -1,0 +1,43 @@
+{
+  "name": "email-not-granted",
+  "description": "email.send not granted: refused locally, nothing is sent.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "asha@example.com"
+    ],
+    "subject": "x",
+    "text": "y"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {},
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": null,
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "details": {
+        "reason": "permission_not_granted",
+        "permission": "email.send"
+      }
+    }
+  }
+}

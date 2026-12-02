@@ -3,6 +3,9 @@
 //   1. manifest fixtures   -> the TypeScript validator (@tapaworker/manifest) and the Python validator (tapaworker.manifest)
 //   2. invoke fixtures     -> the TypeScript runner (conformance resource in packages/resource-sdk/conformance)
 //                             and the Python runner (spec/conformance/resources/python), through @tapaworker/testing
+//   3. platform fixtures   -> the TypeScript gateway client (createGatewayServices) and the Python one
+//                             (gateway_services), each against a fake proxy on a real socket (spec 1.1)
+//   4. workflow templates  -> both SDKs' template renderers (spec/conformance/workflow/templates.json)
 //
 // Each SDK's own test suite runs its fixtures too. This job proves the two implementations agree, fixture by fixture.
 // Needs `npm run build` and a Python with tapaworker-resource-sdk installed (TAPAWORKER_PYTHON or python3).
@@ -14,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { parse, stringify } from "yaml";
 import { loadProject } from "@tapaworker/manifest";
-import { findPython, runInvokeConformance, runManifestConformance } from "@tapaworker/testing";
+import { findPython, runInvokeConformance, runManifestConformance, runPlatformConformance, runWorkflowTemplateConformance } from "@tapaworker/testing";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SPEC = join(ROOT, "spec", "conformance");
@@ -102,6 +105,21 @@ try {
   }
 } finally {
   rmSync(work, { recursive: true, force: true });
+}
+
+// 3 + 4. Platform gateway fixtures and workflow templates, both SDKs.
+report("platform / TypeScript gateway client", await runPlatformConformance());
+report("workflow templates / TypeScript", runWorkflowTemplateConformance());
+for (const [suite, args] of [
+  ["platform / Python gateway client", ["platform-conformance", "--fixtures", join(SPEC, "platform"), "--json"]],
+  ["workflow templates / Python", ["templates", "--file", join(SPEC, "workflow", "templates.json"), "--json"]],
+]) {
+  const r = spawnSync(python, ["-m", "tapaworker_testing", ...args], { encoding: "utf8", cwd: ROOT });
+  try {
+    report(suite, JSON.parse(r.stdout));
+  } catch {
+    failures.push(`${suite}: could not run ${python} -m tapaworker_testing ${args[0]}: ${r.error?.message ?? (r.stderr || r.stdout).trim().split("\n").pop()}`);
+  }
 }
 
 console.log(`\n${tally.passed} passed, ${tally.failed} failed, ${tally.skipped} skipped`);

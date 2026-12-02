@@ -4,10 +4,11 @@ These things carry versions, and each changes independently.
 
 | What | Where | Current |
 |---|---|---|
-| This specification | `spec/VERSION` | `1.0.0` |
-| Manifest format | `schema_version` in every manifest | `"1.0"` |
+| This specification | `spec/VERSION` | `1.1.0` |
+| Manifest format | `schema_version` in every manifest | `"1.1"` (`"1.0"` still accepted) |
 | Invocation protocol | `protocol` in requests and responses | `tapaworker.invoke/1` |
 | Describe protocol | `protocol` | `tapaworker.describe/1` |
+| Platform gateway | path prefix `/v1` ([`platform-gateway.schema.json`](platform-gateway.schema.json)) | `v1` |
 | A resource | `version` in its manifest (semver) | per resource |
 
 ## The specification (`spec/VERSION`)
@@ -31,7 +32,8 @@ SDKs declare which spec version they implement (`tapaworker.SPEC_VERSION` in Pyt
 
 - Implementations MUST ignore unknown fields in requests and responses within the same protocol version. This lets the platform add optional context fields (as a spec minor) without breaking deployed resources.
 - The platform sends the highest protocol version that the resource's SDK supports. The SDK version is recorded in the artifact (`provenance.json` / `test-results.json`).
-- Error codes are closed within a protocol version. New codes need a new protocol version. Until then, new failure modes use the closest existing code plus `details`.
+- Error codes are closed within a protocol version. New codes need a new protocol version. Until then, new failure modes use the closest existing code plus `details`, with `details.reason` from the list in [`error-codes.yaml`](error-codes.yaml) (`reasons`).
+- The platform gateway (`/v1`) only adds ops and optional fields within `v1`; an incompatible change gets `/v2`.
 
 ## Permissions vocabulary
 
@@ -47,4 +49,5 @@ Resource versions follow semver, and the registry enforces it. See the "Semver o
 
 - `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
 - Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
+- Spec 1.1 adds no manifest fields: `"1.1"` marks a resource that relies on the platform gateway capabilities (`ctx.crm`, `ctx.email`, `ctx.calendar`, knowledge writes, dependency calls). SDK 0.3.0 and later implement spec 1.1 and accept both values.
 - Supported language versions: Python 3.11, 3.12, 3.13; Node.js 20, 22. A language version is dropped only in an SDK major release, and no earlier than six months after the upstream end of life.

@@ -1,1 +1,1 @@
-tapaworker-resource-sdk>=0.1,<0.2
+tapaworker-resource-sdk>=0.3,<0.4

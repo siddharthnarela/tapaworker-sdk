@@ -1,0 +1,39 @@
+{
+  "name": "proxy-body-too-large",
+  "description": "413 from the proxy is INVALID_INPUT.",
+  "call": "knowledge.search",
+  "args": {
+    "query": "y"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.read"
+    ],
+    "declared": [
+      "knowledge.read"
+    ]
+  },
+  "gateway": {
+    "status": 413,
+    "raw": "Payload Too Large",
+    "content_type": "text/plain"
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/search",
+      "body": {
+        "query": "y",
+        "limit": 5
+      },
+      "idempotency_key": "45fdcc843bed5641497947250d3457f6a16f19d9912054cf53c0233b92807ef6",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "INVALID_INPUT",
+      "retryable": false
+    }
+  }
+}

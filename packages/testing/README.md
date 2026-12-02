@@ -19,6 +19,13 @@ test("weather", async () => {
   walking up from the working directory): permissions, network policy, config, schemas and timeouts.
 - `createFakeFetch` (routes, recorded calls, own allow list), `mockContext`, `buildRequest`, knowledge and
   resource mocks.
+- `createFakePlatform({ contacts, slots, knowledge, resources, safeMode, approved, limits, connected })` behind
+  `ctx.crm`, `ctx.email`, `ctx.calendar`, `ctx.knowledge` and `ctx.resources` (pass `{ platform }` to `invoke`):
+  `FakeCRM`, `FakeEmail`, `FakeCalendar`, `FakeKnowledgeBase`, `FakeResourceRegistry` views with the gateway's
+  request rules, limits, safe mode and idempotent replay. `startFakeGateway({ platform })` serves the same fakes on a
+  real socket that plays the egress proxy.
+- `runPlatformConformance` / `runWorkflowTemplateConformance` run `spec/conformance/platform` and
+  `spec/conformance/workflow/templates.json` (spec 1.1).
 - `callRunner` talks to either language's runner; `runInvokeConformance` / `runManifestConformance` run
   `spec/conformance`.
 - `customRunnerTarget(invoke)` runs the same conformance suite against **any** runner you can reach with an async

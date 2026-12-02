@@ -1,0 +1,51 @@
+{
+  "name": "knowledge-search-filters",
+  "description": "limit and filters are passed through.",
+  "call": "knowledge.search",
+  "args": {
+    "query": "refund",
+    "limit": 2,
+    "filters": {
+      "section": "refunds"
+    }
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.write"
+    ],
+    "declared": [
+      "knowledge.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "results": []
+      },
+      "usage": {
+        "cost_usd": 0.0001,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/search",
+      "body": {
+        "query": "refund",
+        "limit": 2,
+        "filters": {
+          "section": "refunds"
+        }
+      },
+      "idempotency_key": "7410acb91448c41edcb8f55f7503e40af714e1a82bd617038ebe600ac169c020",
+      "trace": "tr_platform"
+    },
+    "result": []
+  }
+}

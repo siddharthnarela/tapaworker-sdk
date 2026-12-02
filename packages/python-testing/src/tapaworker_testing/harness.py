@@ -12,6 +12,7 @@ from typing import Any
 from tapaworker import Resource, Services, load_project
 from tapaworker import permissions as perms
 from tapaworker.context import ActionContext, Config, Logger, Redactor, Secrets, Usage
+from tapaworker.fake_platform import FakePlatform
 
 from .fakes import FakeHTTP, FakeKnowledge, FakeResources
 
@@ -75,6 +76,7 @@ class ResourceHarness:
         fake_http: FakeHTTP | None = None,
         knowledge: FakeKnowledge | None = None,
         resources: FakeResources | None = None,
+        platform: FakePlatform | None = None,
         live_http: bool = False,
         config: dict[str, Any] | None = None,
         secrets: dict[str, str] | None = None,
@@ -87,6 +89,8 @@ class ResourceHarness:
         self.fake_http = fake_http if fake_http is not None else FakeHTTP()
         self.knowledge = knowledge if knowledge is not None else FakeKnowledge()
         self.resources = resources if resources is not None else FakeResources()
+        #: Behind ctx.crm, ctx.email and ctx.calendar (see FakeCRM / FakeEmail / FakeCalendar).
+        self.platform = platform if platform is not None else FakePlatform()
         self.live_http = live_http
         self.default_config = dict(config or {})
         self.default_secrets = dict(secrets or {})
@@ -140,11 +144,16 @@ class ResourceHarness:
             "secrets": {**self.default_secrets, **(secrets or {})},
         }
 
+    def _platform_services(self) -> dict[str, Any]:
+        s = self.platform.services()
+        return {"crm": s["crm"], "email": s["email"], "calendar": s["calendar"]}
+
     def services(self) -> Services:
         return Services(
             http_transport=None if self.live_http else self.fake_http.transport,
             knowledge=self.knowledge,
             resources=self.resources,
+            **self._platform_services(),
         )
 
     async def ainvoke(self, action: str, input: Any = None, **kwargs: Any) -> InvokeResult:
@@ -196,4 +205,5 @@ class ResourceHarness:
             transport=None if self.live_http else self.fake_http.transport,
             knowledge=self.knowledge,
             resources=self.resources,
+            **self._platform_services(),
         )

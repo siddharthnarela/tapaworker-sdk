@@ -3,11 +3,11 @@
  * prompt or the local web playground (http://localhost:4799). Works for both languages through the runner.
  */
 import { spawn } from "node:child_process";
-import { watch, type FSWatcher } from "node:fs";
+import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
-import { relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import type { Command } from "commander";
 import type { ResolvedManifest, ManifestIssue } from "@tapaworker/manifest";
 import { callRunner, loadLocalSettings, type RunnerResult, type RunnerTarget } from "@tapaworker/testing";
@@ -34,6 +34,28 @@ interface InvokeBody {
   permissions?: string[];
   context?: Record<string, unknown>;
   deadlineSeconds?: number;
+}
+
+const MOCKS_FILE = "tapaworker.mocks.json";
+const PLATFORM_PERMISSIONS = /^(knowledge|crm|email|calendar)\./;
+
+/** What tapaworker.mocks.json provides (the runner turns it into fake platform services when env is local). */
+export function describeMocks(projectDir: string): { present: boolean; sections: string[]; error?: string } {
+  const file = join(projectDir, MOCKS_FILE);
+  if (!existsSync(file)) return { present: false, sections: [] };
+  try {
+    const m = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    const n = (v: unknown) => (Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : 0);
+    const sections: string[] = [];
+    if (m.knowledge) sections.push(`knowledge ${n(m.knowledge)} docs`);
+    if (m.crm) sections.push(`crm ${n((m.crm as { contacts?: unknown }).contacts)} contacts`);
+    if (m.calendar) sections.push(`calendar ${n((m.calendar as { slots?: unknown }).slots)} slots`);
+    if (m.email) sections.push("email");
+    if (m.resources) sections.push(`resources ${n(m.resources)}`);
+    return { present: true, sections };
+  } catch (err) {
+    return { present: true, sections: [], error: (err as Error).message };
+  }
 }
 
 const IGNORED = /(^|[\\/])(\.tapaworker|node_modules|dist|\.venv|venv|__pycache__|\.pytest_cache|\.git|\.mypy_cache)([\\/]|$)|\.(pyc|swp|tmp)$|~$/;
@@ -70,6 +92,7 @@ function publicState(s: DevState) {
     language: s.manifest?.runtime?.language ?? null,
     // Secret values never leave the CLI: the page only learns which keys are set.
     settings: { config: settings.config, secretKeys: Object.keys(settings.secrets), sources: settings.sources, missing: settings.missing },
+    mocks: describeMocks(s.projectDir),
   };
 }
 
@@ -175,6 +198,9 @@ export function registerDev(program: Command, globals: (cmd: Command) => GlobalO
       "after",
       `
 Config comes from config.yaml and secrets from .env (then environment variables), as on the platform.
+Platform capabilities (ctx.knowledge, ctx.crm, ctx.email, ctx.calendar, ctx.resources) use fakes built from
+${MOCKS_FILE}: knowledge docs, crm contacts, calendar slots, resource outputs, email safe mode and limits.
+Nothing is sent anywhere; what the fakes did is printed after each call.
 The playground never receives secret values. Prompt commands: <action> [json], list, reload, open, help, quit.
 `,
     )
@@ -192,7 +218,14 @@ The playground never receives secret values. Prompt commands: <action> [json], l
           out(g, `${sym.fail} ${c.red("tapaworker.resource.yaml is invalid")}`);
           out(g, renderIssues(s.errors, s.manifestText));
         } else if (s.buildError) out(g, `${sym.fail} ${c.red(s.buildError)}`);
-        else if (m) out(g, `${sym.ok} ${c.bold(`${m.id}@${m.version}`)} ready ${c.dim(`(${m.runtime?.language ?? "content-only"}, ${(m.actions ?? []).length} actions${s.warnings.length ? `, ${s.warnings.length} warnings` : ""})`)}`);
+        else if (m) {
+          out(g, `${sym.ok} ${c.bold(`${m.id}@${m.version}`)} ready ${c.dim(`(${m.runtime?.language ?? "content-only"}, ${(m.actions ?? []).length} actions${s.warnings.length ? `, ${s.warnings.length} warnings` : ""})`)}`);
+          const mocks = describeMocks(s.projectDir);
+          const usesPlatform = m.permissions.some((p) => PLATFORM_PERMISSIONS.test(p)) || (m.dependencies?.resources ?? []).length > 0;
+          if (mocks.error) out(g, `${sym.warn} ${c.yellow(`${MOCKS_FILE} is not valid JSON (${mocks.error}); platform fakes are off`)}`);
+          else if (mocks.present) out(g, c.dim(`  platform fakes from ${MOCKS_FILE}: ${mocks.sections.join(", ") || "empty"}`));
+          else if (usesPlatform) out(g, `${sym.warn} ${c.yellow(`This resource uses platform capabilities; add ${MOCKS_FILE} to fake them locally (see docs/testing.md)`)}`);
+        }
       };
 
       let reloading: Promise<void> | undefined;

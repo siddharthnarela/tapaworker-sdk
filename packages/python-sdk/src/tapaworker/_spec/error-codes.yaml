@@ -1,8 +1,8 @@
-# Invocation error codes for tapaworker.invoke/1 (spec 1.0).
+# Invocation error codes for tapaworker.invoke/1 (spec 1.1).
 # `retryable` is the default; an implementation may override it per error (e.g. an UPSTREAM_ERROR for a 400).
 # The platform retries an invocation only when the error is retryable AND the action is idempotent
 # (subject to `execution.retries`).
-version: "1.0"
+version: "1.1"
 codes:
   INVALID_INPUT:
     retryable: false
@@ -36,3 +36,59 @@ codes:
   INTERNAL:
     retryable: false
     description: An unexpected error inside the resource (an unhandled exception). Details are redacted.
+
+# `details.reason` values (spec 1.1). Error codes are closed within tapaworker.invoke/1, so new failure modes of the
+# platform gateway (SPEC.md section 3.4) use an existing code plus `details.reason`. The SDKs raise gateway errors with
+# code, message, retryable and details unchanged, so a handler can branch on `err.details.reason`; the SDKs' local
+# checks use the same reasons (permission_not_granted, dependency_not_declared). New reasons are a spec minor.
+# `usual_code` is the code the gateway normally pairs a reason with (informative: branch on the reason).
+reasons:
+  token_invalid:
+    usual_code: PERMISSION_DENIED
+    description: The invocation's platform token is missing, forged, or for another environment.
+  token_expired:
+    usual_code: PERMISSION_DENIED
+    description: The invocation's platform token has expired (the invocation ran past its deadline).
+  workspace_mismatch:
+    usual_code: PERMISSION_DENIED
+    description: The install does not belong to the workspace the token was minted for.
+  install_inactive:
+    usual_code: PERMISSION_DENIED
+    description: The resource's install in this workspace is not active (pending approval, paused or removed).
+  version_not_approved:
+    usual_code: PERMISSION_DENIED
+    description: The running version is not the version the workspace approved.
+  yanked:
+    usual_code: NOT_FOUND
+    description: The resource version (or a dependency's pinned version) was yanked from the registry.
+  permission_not_granted:
+    usual_code: PERMISSION_DENIED
+    description: The permission is not declared by the running action or not granted by the workspace (also raised locally by the SDK before any request).
+  permission_not_supported_yet:
+    usual_code: PERMISSION_DENIED
+    description: The permission is valid in the manifest but not mediated by the platform in this release (files.*, sheets.*, ...).
+  approval_required:
+    usual_code: PERMISSION_DENIED
+    description: >-
+      The call is over a per-call or per-day limit (details.permission, details.window call|day, details.limit,
+      details.requested). In a task the platform asks the workspace Owner; an approved re-run is allowed up to the hard maximum.
+  dependency_not_declared:
+    usual_code: PERMISSION_DENIED
+    description: ctx.resources.invoke named a resource that is not in dependencies.resources (also raised locally by the SDK).
+  dependency_not_installed:
+    usual_code: NOT_FOUND
+    description: The dependency has no active install in this workspace, or no installed version satisfies the declared range.
+  max_depth:
+    usual_code: PERMISSION_DENIED
+    description: The dependency chain is deeper than 3 (a tool call is depth 1).
+  cycle:
+    usual_code: PERMISSION_DENIED
+    description: The dependency call would invoke a resource that is already in the call chain.
+  too_many_calls:
+    usual_code: RATE_LIMITED
+    description: The invocation made more than 100 gateway calls.
+  safe_mode_captured:
+    usual_code: PERMISSION_DENIED
+    description: >-
+      Informational, never an error by itself: in safe mode (a version that is approved but not yet published) email
+      to addresses outside @tapaworker.in is captured instead of sent; email/send reports it in data.captured.

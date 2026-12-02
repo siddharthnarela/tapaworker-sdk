@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tapaworker.in/schemas/resource/1.1/platform-gateway.schema.json",
+  "title": "TapAworker platform gateway v1",
+  "description": "Requests and responses of the platform gateway (SPEC.md section 3.4). Resource code reaches it only through the SDK: `POST http://platform.internal/v1/<op>` sent in absolute form to the egress proxy named in the invocation envelope, authenticated with `Proxy-Authorization: Basic base64(\"tw:\" + token)`. `x-ops` maps every op path to its permission, what it counts against the limits, whether it is a write (idempotent replay) and its request and response (`data`) definitions. The root schema validates any gateway response body.",
+  "x-transport": {
+    "base_url": "http://platform.internal/v1",
+    "method": "POST",
+    "request_form": "absolute-form, through the proxy (never resolved, never CONNECT)",
+    "content_type": "application/json",
+    "max_body_bytes": 1048576,
+    "max_response_bytes": 1048576,
+    "auth_header": "Proxy-Authorization: Basic base64(\"tw:\" + <egress token>)",
+    "optional_headers": ["Idempotency-Key", "X-Tapaworker-Trace"]
+  },
+  "x-ops": {
+    "knowledge/search": {"permission": "knowledge.read", "counts": null, "write": false, "request": "#/$defs/KnowledgeSearchRequest", "response": "#/$defs/KnowledgeSearchData"},
+    "knowledge/documents": {"permission": "knowledge.write", "counts": null, "write": true, "request": "#/$defs/KnowledgeAddDocumentRequest", "response": "#/$defs/KnowledgeAddDocumentData"},
+    "knowledge/documents/delete": {"permission": "knowledge.write", "counts": null, "write": true, "request": "#/$defs/KnowledgeDeleteDocumentRequest", "response": "#/$defs/KnowledgeDeleteDocumentData"},
+    "crm/contacts/search": {"permission": "crm.read", "counts": null, "write": false, "request": "#/$defs/CrmContactSearchRequest", "response": "#/$defs/CrmContactSearchData"},
+    "crm/contacts/get": {"permission": "crm.read", "counts": null, "write": false, "request": "#/$defs/CrmContactGetRequest", "response": "#/$defs/CrmContactGetData"},
+    "crm/contacts/upsert": {"permission": "crm.write", "counts": "records", "write": true, "request": "#/$defs/CrmContactUpsertRequest", "response": "#/$defs/CrmContactUpsertData"},
+    "crm/notes": {"permission": "crm.write", "counts": "records", "write": true, "request": "#/$defs/CrmNoteRequest", "response": "#/$defs/CrmNoteData"},
+    "email/send": {"permission": "email.send", "counts": "recipients", "write": true, "request": "#/$defs/EmailSendRequest", "response": "#/$defs/EmailSendData"},
+    "calendar/availability": {"permission": "calendar.read", "counts": null, "write": false, "request": "#/$defs/CalendarAvailabilityRequest", "response": "#/$defs/CalendarAvailabilityData"},
+    "calendar/bookings": {"permission": "calendar.write", "counts": null, "write": true, "request": "#/$defs/CalendarBookingRequest", "response": "#/$defs/CalendarBookingData"},
+    "calendar/bookings/cancel": {"permission": "calendar.write", "counts": null, "write": true, "request": "#/$defs/CalendarCancelRequest", "response": "#/$defs/CalendarCancelData"},
+    "resources/invoke": {"permission": null, "counts": null, "write": false, "request": "#/$defs/ResourceInvokeRequest", "response": "#/$defs/ResourceInvokeData"}
+  },
+  "x-limits": {
+    "email.send": {"per_call": 20, "per_day": 200, "unit": "recipients (to + cc)"},
+    "crm.write": {"per_call": 50, "per_day": 500, "unit": "records (one per upserted contact, one per note)"},
+    "hard_max_items": 500,
+    "max_calls_per_invocation": 100,
+    "max_call_depth": 3
+  },
+  "x-status-for-code": {
+    "INVALID_INPUT": 400,
+    "UNAUTHORIZED": 401,
+    "PERMISSION_DENIED": 403,
+    "NOT_FOUND": 404,
+    "CONFIG_MISSING": 412,
+    "RATE_LIMITED": 429,
+    "INTERNAL": 500,
+    "UPSTREAM_ERROR": 502,
+    "TIMEOUT": 504
+  },
+  "x-reasons": [
+    "token_invalid",
+    "token_expired",
+    "workspace_mismatch",
+    "install_inactive",
+    "version_not_approved",
+    "yanked",
+    "permission_not_granted",
+    "permission_not_supported_yet",
+    "approval_required",
+    "dependency_not_declared",
+    "dependency_not_installed",
+    "max_depth",
+    "cycle",
+    "too_many_calls",
+    "safe_mode_captured"
+  ],
+  "oneOf": [{"$ref": "#/$defs/SuccessResponse"}, {"$ref": "#/$defs/ErrorResponse"}],
+  "$defs": {
+    "SuccessResponse": {
+      "description": "HTTP 200. `data` is the op's response definition (see x-ops).",
+      "type": "object",
+      "required": ["ok", "data"],
+      "properties": {
+        "ok": {"const": true},
+        "data": {"type": "object"},
+        "usage": {"$ref": "#/$defs/Usage"}
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "properties": {
+        "cost_usd": {"description": "Platform cost of this call, charged to the root invocation's task.", "type": "number", "minimum": 0},
+        "counted": {"description": "Recipients or records counted against the limits (0 for ops that count nothing).", "type": "integer", "minimum": 0}
+      }
+    },
+    "ErrorResponse": {
+      "description": "Any non-200 status (see x-status-for-code). SDKs raise the error with `code`, `message`, `retryable` and `details` unchanged.",
+      "type": "object",
+      "required": ["ok", "error"],
+      "properties": {
+        "ok": {"const": false},
+        "error": {
+          "type": "object",
+          "required": ["code", "message", "retryable"],
+          "properties": {
+            "code": {"description": "A tapaworker.invoke/1 error code. resources/invoke passes the dependency's own error code through (INVALID_OUTPUT included).", "enum": ["INVALID_INPUT", "INVALID_OUTPUT", "PERMISSION_DENIED", "CONFIG_MISSING", "UNAUTHORIZED", "NOT_FOUND", "RATE_LIMITED", "UPSTREAM_ERROR", "TIMEOUT", "INTERNAL"]},
+            "message": {"type": "string"},
+            "retryable": {"type": "boolean"},
+            "details": {"$ref": "#/$defs/ErrorDetails"}
+          }
+        }
+      }
+    },
+    "ErrorDetails": {
+      "type": "object",
+      "properties": {
+        "reason": {"description": "Why the call was refused (error-codes.yaml `reasons`). Absent for plain upstream failures.", "type": "string"},
+        "permission": {"type": "string"},
+        "window": {"description": "approval_required: which limit was hit.", "enum": ["call", "day"]},
+        "limit": {"type": "integer"},
+        "requested": {"type": "integer"},
+        "errors": {"description": "INVALID_INPUT: list of {path, message}.", "type": "array"}
+      }
+    },
+    "nonEmptyString": {"type": "string", "minLength": 1},
+    "email": {"type": "string", "minLength": 3, "maxLength": 320, "pattern": "^[^@\\s<>,;]+@[^@\\s<>,;]+\\.[^@\\s<>,;]+$"},
+
+    "KnowledgeSearchRequest": {
+      "type": "object",
+      "required": ["query"],
+      "additionalProperties": false,
+      "properties": {
+        "query": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 5},
+        "filters": {"type": "object"}
+      }
+    },
+    "KnowledgeHit": {
+      "type": "object",
+      "required": ["id", "text", "score"],
+      "properties": {
+        "id": {"type": "string"},
+        "text": {"type": "string"},
+        "score": {"type": "number"},
+        "title": {"type": ["string", "null"]},
+        "source": {"type": ["string", "null"]},
+        "metadata": {"type": "object"}
+      }
+    },
+    "KnowledgeSearchData": {
+      "type": "object",
+      "required": ["results"],
+      "properties": {"results": {"type": "array", "items": {"$ref": "#/$defs/KnowledgeHit"}}}
+    },
+    "KnowledgeAddDocumentRequest": {
+      "type": "object",
+      "required": ["title", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 300},
+        "text": {"type": "string", "minLength": 1, "maxLength": 200000},
+        "mime": {"enum": ["text/plain", "text/markdown"], "default": "text/plain"},
+        "source_ref": {"description": "Your own reference (URL, record id) shown with search results.", "type": "string", "maxLength": 500}
+      }
+    },
+    "KnowledgeAddDocumentData": {
+      "type": "object",
+      "required": ["document_id", "status"],
+      "properties": {"document_id": {"type": "string"}, "status": {"type": "string"}}
+    },
+    "KnowledgeDeleteDocumentRequest": {
+      "description": "Only documents this install created can be deleted (others: NOT_FOUND).",
+      "type": "object",
+      "required": ["document_id"],
+      "additionalProperties": false,
+      "properties": {"document_id": {"$ref": "#/$defs/nonEmptyString"}}
+    },
+    "KnowledgeDeleteDocumentData": {
+      "type": "object",
+      "required": ["deleted"],
+      "properties": {"deleted": {"type": "boolean"}}
+    },
+
+    "CrmContact": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "string"},
+        "email": {"type": ["string", "null"]},
+        "phone": {"type": ["string", "null"]},
+        "firstname": {"type": ["string", "null"]},
+        "lastname": {"type": ["string", "null"]},
+        "company": {"type": ["string", "null"]}
+      }
+    },
+    "CrmContactSearchRequest": {
+      "description": "At least one of email, phone or query.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{"required": ["email"]}, {"required": ["phone"]}, {"required": ["query"]}],
+      "properties": {
+        "email": {"$ref": "#/$defs/email"},
+        "phone": {"type": "string", "minLength": 1, "maxLength": 32},
+        "query": {"type": "string", "minLength": 1, "maxLength": 200},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10}
+      }
+    },
+    "CrmContactSearchData": {
+      "type": "object",
+      "required": ["contacts"],
+      "properties": {"contacts": {"type": "array", "items": {"$ref": "#/$defs/CrmContact"}}}
+    },
+    "CrmContactGetRequest": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {"id": {"$ref": "#/$defs/nonEmptyString"}}
+    },
+    "CrmContactGetData": {
+      "type": "object",
+      "required": ["contact"],
+      "properties": {"contact": {"$ref": "#/$defs/CrmContact"}}
+    },
+    "CrmContactRecord": {
+      "description": "Matched on email, then phone. `properties` are CRM property names (firstname, lastname, company, ...).",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{"required": ["email"]}, {"required": ["phone"]}],
+      "properties": {
+        "email": {"$ref": "#/$defs/email"},
+        "phone": {"type": "string", "minLength": 1, "maxLength": 32},
+        "properties": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}, "default": {}}
+      }
+    },
+    "CrmContactUpsertRequest": {
+      "description": "Counts one record per entry. Up to 50 per call (crm.write per-call limit); more is refused with reason approval_required, and an approved re-run allows up to hard_max_items.",
+      "type": "object",
+      "required": ["records"],
+      "additionalProperties": false,
+      "properties": {"records": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"$ref": "#/$defs/CrmContactRecord"}}}
+    },
+    "CrmContactUpsertData": {
+      "type": "object",
+      "required": ["ids"],
+      "properties": {"ids": {"type": "array", "items": {"type": "string"}}}
+    },
+    "CrmNoteRequest": {
+      "type": "object",
+      "required": ["contact_id", "body"],
+      "additionalProperties": false,
+      "properties": {
+        "contact_id": {"$ref": "#/$defs/nonEmptyString"},
+        "body": {"type": "string", "minLength": 1, "maxLength": 10000}
+      }
+    },
+    "CrmNoteData": {
+      "type": "object",
+      "required": ["note_id"],
+      "properties": {"note_id": {"type": "string"}}
+    },
+
+    "EmailSendRequest": {
+      "description": "One email per recipient (to and cc each get their own copy). Counts len(to) + len(cc) recipients: up to 20 per call and 200 per day by default; more is refused with reason approval_required.",
+      "type": "object",
+      "required": ["to", "subject", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "to": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"$ref": "#/$defs/email"}},
+        "cc": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/email"}, "default": []},
+        "subject": {"type": "string", "minLength": 1, "maxLength": 200},
+        "text": {"type": "string", "minLength": 1, "maxLength": 100000},
+        "html": {"type": "string", "maxLength": 200000},
+        "reply_to": {"$ref": "#/$defs/email"}
+      }
+    },
+    "EmailSendData": {
+      "description": "`sent` emails were delivered to the provider; `captured` were held by safe mode (not sent). sent + captured = recipients.",
+      "type": "object",
+      "required": ["sent", "captured", "message_ids"],
+      "properties": {
+        "sent": {"type": "integer", "minimum": 0},
+        "captured": {"type": "integer", "minimum": 0},
+        "message_ids": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+
+    "CalendarAvailabilityRequest": {
+      "description": "Dates are inclusive, YYYY-MM-DD; the range is at most 14 days.",
+      "type": "object",
+      "required": ["start_date", "end_date"],
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "end_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "time_zone": {"description": "IANA time zone; default: the workspace's.", "type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "CalendarAvailabilityData": {
+      "type": "object",
+      "required": ["slots"],
+      "properties": {"slots": {"description": "Free slot start times, ISO 8601.", "type": "array", "items": {"type": "string"}}}
+    },
+    "CalendarAttendee": {
+      "type": "object",
+      "required": ["name", "email", "time_zone"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "email": {"$ref": "#/$defs/email"},
+        "time_zone": {"type": "string", "minLength": 1, "maxLength": 64},
+        "phone": {"type": "string", "minLength": 1, "maxLength": 32}
+      }
+    },
+    "CalendarBookingRequest": {
+      "type": "object",
+      "required": ["start", "attendee"],
+      "additionalProperties": false,
+      "properties": {
+        "start": {"description": "Slot start, ISO 8601 (one of the availability slots).", "type": "string", "minLength": 10, "maxLength": 40},
+        "attendee": {"$ref": "#/$defs/CalendarAttendee"},
+        "notes": {"type": "string", "maxLength": 2000}
+      }
+    },
+    "CalendarBookingData": {
+      "type": "object",
+      "required": ["uid", "start"],
+      "properties": {"uid": {"type": "string"}, "start": {"type": "string"}}
+    },
+    "CalendarCancelRequest": {
+      "type": "object",
+      "required": ["uid"],
+      "additionalProperties": false,
+      "properties": {
+        "uid": {"$ref": "#/$defs/nonEmptyString"},
+        "reason": {"type": "string", "maxLength": 500}
+      }
+    },
+    "CalendarCancelData": {
+      "type": "object",
+      "required": ["cancelled"],
+      "properties": {"cancelled": {"type": "boolean"}}
+    },
+
+    "ResourceInvokeRequest": {
+      "description": "Invoke an action of a resource declared in dependencies.resources. `ref` is exactly the declared \"<id>@<range>\". The dependency runs with its own grants and limits.",
+      "type": "object",
+      "required": ["ref", "action", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"type": "string", "minLength": 5, "maxLength": 300, "pattern": "^[a-z][a-z0-9-]{2,62}@.+$"},
+        "action": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+        "input": {"type": "object"}
+      }
+    },
+    "ResourceInvokeData": {
+      "description": "The dependency's action output: untrusted data.",
+      "type": "object",
+      "required": ["output"],
+      "properties": {"output": {}}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "crm": {
+    "contacts": [
+      {"id": "c_42", "email": "asha@example.com", "firstname": "Asha", "lastname": "Rao", "company": "Sunrise Homes"}
+    ]
+  },
+  "email": {"safe_mode": false},
+  "resources": {
+    "page-summary#summarize_page": {
+      "output": {"url": "https://en.wikipedia.org/wiki/Rooftop_solar_power", "title": "Rooftop solar power", "description": null, "summary": "A rooftop solar system has panels mounted on the roof of a building.", "word_count": 1200}
+    }
+  }
+}

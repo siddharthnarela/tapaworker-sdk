@@ -3,7 +3,8 @@
  * under the tapaworker.invoke/1 protocol.
  */
 import { performance } from "node:perf_hooks";
-import { createContext, type Context, type FetchLike, type KnowledgeClient, type ResourceInvoker } from "./context.js";
+import type { CalendarClient, CrmClient, EmailClient, KnowledgeClient, PlatformServices, ResourceInvoker } from "./capabilities.js";
+import { createContext, type Context, type FetchLike } from "./context.js";
 import { runWorkflow } from "./workflow.js";
 import { ERROR_CODES, TapaworkerError, isTapaworkerError, normalizeError, type ErrorBody } from "./errors.js";
 import type { RuntimeActionManifest, RuntimeManifest } from "./manifest-types.js";
@@ -88,6 +89,16 @@ export interface InvokeOptions {
   knowledge?: KnowledgeClient;
   /** Invoker for other registry resources (workflow steps, ctx.resources.invoke). */
   resources?: ResourceInvoker;
+  /** ctx.crm (the platform gateway on the platform; mocks or fakes locally). */
+  crm?: CrmClient;
+  /** ctx.email. */
+  email?: EmailClient;
+  /** ctx.calendar. */
+  calendar?: CalendarClient;
+  /**
+   * All platform services at once (for example `createGatewayServices(...)`); individual options above win.
+   */
+  services?: PlatformServices;
   /** Mirror log entries to stderr as JSON lines. */
   echoLogs?: boolean;
 }
@@ -251,6 +262,7 @@ export class Resource<I extends Record<string, unknown> = Record<string, unknown
     if (missing.length > 0) {
       return fail("PERMISSION_DENIED", `Action "${r.action}" needs permissions that were not granted: ${missing.join(", ")}`, {
         missing,
+        reason: "permission_not_granted",
       });
     }
 
@@ -309,8 +321,8 @@ export class Resource<I extends Record<string, unknown> = Record<string, unknown
       logs,
       echoLogs: options.echoLogs ?? false,
       ...(options.fetch ? { fetch: options.fetch } : {}),
-      ...(options.knowledge ? { knowledge: options.knowledge } : {}),
-      ...(options.resources ? { resources: options.resources } : {}),
+      ...pickServices(options),
+      ...(Array.isArray(manifest?.dependencies?.resources) ? { dependencies: manifest.dependencies.resources } : {}),
       usage,
     });
 
@@ -416,6 +428,21 @@ export class Resource<I extends Record<string, unknown> = Record<string, unknown
     });
     return output;
   }
+}
+
+function pickServices(options: InvokeOptions): PlatformServices {
+  const out: PlatformServices = {};
+  const knowledge = options.knowledge ?? options.services?.knowledge;
+  const resources = options.resources ?? options.services?.resources;
+  const crm = options.crm ?? options.services?.crm;
+  const email = options.email ?? options.services?.email;
+  const calendar = options.calendar ?? options.services?.calendar;
+  if (knowledge) out.knowledge = knowledge;
+  if (resources) out.resources = resources;
+  if (crm) out.crm = crm;
+  if (email) out.email = email;
+  if (calendar) out.calendar = calendar;
+  return out;
 }
 
 function isPresent(v: unknown): boolean {

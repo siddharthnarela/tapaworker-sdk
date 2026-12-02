@@ -9,12 +9,15 @@ TapAworker reviewer. Once approved and published, workspaces can install it.
 - **A developer token.** The registry is invite-only. TapAworker staff invite you and create a token (`twp_…`)
   with the scopes you need: `registry:read`, `registry:publish`, `registry:yank`, `requests:claim`. It is shown
   once and expires after 90 days by default.
-- **CLI 0.2.0 or later**: `npm install --global @tapaworker/cli@latest`.
-- **What this release accepts.** Code resources on **Python 3.12** or **Node.js 22**, using only the
-  `internet.read` / `internet.write` permissions (with `network.allow`). Platform-mediated permissions
-  (`crm.*`, `email.send`, `knowledge.*`, …), `dependencies.resources` and content-only skills are refused with
-  `permission_not_supported_yet` for now. Each action becomes a platform tool named `<id with - as _>__<action>`,
-  which must fit in 64 characters.
+- **CLI 0.3.0 or later** for platform permissions and dependencies: `npm install --global @tapaworker/cli@latest`.
+- **What this release accepts.** Code resources on **Python 3.12** or **Node.js 22**, using the permissions
+  `internet.read`, `internet.write` (with `network.allow`), `knowledge.read`, `knowledge.write`, `crm.read`,
+  `crm.write`, `email.send`, `calendar.read` and `calendar.write`, and other published resources in
+  `dependencies.resources`. `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*` and
+  content-only skills are refused with `permission_not_supported_yet` for now. Workflows may not use `when` or
+  `on_error: retry` (`workflow_branch_not_supported`, `workflow_retry_not_supported`). Each action becomes a platform
+  tool named `<id with - as _>__<action>`, which must fit in 64 characters. `tapaworker publish` checks all of this
+  locally before uploading (and warns about `when` / `retry`).
 
 ## 1. Log in
 
@@ -67,9 +70,9 @@ tapaworker versions weather-tool
 |---|---|
 | `validating` | The registry is re-running the checks and the conformance suite |
 | `validation_failed` | `status` lists the failed checks. Fix them, package, publish again (the same version number is allowed after a validation failure) |
-| `in_review` | Waiting for a reviewer. Your own test results are shown to them, labelled as developer-reported |
+| `in_review` | Waiting for a reviewer. Your own test results are shown to them, labelled as developer-reported. The reviewer must tick every permission you request (and sees your dependencies) before approving |
 | `changes_requested` | The reviewer's notes are in `status`. Publish a new version |
-| `approved` | Deployed, and usable in TapAworker's own workspaces for trials |
+| `approved` | Signed and deployed, and usable in TapAworker's own workspaces for trials, in **safe mode** (below) |
 | `published` | Installable by every workspace. Each workspace Owner approves its permissions and domains first |
 | `deprecated` / `yanked` | See below |
 
@@ -78,8 +81,50 @@ The full state machine is in [`spec/lifecycle.md`](../spec/lifecycle.md).
 ## 4. Versions are immutable
 
 Once uploaded, `id@version` never changes. To change anything, bump `version` and publish again. A version that adds
-permissions or network hosts needs a fresh approval by each workspace Owner; until then their install stays on the
-version they approved.
+permissions, network hosts or dependencies needs a fresh approval by each workspace Owner; until then their install
+stays on the version they approved.
+
+**Signing.** When the reviewer approves, the platform signs the approved artifact (its SHA-256, `content_digest`, id,
+version and environment) with an ECDSA key held in AWS KMS. Every deploy checks the bytes and the signature against
+the platform's pinned public key first, so an artifact changed after approval, or approved for staging, never runs in
+production. You do nothing for this, and nothing is added to your `.tapaworker.tgz`.
+
+## Dependencies
+
+List the other published resources you call in `dependencies.resources` and call them with
+`ctx.resources.invoke("<id>", action, input)`:
+
+```yaml
+dependencies:
+  resources:
+    - {id: page-summary, version: "^1.0.0"}
+```
+
+- The dependency must be published (or approved, for trials) in the same registry, and the range must match one of
+  its versions. A dependency on yourself, a cycle, or a chain deeper than 3 is refused.
+- Installing your resource installs its dependencies in the same workspace too, on **one** combined approval card.
+- A dependency runs with **its own** permissions and limits, never yours, and its cost is charged to the same task.
+  Its output is untrusted data.
+- If its version is yanked, your calls to it fail with `NOT_FOUND` (`details.reason: "yanked"`): handle it.
+
+## Limits and safe mode
+
+Platform permissions have per-install limits (defaults; they can be raised per workspace):
+
+| Permission | Per call | Per day | Counted |
+|---|---|---|---|
+| `email.send` | 20 | 200 | recipients (`to` + `cc`) |
+| `crm.write` | 50 | 500 | upserted contacts and notes |
+
+Over a limit the call fails with `PERMISSION_DENIED` and `details {reason: "approval_required", permission, window,
+limit, requested}`, and nothing is sent. Inside a task the workspace Owner gets an approval card (it expires after
+72 hours); once approved, the task re-runs with the limit lifted (up to 500 per call). Writes that already succeeded
+are not repeated, thanks to the SDK's idempotency keys, but design actions so a re-run is harmless anyway. In calls and
+chats there is no one to ask, so the call stays refused. One invocation may make at most 100 platform calls.
+
+**Safe mode** applies while a version is `approved` but not `published`: it runs only in TapAworker's own
+workspaces, email to addresses outside `@tapaworker.in` is captured instead of sent (`captured` in the result), and
+CRM and calendar calls use TapAworker's test accounts. Check `captured` in your trials.
 
 ## 5. Deprecate or yank
 
@@ -111,6 +156,9 @@ tapaworker requests release req_7f2a        # give it back if you cannot finish
 - **No direct internet and no DNS.** Outbound HTTPS goes through the platform's egress proxy, which allows only the
   hosts in your `network.allow`, only on port 443, and never internal or cloud-metadata addresses. `ctx.fetch` in
   both SDKs uses the proxy automatically; another HTTP client works only if it honours `HTTPS_PROXY`.
+- **Platform capabilities** (`ctx.knowledge`, `ctx.crm`, `ctx.email`, `ctx.calendar`, `ctx.resources`) reach the
+  platform gateway through the same proxy with a per-invocation token. The gateway re-checks the install, the
+  approved version, your permissions and the limits on every call, and logs counts only (never the payload).
 - Secrets are encrypted with AWS KMS, decrypted only for the call, and passed in the invocation (never as environment
   variables, never in logs). The function itself has no AWS permissions.
 - Output is treated as untrusted data by the platform, and errors map to the codes in
@@ -128,7 +176,9 @@ The CLI prints the registry's error code and a hint. The most common:
 | `forbidden` | The token lacks the scope, or you do not own the resource |
 | `version_exists` | Bump the version |
 | `id_taken` | Someone else (or a built-in resource) owns the id: choose another |
-| `permission_not_supported_yet` | Only `internet.*` permissions are accepted in this release |
+| `permission_not_supported_yet` | The permission is not mediated by the platform yet (`files.*`, `sheets.*`, ...): see "What this release accepts" |
+| `workflow_branch_not_supported` / `workflow_retry_not_supported` | Remove `when` / `on_error: retry` from the workflow's steps |
+| `dependency_invalid` / `undeclared_dependency` | A dependency is unpublished, yourself, part of a cycle or too deep, or a step uses one that is not declared |
 | `rate_limited` | 60 requests a minute per token, 20 uploads a day: wait |
 | `api_version_unsupported` | Upgrade the CLI |
 

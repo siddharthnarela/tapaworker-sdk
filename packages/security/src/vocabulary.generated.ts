@@ -1,6 +1,6 @@
 // GENERATED from spec/permissions.yaml by scripts/sync-spec.mjs. Do not edit by hand.
 export interface PermissionInfo { risk: "low" | "medium" | "high"; effect: "read" | "write" | "external"; implies: string[] }
-export const SPEC_PERMISSIONS_VERSION = "1.0";
+export const SPEC_PERMISSIONS_VERSION = "1.1";
 export const PERMISSIONS: Record<string, PermissionInfo> = {
   "internet.read": { risk: "medium", effect: "read", implies: [] },
   "internet.write": { risk: "medium", effect: "external", implies: ["internet.read"] },

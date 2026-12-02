@@ -1,0 +1,47 @@
+{
+  "name": "crm-notes-create",
+  "description": "crm.notes.create sends crm/notes.",
+  "call": "crm.notes.create",
+  "args": {
+    "contact_id": "c_101",
+    "body": "Asked for a callback on Monday."
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.write"
+    ],
+    "declared": [
+      "crm.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "note_id": "n_9"
+      },
+      "usage": {
+        "cost_usd": 0,
+        "counted": 1
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/notes",
+      "body": {
+        "contact_id": "c_101",
+        "body": "Asked for a callback on Monday."
+      },
+      "idempotency_key": "7bc4b2875d81df5dfe8fccabdbbc92387c4f114b80494df494e625ab45825baa",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "note_id": "n_9"
+    }
+  }
+}

@@ -56,6 +56,50 @@ When the project has no actions, the harness skips a fixture whose `requires` co
 - `invoke/generic/`: target `any`. Run against **every** project, including every template.
 - `invoke/conformance/`: target `conformance-resource`. Run against the conformance resource built with the SDK under test.
 
+## Platform fixtures (spec 1.1)
+
+`platform/*.json` check each SDK's platform gateway client (SPEC.md section 3.4) end to end over a real socket. Each file:
+
+```json
+{
+  "name": "crm-contacts-search",
+  "description": "...",
+  "call": "crm.contacts.search",
+  "args": {"email": "asha@example.com"},
+  "context": {"invocation_id": "inv_platform", "task_id": "task_platform", "trace_id": "tr_platform",
+              "granted": ["crm.read"], "declared": ["crm.read"], "dependencies": [{"id": "crm-lookup", "version": "^1.2.0"}]},
+  "gateway": {"status": 200, "body": {"ok": true, "data": {"contacts": []}}},
+  "expect": {"request": {"op": "crm/contacts/search", "body": {...}, "idempotency_key": "<64 hex>", "trace": "tr_platform"},
+             "result": []}
+}
+```
+
+A harness starts a fake proxy on localhost that answers every request with `gateway` (`body` as JSON, or `raw` text with `content_type`), builds the SDK's gateway services with `url` `http://platform.internal/v1`, the fake proxy's URL and the token `tok_conformance`, and an action context whose granted permissions are `context.granted`, whose action declares `context.declared` and whose manifest declares `context.dependencies` (as `dependencies.resources`). It then calls the capability named by `call` with `args`:
+
+| `call` | `args` (wire names) |
+|---|---|
+| `knowledge.search` | `query`, `limit?`, `filters?` |
+| `knowledge.add_document` / `knowledge.delete_document` | `title`, `text`, `mime?`, `source_ref?` / `document_id` |
+| `crm.contacts.search` / `crm.contacts.get` | `email?`, `phone?`, `query?`, `limit?` / `id` |
+| `crm.contacts.upsert` / `crm.notes.create` | `records` / `contact_id`, `body` |
+| `email.send` | `to`, `subject`, `text`, `cc?`, `html?`, `reply_to?` |
+| `calendar.availability` | `start_date`, `end_date`, `time_zone?` |
+| `calendar.bookings.create` / `calendar.bookings.cancel` | `start`, `attendee`, `notes?` / `uid`, `reason?` |
+| `resources.invoke` | `ref`, `action`, `input` |
+
+Checks:
+
+- `expect.request: null`: the call failed locally and the proxy received **no** request.
+- Otherwise the proxy received exactly one request: `POST http://platform.internal/v1/<op>` in absolute form, `Proxy-Authorization: Basic base64("tw:tok_conformance")`, `Content-Type: application/json`, a `Content-Length` and no `Transfer-Encoding`, a JSON body deep-equal to `expect.request.body`, `Idempotency-Key` equal to `expect.request.idempotency_key` and `X-Tapaworker-Trace` equal to `expect.request.trace`.
+- `expect.result`: the call returned this value (deep-equal).
+- `expect.error`: the call raised the SDK error with this `code` and `retryable`, and every key in `expect.error.details` is equal in the error's details.
+
+The SDK omits optional fields the caller did not give, except `limit`, which it always sends (`knowledge/search` 5, `crm/contacts/search` 10).
+
+## Workflow template fixtures (spec 1.1)
+
+`workflow/templates.json` holds one `scope` (`input`, `config` and `steps.<id>` with `status` and `output`) and a list of `cases`. Rendering a case's `with` against the scope MUST give its `expect` exactly, JSON types included. Both SDKs and the platform's workflow runner use these cases.
+
 ## The conformance resource
 
 `resources/conformance-resource.yaml` is the language-neutral manifest. Each SDK keeps an implementation in `resources/<language>/` (a `tapaworker.resource.yaml`, which is that manifest plus `runtime`, and the code). The actions behave as follows:

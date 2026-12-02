@@ -21,7 +21,10 @@ from . import permissions as perms
 from ._specdata import json_schema
 from .context import (
     ActionContext,
+    CalendarProvider,
     Config,
+    CRMProvider,
+    EmailProvider,
     KnowledgeProvider,
     Logger,
     Redactor,
@@ -46,6 +49,9 @@ class Services:
     knowledge: KnowledgeProvider | None = None
     resources: ResourceInvoker | None = None
     log_sink: Callable[[dict[str, Any]], None] | None = None
+    crm: CRMProvider | None = None
+    email: EmailProvider | None = None
+    calendar: CalendarProvider | None = None
 
 
 def _schema_errors(schema: dict[str, Any], value: Any) -> list[dict[str, str]]:
@@ -173,7 +179,10 @@ async def _invoke(inv: _Invocation, req: Any, load_error: Exception | None) -> d
     # 5. permissions
     missing = sorted(set(action["permissions"]) - granted)
     if missing:
-        raise E.PermissionDeniedError(f"permission(s) not granted: {', '.join(missing)}", details={"missing": missing})
+        raise E.PermissionDeniedError(
+            f"permission(s) not granted: {', '.join(missing)}",
+            details={"missing": missing, "reason": "permission_not_granted"},
+        )
     # 6. configuration
     config_values: dict[str, Any] = {}
     for e in manifest["configuration"]["optional"]:
@@ -220,6 +229,9 @@ async def _invoke(inv: _Invocation, req: Any, load_error: Exception | None) -> d
             transport=inv.services.http_transport,
             knowledge=inv.services.knowledge,
             resources=inv.services.resources,
+            crm=inv.services.crm,
+            email=inv.services.email,
+            calendar=inv.services.calendar,
         )
 
     ctx = make_ctx(action)

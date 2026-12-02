@@ -1,0 +1,62 @@
+{
+  "name": "crm-contacts-search",
+  "description": "crm.contacts.search sends the given keys plus the default limit 10 and returns data.contacts.",
+  "call": "crm.contacts.search",
+  "args": {
+    "email": "asha@example.com"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.read"
+    ],
+    "declared": [
+      "crm.read"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "contacts": [
+          {
+            "id": "c_101",
+            "email": "asha@example.com",
+            "phone": "+919800000000",
+            "firstname": "Asha",
+            "lastname": "Rao",
+            "company": "Example Co"
+          }
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/search",
+      "body": {
+        "email": "asha@example.com",
+        "limit": 10
+      },
+      "idempotency_key": "c6b50ff8155f1c38c44dbb3f11c176225f908ed653309d9648ad5f37fe59bad0",
+      "trace": "tr_platform"
+    },
+    "result": [
+      {
+        "id": "c_101",
+        "email": "asha@example.com",
+        "phone": "+919800000000",
+        "firstname": "Asha",
+        "lastname": "Rao",
+        "company": "Example Co"
+      }
+    ]
+  }
+}

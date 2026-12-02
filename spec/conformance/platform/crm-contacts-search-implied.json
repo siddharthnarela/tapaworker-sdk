@@ -1,0 +1,45 @@
+{
+  "name": "crm-contacts-search-implied",
+  "description": "crm.write implies crm.read.",
+  "call": "crm.contacts.search",
+  "args": {
+    "phone": "+919800000000",
+    "limit": 3
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.write"
+    ],
+    "declared": [
+      "crm.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "contacts": []
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/search",
+      "body": {
+        "phone": "+919800000000",
+        "limit": 3
+      },
+      "idempotency_key": "7a9e7ac907f5db78b0979abfe6122ede084e6814624086f4017daf9c21f4b3c5",
+      "trace": "tr_platform"
+    },
+    "result": []
+  }
+}

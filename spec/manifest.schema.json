@@ -7,8 +7,8 @@
   "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
   "properties": {
     "schema_version": {
-      "description": "Version of the manifest format. Spec 1.x validators accept \"1.0\".",
-      "const": "1.0"
+      "description": "Version of the manifest format. Spec 1.1 validators accept \"1.0\" and \"1.1\" (a \"1.0\" manifest is always a valid \"1.1\" manifest).",
+      "enum": ["1.0", "1.1"]
     },
     "id": {
       "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",

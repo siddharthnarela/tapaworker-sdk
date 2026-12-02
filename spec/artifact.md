@@ -100,7 +100,7 @@ One line per file in the `sha256sum` format: `<64 lowercase hex>  <path>`. The f
 
 ### `signature.json` (reserved)
 
-Added by the platform when a version is published: a signature over `content_digest` with the platform's KMS key, and the key id. Builders MUST NOT create it. Verifiers check `signature.json`, then `content_digest`, then `checksums.sha256`.
+Reserved for a signature carried inside the archive. Builders MUST NOT create it. Since spec 1.1 the platform signs each approved version outside the archive instead (see [lifecycle.md](lifecycle.md#immutability): a KMS ECDSA signature over `artifact_sha256`, `content_digest`, id, version and environment, checked before every deploy).
 
 ## Verification by the registry
 

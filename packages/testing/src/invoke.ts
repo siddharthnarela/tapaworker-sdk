@@ -5,7 +5,12 @@ import {
   isResource,
   createMockKnowledge,
   createMockResources,
+  FakePlatform,
+  type CalendarClient,
+  type CrmClient,
+  type EmailClient,
   type FetchLike,
+  type PlatformServices,
   type InvokeResponse,
   type KnowledgeClient,
   type Resource,
@@ -13,6 +18,7 @@ import {
   type RuntimeManifest,
 } from "@tapaworker/resource-sdk";
 
+import { isFakePlatformKit, type FakePlatformKit } from "./fakes.js";
 import { loadLocalSettings } from "./local-env.js";
 import { buildRequest, type RequestOptions } from "./request.js";
 
@@ -28,6 +34,16 @@ export interface InvokeTestOptions extends RequestOptions {
   knowledge?: KnowledgeClient | Array<{ id?: string; text: string; title?: string }>;
   /** Mocks for ctx.resources.invoke, keyed "<resource-id>#<action>", or a custom invoker. */
   resources?: ResourceInvoker | Record<string, { output?: unknown; error?: { code: string; message: string } }>;
+  /**
+   * A fake platform for ctx.crm, ctx.email, ctx.calendar, ctx.knowledge and ctx.resources (see createFakePlatform).
+   * The individual options (knowledge, resources, crm, email, calendar) win over it.
+   */
+  platform?: FakePlatformKit | FakePlatform;
+  /** Platform services, for example a fake gateway's `services()`. */
+  services?: PlatformServices;
+  crm?: CrmClient;
+  email?: EmailClient;
+  calendar?: CalendarClient;
   /** Load config.yaml / .env from the project (default false: tests should be explicit). */
   useLocalSettings?: boolean;
 }
@@ -80,11 +96,17 @@ export async function invoke(resource: Resource | unknown, action: string, input
       : opts.resources
         ? createMockResources(opts.resources as Record<string, { output?: unknown }>)
         : undefined;
+  const platform = isFakePlatformKit(opts.platform) ? opts.platform.services() : opts.platform instanceof FakePlatform ? opts.platform.services() : {};
+  const services: PlatformServices = { ...platform, ...(opts.services ?? {}) };
   return resource.invoke(request, {
     ...(manifest ? { manifest } : {}),
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
+    services,
     ...(knowledge ? { knowledge } : {}),
     ...(resources ? { resources } : {}),
+    ...(opts.crm ? { crm: opts.crm } : {}),
+    ...(opts.email ? { email: opts.email } : {}),
+    ...(opts.calendar ? { calendar: opts.calendar } : {}),
   });
 }
 

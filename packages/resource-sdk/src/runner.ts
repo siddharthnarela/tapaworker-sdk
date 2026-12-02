@@ -7,13 +7,16 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createMockKnowledge, createMockResources, type Mocks } from "./mocks.js";
+import type { PlatformServices } from "./capabilities.js";
+import type { FakePlatform } from "./fake-platform.js";
+import { createMockPlatform, type Mocks } from "./mocks.js";
 import type { RuntimeManifest } from "./manifest-types.js";
 import { DESCRIBE_PROTOCOL, INVOKE_PROTOCOL, type DescribeResponse, type InvokeResponse } from "./protocol.js";
 import { isResource, type Resource } from "./resource.js";
 import { SDK_NAME, SDK_VERSION } from "./version.js";
 
 export { MOCKS_FILENAME } from "./mocks.js";
+export { createGatewayServices, type GatewayOptions } from "./platform.js";
 import { MOCKS_FILENAME } from "./mocks.js";
 
 export interface RunnerOptions {
@@ -25,6 +28,11 @@ export interface RunnerOptions {
   manifestFile?: string;
   /** Local mocks (knowledge docs, other resources). Default: <project>/tapaworker.mocks.json, used only when env is local. */
   mocksFile?: string;
+  /**
+   * Platform services for this request (the runtime bootstrap passes `createGatewayServices(...)`). They take
+   * precedence over the mocks.
+   */
+  services?: PlatformServices;
 }
 
 type ManifestLoad =
@@ -193,12 +201,21 @@ export async function handleRequestText(text: string, opts: RunnerOptions): Prom
   }
   const env = (request as { context?: { env?: unknown } } | null)?.context?.env;
   const mocks = env === "local" ? loadMocks(opts) : undefined;
-  return resource.invoke(request, {
-    manifest: loaded.manifest,
-    echoLogs: true,
-    ...(mocks?.knowledge ? { knowledge: createMockKnowledge(mocks.knowledge) } : {}),
-    ...(mocks?.resources ? { resources: createMockResources(mocks.resources) } : {}),
-  });
+  const fake = mocks ? createMockPlatform(mocks) : undefined;
+  const services: PlatformServices = { ...(fake ? fake.services() : {}), ...(opts.services ?? {}) };
+  const response = await resource.invoke(request, { manifest: loaded.manifest, echoLogs: true, services });
+  if (fake) reportMockActivity(fake);
+  return response;
+}
+
+/** Tell the developer what the mocked platform did (nothing leaves the machine). */
+function reportMockActivity(fake: FakePlatform): void {
+  for (const e of fake.emails) {
+    process.stderr.write(`[${MOCKS_FILENAME}] email ${e.captured ? "captured by safe mode" : "accepted (not really sent)"}: ${e.kind} ${e.to}, subject ${JSON.stringify(e.subject)}\n`);
+  }
+  for (const c of fake.calls.filter((x) => x.op !== "email/send")) {
+    process.stderr.write(`[${MOCKS_FILENAME}] ${c.op}: ${c.outcome}${c.replayed ? " (idempotent replay)" : ""}\n`);
+  }
 }
 
 /**

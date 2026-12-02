@@ -39,4 +39,25 @@ export {
   type SectionName,
   type FormatOptions,
 } from "./report.js";
-export { createMockKnowledge, createMockResources } from "@tapaworker/resource-sdk";
+export { createMockKnowledge, createMockResources, createMockServices, FakePlatform, type FakePlatformOptions } from "@tapaworker/resource-sdk";
+export {
+  createFakePlatform,
+  isFakePlatformKit,
+  FakeCRM,
+  FakeEmail,
+  FakeCalendar,
+  FakeKnowledgeBase,
+  FakeResourceRegistry,
+  type FakePlatformKit,
+} from "./fakes.js";
+export { startFakeGateway, type FakeGateway, type FakeGatewayOptions, type RecordedGatewayRequest, type CannedResponse } from "./fake-gateway.js";
+export {
+  runPlatformConformance,
+  runWorkflowTemplateConformance,
+  loadPlatformFixtures,
+  loadTemplateFixtures,
+  callCapability,
+  CONFORMANCE_TOKEN,
+  type PlatformFixture,
+  type TemplateFixtures,
+} from "./platform-conformance.js";

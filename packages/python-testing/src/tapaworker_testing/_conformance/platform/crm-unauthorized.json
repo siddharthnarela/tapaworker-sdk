@@ -1,0 +1,58 @@
+{
+  "name": "crm-unauthorized",
+  "description": "The workspace's CRM connection rejected its credentials: 401 UNAUTHORIZED.",
+  "call": "crm.contacts.upsert",
+  "args": {
+    "records": [
+      {
+        "email": "asha@example.com",
+        "properties": {
+          "firstname": "Asha"
+        }
+      }
+    ]
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.write"
+    ],
+    "declared": [
+      "crm.write"
+    ]
+  },
+  "gateway": {
+    "status": 401,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "UNAUTHORIZED",
+        "message": "The CRM rejected the connection's credentials",
+        "retryable": false
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/upsert",
+      "body": {
+        "records": [
+          {
+            "email": "asha@example.com",
+            "properties": {
+              "firstname": "Asha"
+            }
+          }
+        ]
+      },
+      "idempotency_key": "152523bb7918b70f54b6f14b3d598ec6cbc1485e68bf1a2a549294206ad1ae76",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "UNAUTHORIZED",
+      "retryable": false
+    }
+  }
+}
