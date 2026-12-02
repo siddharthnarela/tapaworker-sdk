@@ -666,6 +666,18 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
       hint: "Add the credential, e.g.\nconfiguration:\n  required:\n    - {key: api_key, description: \"API key from the provider's dashboard\", secret: true}",
     });
   }
+  // The spec allows oauth2, but the TapAworker registry cannot run the OAuth flow for a workspace yet and refuses such a
+  // resource at publish time (Main contracts.code_resources registry rule `oauth_not_supported_yet`). Warn here so a
+  // developer learns it before uploading; local runs and tests keep working.
+  if (auth.type === "oauth2") {
+    issues.push({
+      severity: "warning",
+      code: "oauth_not_supported_yet",
+      message: "auth.type oauth2 is not accepted by the TapAworker registry yet; publishing will be refused",
+      path: ["auth", "type"],
+      hint: "Use auth.type api_key (a secret configuration entry) until OAuth connections ship.",
+    });
+  }
   if (auth.type === "oauth2" && seenKeys.has("oauth_access_token")) {
     issues.push({
       severity: "warning",

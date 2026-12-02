@@ -94,6 +94,15 @@ describe("error messages", () => {
     expect(r.errors[0]!.hint).toBe("Set permissions: [knowledge.read]");
   });
 
+  it("warns that the registry refuses oauth2 for now", () => {
+    const text = base.replace("permissions: []\nactions:",
+      "permissions: []\nauth: {type: oauth2, oauth2: {provider: google, scopes: [email]}}\nactions:");
+    const r = validateManifestText(text);
+    expect(r.valid).toBe(true);
+    expect(r.warnings.map((w) => w.code)).toContain("oauth_not_supported_yet");
+    expect(validateManifestText(base).warnings.map((w) => w.code)).not.toContain("oauth_not_supported_yet");
+  });
+
   it("warns about wildcard hosts and missing examples", () => {
     const text = base
       .replace("permissions: []\nactions:", 'permissions: [internet.read]\nnetwork: {allow: ["*.example.com"]}\nactions:')
