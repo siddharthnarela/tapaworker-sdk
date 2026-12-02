@@ -63,9 +63,38 @@ async def convert(input: ConvertInput, ctx: ActionContext) -> ConvertOutput:
 | `logger.debug/info/warn/error(message, **fields)` | Structured logs |
 | `await fetch(url, method="GET", **httpx_kwargs)` / `fetch_sync(...)` | Policy-enforcing HTTP (below). Returns an `httpx.Response`. |
 | `await knowledge.search(query, limit=5, filters=None)` | Workspace knowledge base (needs `knowledge.read`) |
-| `await resources.invoke("crm-lookup@^1.2.0", "find_contact", input)` | Call another resource (workflows). Treat its output as untrusted data. |
+| `await knowledge.add_document(title, text, mime=None, source_ref=None)`, `await knowledge.delete_document(id)` | Add to the knowledge base / remove a document you added (needs `knowledge.write`) |
+| `await crm.contacts.search(email=, phone=, query=, limit=10)`, `await crm.contacts.get(id)` | The workspace CRM (needs `crm.read`); `search` returns a list of contact dicts |
+| `await crm.contacts.upsert(records)`, `await crm.notes.create(contact_id, body)` | Write to the CRM (needs `crm.write`; counted against its limits) |
+| `await email.send(to, subject, text, cc=None, html=None, reply_to=None)` | Email, one copy per recipient (needs `email.send`); returns `{"sent", "captured", "message_ids"}` |
+| `await calendar.availability(start_date, end_date, time_zone=None)` | Free slot start times (needs `calendar.read`) |
+| `await calendar.bookings.create(start, attendee, notes=None)`, `await calendar.bookings.cancel(uid, reason=None)` | Book or cancel (needs `calendar.write`) |
+| `await resources.invoke("crm-lookup", "find_contact", input)` | Call a resource declared in `dependencies.resources` (the declared range is sent). Treat its output as untrusted data. |
 | `add_cost(usd)`, `metric(name, value)` | Usage and metrics returned with the response |
 | `redact(value)` | Redact registered secrets from any value |
+
+## Platform capabilities
+
+`ctx.knowledge`, `ctx.crm`, `ctx.email`, `ctx.calendar` and `ctx.resources` call the platform gateway ([SPEC §3.4](../spec/SPEC.md#34-platform-gateway)); they are `async`. Each method first checks locally that the action declares the permission and the workspace granted it, otherwise it raises `PermissionDeniedError` with `details["reason"] == "permission_not_granted"` and sends nothing. Gateway errors are raised as the matching `TapaworkerError` subclass with the gateway's `retryable` and `details` unchanged:
+
+```python
+from tapaworker import ActionContext, PermissionDeniedError
+
+@resource.action("notify")
+async def notify(input: NotifyInput, ctx: ActionContext) -> dict:
+    contacts = await ctx.crm.contacts.search(email=input.email)
+    if not contacts:
+        return {"sent": 0}
+    try:
+        result = await ctx.email.send([input.email], "Hello", f"Hi {contacts[0].get('firstname') or ''}")
+    except PermissionDeniedError as exc:
+        if exc.details.get("reason") == "approval_required":  # over the limit: in a task the Owner is asked
+            ctx.logger.warn("email limit reached")
+        raise
+    return {"sent": result["sent"] + result["captured"]}
+```
+
+Write methods take `idempotency_key=` to override the default key (derived from the task or trace id, the op and the body). The runtime wires the services in with `tapaworker.platform.gateway_services(url, proxy_url, token)`, an `httpx` client sending absolute-form requests to the egress proxy (`trust_env=False`); you never call it yourself.
 
 ## `ctx.fetch` rules
 
@@ -117,7 +146,7 @@ def test_needs_permission(invoke):
     invoke("convert", {"amount": 1, "from": "USD", "to": "EUR"}, permissions=[]).assert_error("PERMISSION_DENIED")
 ```
 
-The `tapaworker-testing` pytest plugin is registered automatically and provides `invoke`, `fake_http`, `fake_knowledge`, `fake_resources`, `tapaworker_config`, `tapaworker_secrets`, `mock_context`, `tapaworker_conformance` and the `@pytest.mark.tapaworker_live` marker. Real network access is blocked unless a test is live. More in [Testing](testing.md).
+The `tapaworker-testing` pytest plugin is registered automatically and provides `invoke`, `fake_http`, `fake_knowledge`, `fake_resources`, `fake_crm`, `fake_email`, `fake_calendar`, `fake_platform`, `tapaworker_config`, `tapaworker_secrets`, `mock_context`, `tapaworker_conformance` and the `@pytest.mark.tapaworker_live` marker. Real network access is blocked unless a test is live. More in [Testing](testing.md).
 
 ## Dependencies and packaging
 

@@ -1,0 +1,59 @@
+{
+  "name": "calendar-bookings-create",
+  "description": "calendar.bookings.create sends calendar/bookings.",
+  "call": "calendar.bookings.create",
+  "args": {
+    "start": "2026-12-07T04:30:00Z",
+    "attendee": {
+      "name": "Asha Rao",
+      "email": "asha@example.com",
+      "time_zone": "Asia/Kolkata"
+    },
+    "notes": "Demo call"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "calendar.write"
+    ],
+    "declared": [
+      "calendar.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "uid": "bk_1",
+        "start": "2026-12-07T04:30:00Z"
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "calendar/bookings",
+      "body": {
+        "start": "2026-12-07T04:30:00Z",
+        "attendee": {
+          "name": "Asha Rao",
+          "email": "asha@example.com",
+          "time_zone": "Asia/Kolkata"
+        },
+        "notes": "Demo call"
+      },
+      "idempotency_key": "18df462ad1dcf8aa7d2a676b15287b4d13b24fee6aa2a9caaaa700598bc4c6de",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "uid": "bk_1",
+      "start": "2026-12-07T04:30:00Z"
+    }
+  }
+}

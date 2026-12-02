@@ -173,7 +173,10 @@ async def _invoke(inv: _Invocation, req: Any, load_error: Exception | None) -> d
     # 5. permissions
     missing = sorted(set(action["permissions"]) - granted)
     if missing:
-        raise E.PermissionDeniedError(f"permission(s) not granted: {', '.join(missing)}", details={"missing": missing})
+        raise E.PermissionDeniedError(
+            f"permission(s) not granted: {', '.join(missing)}",
+            details={"missing": missing, "reason": "permission_not_granted"},
+        )
     # 6. configuration
     config_values: dict[str, Any] = {}
     for e in manifest["configuration"]["optional"]:

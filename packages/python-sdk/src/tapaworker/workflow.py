@@ -15,7 +15,8 @@ from . import errors as E
 from .retry import backoff_delays
 
 _REF = r"(?:input|steps|config)(?:\.[A-Za-z0-9_\-]+)*"
-_TEMPLATE = re.compile(r"\{\{\s*(" + _REF + r")\s*\}\}")
+# Any `{{ ... }}` is a template; references outside input/steps/config (secrets included) resolve to None.
+_TEMPLATE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _OPERAND = r'"(?:[^"\\]|\\.)*"|[^\s=!<>]+'
 _EXPR = re.compile(
     r"^\s*(?P<neg>!)?\s*(?P<left>" + _OPERAND + r")\s*(?:(?P<op>==|!=|>=|<=|>|<)\s*(?P<right>" + _OPERAND + r"))?\s*$"
@@ -28,8 +29,16 @@ class ExpressionError(ValueError):
 
 
 def resolve_ref(ref: str, scope: dict[str, Any]) -> Any:
-    """`steps.lookup.output.items.0.name` -> value, or None when any segment is missing."""
-    parts = ref.split(".")
+    """`steps.lookup.output.items.0.name` -> value, or None when any segment is missing.
+
+    Only `input.*`, `config.*`, `steps.<id>.output.*` and `steps.<id>.status` are addressable (spec
+    conformance/workflow/templates.json); anything else, secrets included, is None.
+    """
+    parts = ref.strip().split(".")
+    if parts[0] not in ("input", "steps", "config"):
+        return None
+    if parts[0] == "steps" and (len(parts) < 3 or parts[2] not in ("output", "status") or (parts[2] == "status" and len(parts) > 3)):
+        return None
     cur: Any = scope
     for part in parts:
         if isinstance(cur, dict):

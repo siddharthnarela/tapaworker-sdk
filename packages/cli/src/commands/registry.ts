@@ -306,6 +306,10 @@ Examples:
         process.exitCode = EXIT.FAILURE;
         return;
       }
+      const warned = info.checks.filter((k) => k.warning);
+      if (!o.skipLocalChecks && warned.length && !g.json) {
+        for (const k of warned) process.stderr.write(`${sym.warn} ${k.name}: ${k.message}${k.code ? c.dim(` [${k.code}]`) : ""}\n`);
+      }
       if (!info.id || !info.version) throw new CliError("Cannot read the resource id and version from the artifact", { hint: "Build it with `tapaworker package`." });
       const { client, profile, baseUrl } = await clientFor(o);
       const started = Date.now();

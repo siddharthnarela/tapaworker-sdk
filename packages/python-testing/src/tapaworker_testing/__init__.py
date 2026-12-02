@@ -6,7 +6,7 @@ from .harness import InvokeResult, ResourceHarness
 from .report import build_report, format_report
 from .templates import PLACEHOLDERS, render_template
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "PLACEHOLDERS",

@@ -11,20 +11,70 @@ export {
   type Permission,
   type ResourceDefinition,
 } from "./resource.js";
-export type {
-  Context,
-  ConfigReader,
-  SecretReader,
-  Logger,
-  KnowledgeClient,
-  KnowledgeHit,
-  KnowledgeSearchOptions,
-  FetchLike,
-  FetchInit,
-  ResourceInvoker,
-  ResourceRef,
-} from "./context.js";
-export { createGuardedFetch, hostAllowed } from "./context.js";
+export type { Context, ConfigReader, SecretReader, Logger, FetchLike, FetchInit } from "./context.js";
+export {
+  createCapabilities,
+  parseResourceRef,
+  type CallInfo,
+  type CallOptions,
+  type PlatformServices,
+  type PlatformCapabilities,
+  type KnowledgeClient,
+  type KnowledgeHit,
+  type KnowledgeSearchOptions,
+  type KnowledgeDocument,
+  type KnowledgeDocumentResult,
+  type KnowledgeCapability,
+  type ResourceInvoker,
+  type ResourceRef,
+  type ResourcesCapability,
+  type CrmClient,
+  type CrmCapability,
+  type CrmContact,
+  type CrmContactSearch,
+  type CrmContactRecord,
+  type CrmNote,
+  type EmailClient,
+  type EmailCapability,
+  type EmailMessage,
+  type EmailSendResult,
+  type CalendarClient,
+  type CalendarCapability,
+  type CalendarAvailabilityQuery,
+  type CalendarAttendee,
+  type CalendarBooking,
+  type CalendarBookingResult,
+} from "./capabilities.js";
+export {
+  createGatewayServices,
+  createGatewayClient,
+  gatewayServices,
+  canonicalJson,
+  idempotencyKey,
+  parseGatewayResponse,
+  errorForStatus,
+  PLATFORM_HOST,
+  PLATFORM_BASE_URL,
+  MAX_GATEWAY_BODY_BYTES,
+  GATEWAY_STATUS_FOR_CODE,
+  type GatewayOptions,
+  type GatewayClient,
+} from "./platform.js";
+export {
+  FakePlatform,
+  GATEWAY_OPS,
+  DEFAULT_PLATFORM_LIMITS,
+  HARD_MAX_ITEMS,
+  type FakePlatformOptions,
+  type FakeCall,
+  type FakeEmailRecord,
+  type FakeBooking,
+  type FakeKnowledgeDoc,
+  type FakeLimit,
+  type FakeResourceMock,
+  type FakeResourceHandler,
+} from "./fake-platform.js";
+export { createContext, createGuardedFetch, hostAllowed, type ContextInit } from "./context.js";
 export {
   TapaworkerError,
   errors,
@@ -65,4 +115,4 @@ export {
   type StepResult,
   type WorkflowScope,
 } from "./workflow.js";
-export { createMockKnowledge, createMockResources, MOCKS_FILENAME, type Mocks } from "./mocks.js";
+export { createMockKnowledge, createMockResources, createMockPlatform, createMockServices, MOCKS_FILENAME, type Mocks } from "./mocks.js";

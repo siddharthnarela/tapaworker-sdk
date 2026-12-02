@@ -30,7 +30,15 @@ Only `published` versions appear in search and are picked automatically. An exac
 - An `id@version` that has reached `uploaded` is immutable: its artifact and `content_digest` never change. Fixes need a new version.
 - A version number is free again only after `validation_failed` (nothing was deployed). After `changes_requested`, `approved` or later, the number is used for good, even after `yanked`.
 - The first developer whose submission is accepted owns the resource id; ids of built-in resources are reserved. Resource ids are never reused.
-- Artifact signing (`signature.json`) is reserved and not applied in this registry release.
+- **Signing (spec 1.1).** When a reviewer approves a version, the platform signs it: a canonical payload
+  `tapaworker.artifact-signature/1` with `{resource_id, package_id, version, artifact_sha256, content_digest, env, signed_at}`
+  (sorted keys, compact JSON) is hashed with SHA-256 and signed with ECDSA P-256 (`ECDSA_SHA_256`) by a KMS key that
+  only the platform holds. The signature is stored next to the version (insert-only) and travels with every deploy.
+  Before each deploy the platform re-checks the artifact bytes against `artifact_sha256`, the extracted content against
+  `content_digest`, the id, version and environment, and the signature against the pinned public key; any mismatch
+  stops the deploy (`signature_missing` / `signature_invalid`). Developers do nothing for this: the signature is not
+  added to the `.tapaworker.tgz` (`signature.json` stays reserved and a build MUST NOT include it), and it covers exactly
+  what the reviewer approved, so an artifact changed after approval can never be deployed.
 
 ## Environments and version ranges
 

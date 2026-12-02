@@ -1,0 +1,53 @@
+{
+  "name": "knowledge-add-document-markdown",
+  "description": "mime and source_ref are passed when given.",
+  "call": "knowledge.add_document",
+  "args": {
+    "title": "FAQ",
+    "text": "# FAQ\n\nQ: Do you ship to Pune? A: Yes.",
+    "mime": "text/markdown",
+    "source_ref": "https://example.com/faq"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.write"
+    ],
+    "declared": [
+      "knowledge.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "document_id": "doc_78",
+        "status": "indexed"
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/documents",
+      "body": {
+        "title": "FAQ",
+        "text": "# FAQ\n\nQ: Do you ship to Pune? A: Yes.",
+        "mime": "text/markdown",
+        "source_ref": "https://example.com/faq"
+      },
+      "idempotency_key": "dbdcdd9746d27ca82ed005e9913c96f4a85aff8b710d416f994edb69cadda511",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "document_id": "doc_78",
+      "status": "indexed"
+    }
+  }
+}

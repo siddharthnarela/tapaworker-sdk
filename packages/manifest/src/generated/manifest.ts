@@ -11,9 +11,9 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.x validators accept "1.0".
+   * Version of the manifest format. Spec 1.1 validators accept "1.0" and "1.1" (a "1.0" manifest is always a valid "1.1" manifest).
    */
-  schema_version: "1.0";
+  schema_version: "1.0" | "1.1";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */

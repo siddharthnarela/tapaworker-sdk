@@ -38,6 +38,7 @@ export interface RuntimeManifest {
   actions?: RuntimeActionManifest[];
   /** workflow only */
   steps?: Array<{ id: string; uses: string; with?: Record<string, unknown>; when?: string; on_error?: "fail" | "continue" | "retry" }>;
+  dependencies?: { file?: string; resources?: Array<{ id: string; version: string }> };
   /** knowledge_processor only */
   accepts?: string[];
   produces?: string[];

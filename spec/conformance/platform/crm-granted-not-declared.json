@@ -1,0 +1,42 @@
+{
+  "name": "crm-granted-not-declared",
+  "description": "A permission granted by the workspace but not declared by the running action is refused locally.",
+  "call": "crm.contacts.search",
+  "args": {
+    "email": "asha@example.com"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.read",
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {},
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": null,
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "details": {
+        "reason": "permission_not_granted",
+        "permission": "crm.read"
+      }
+    }
+  }
+}

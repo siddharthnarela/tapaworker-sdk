@@ -15,6 +15,7 @@ const FILES = [
   "invoke-request.schema.json",
   "invoke-response.schema.json",
   "describe.schema.json",
+  "platform-gateway.schema.json",
 ];
 
 if (!existsSync(source)) {

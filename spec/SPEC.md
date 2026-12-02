@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.0
+# TapAworker Resource Specification 1.1
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -8,7 +8,8 @@ This is the contract every TapAworker resource follows, whatever language it is 
 | [`permissions.yaml`](permissions.yaml) | The fixed permission vocabulary |
 | [`invoke-request.schema.json`](invoke-request.schema.json), [`invoke-response.schema.json`](invoke-response.schema.json) | The `tapaworker.invoke/1` protocol |
 | [`describe.schema.json`](describe.schema.json) | The `tapaworker.describe/1` protocol |
-| [`error-codes.yaml`](error-codes.yaml) | Invocation error codes |
+| [`error-codes.yaml`](error-codes.yaml) | Invocation error codes and `details.reason` values |
+| [`platform-gateway.schema.json`](platform-gateway.schema.json) | The platform gateway behind `ctx.knowledge`, `ctx.crm`, `ctx.email`, `ctx.calendar` and `ctx.resources` (section 3.4) |
 | [`artifact.md`](artifact.md) | The `.tapaworker.tgz` package |
 | [`lifecycle.md`](lifecycle.md) | Registry states, immutability, environments |
 | [`registry-api.yaml`](registry-api.yaml) | The developer registry API (OpenAPI 3.1) the CLI uses to publish |
@@ -35,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` (a string). |
+| `schema_version` | yes | `"1.1"` or `"1.0"` (a string). Spec 1.1 adds no manifest fields, so both mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -100,7 +101,17 @@ network:
 - Inside an action, the effective permissions are the **granted** permissions intersected with the permissions **that action declares** (both with `implies` expanded). An action cannot use a permission that only another action declares.
 - Connections other than HTTP(S), such as database drivers, are not mediated by the SDK. The platform enforces egress for them at the network layer. For `database.*`, the platform allows the host of the connection string the workspace configured.
 - **On the platform**, code runs in an isolated function with no direct internet access and no DNS. Its only way out is the platform's egress proxy, which the runtime sets per invocation through the standard proxy variables (`HTTPS_PROXY`; in Node.js a global proxy dispatcher, so `fetch` uses it). The proxy allows `CONNECT` to port 443 only, only to the hosts in `network.allow` (same wildcard rules), and never to private, loopback, link-local or cloud-metadata addresses; it resolves names itself and connects to the address it resolved. Plain HTTP, other ports and raw sockets fail. `ctx.fetch` in both SDKs honours the proxy; other HTTP clients work only if they honour `HTTPS_PROXY`.
-- **Supported permissions in this registry release:** code resources published through the registry may declare only `internet.read` and `internet.write`. Platform-mediated permissions (`crm.*`, `email.send`, `knowledge.*`, `calendar.*`, `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) and `dependencies.resources` are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. Content-only resources are not published through the registry yet.
+- **Platform-mediated permissions.** `knowledge.*`, `crm.*`, `email.send` and `calendar.*` are not network permissions: the action uses them through `ctx.knowledge`, `ctx.crm`, `ctx.email` and `ctx.calendar`, which call the platform gateway (section 3.4). They need no `network.allow` entry. The workspace's own connections (its CRM, its calendar, TapAworker's mail sender) do the work; the resource never sees their credentials.
+- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only resources are not published through the registry yet.
+- **Limits.** Counted permissions have default per-install limits:
+
+  | Permission | Counted | Per call | Per day |
+  |---|---|---|---|
+  | `email.send` | recipients (`to` + `cc`) | 20 | 200 |
+  | `crm.write` | records (each upserted contact, each note) | 50 | 500 |
+
+  A call over a limit is refused with `PERMISSION_DENIED` and `details {reason: "approval_required", permission, window: "call" \| "day", limit, requested}`; nothing is sent. When the resource runs inside a task, the platform asks the workspace Owner to approve (the request expires after 72 hours, which counts as a refusal); an approved re-run is allowed up to 500 recipients or records per call. In calls and chats there is nobody to ask, so the refusal stands. One invocation may make at most 100 gateway calls (`RATE_LIMITED`, `reason: too_many_calls`). Design actions so a re-run is harmless: the SDK sends an `Idempotency-Key` with every gateway call (section 3.4), so writes that already succeeded are not repeated.
+- **Safe mode.** A version that is `approved` but not yet `published` runs in TapAworker's own workspaces only (see [`lifecycle.md`](lifecycle.md)). There, email to addresses outside `@tapaworker.in` is captured instead of sent (counted in `data.captured`), and CRM and calendar calls use TapAworker's test connections, never a client's data. Published versions run normally.
 
 ### 2.5 Configuration and auth
 
@@ -127,7 +138,7 @@ auth:
 ```yaml
 dependencies:
   file: requirements.txt         # requirements.txt | pyproject.toml (python), package.json (typescript)
-  resources:                     # registry resources this one invokes (workflows)
+  resources:                     # registry resources this one invokes (ctx.resources.invoke, workflow steps)
     - {id: crm-lookup, version: "^1.2.0"}
 execution:
   timeout_seconds: 30            # 1-300, default 30
@@ -144,6 +155,14 @@ metadata:
 ```
 
 Version ranges use an npm-style subset: `1.2.3`, `=1.2.3`, `^1.2.3`, `~1.2.3`, `>=1.0.0 <2.0.0`, `1.x`, `1.2.x`, `*`, and alternatives joined with `||`.
+
+**Resource dependencies.** Any resource type (not only workflows) may call another registry resource with `ctx.resources.invoke("<id>", action, input)`; the id MUST be listed in `dependencies.resources`. The SDK sends the declared `"<id>@<range>"` as the reference (a different range in the call is ignored) and refuses an undeclared id locally (`PERMISSION_DENIED`, `reason: dependency_not_declared`). On the platform:
+
+- Installing a resource also installs its dependencies in the same workspace, on one combined approval card. The platform resolves the highest installed version that satisfies the range.
+- The dependency runs with **its own** granted permissions and limits, never the caller's. Its cost is charged to the same task.
+- A call chain is at most 3 deep (a tool call is depth 1; `reason: max_depth`) and may not revisit a resource (`reason: cycle`).
+- A dependency that is not installed or whose version is yanked fails with `NOT_FOUND` (`reason: dependency_not_installed` / `yanked`).
+- Its output is untrusted data, like any resource output.
 
 ### 2.7 Per-type rules
 
@@ -189,6 +208,7 @@ Invoking `run` executes the steps in order. The SDK runs `action:` steps in proc
 - **`steps.<id>.status`** is `ok`, `error` or `skipped`.
 - **`on_error`.** `fail` stops the workflow with the step's error. `continue` records the error and goes on. `retry` retries the step using `execution.retries`, then fails.
 - **Output.** The output of `run` is the output of the last step whose status is `ok`. It is validated against `run`'s `output_schema`.
+- **Registry rules (this release).** The platform runs published workflows itself, step after step, with no loops and no branches. The registry therefore refuses a workflow that uses `when` (`workflow_branch_not_supported`) or `on_error: retry` (`workflow_retry_not_supported`); `on_error: fail` and `continue` are supported. Both stay valid in the manifest and in local runs, and `tapaworker publish` warns about them before uploading. Each `action:` step runs the resource's own action with that action's permissions; each `<id>@<range>#<action>` step is a dependency call (above). Templates follow [`conformance/workflow/templates.json`](conformance/workflow/templates.json), which every implementation (both SDKs and the platform) MUST pass.
 
 #### Knowledge processors
 
@@ -308,8 +328,57 @@ Both SDKs give handlers an `ActionContext` with the same capabilities (names fol
 | `secrets.get(key)` / `secrets.require(key)` | secret values; registered for redaction |
 | `logger.debug/info/warn/error(message, **fields)` | structured logs, returned in `logs` and mirrored to stderr |
 | `fetch(method, url, ...)` | HTTP client that enforces the network allowlist and `internet.*` permissions, adds `x-tapaworker-trace-id`, counts `usage.external_calls`. Connection failures raise `UPSTREAM_ERROR` and timeouts `TIMEOUT`. With `raise_for_status` (the default) it also maps HTTP 401/403 to `UNAUTHORIZED`, 404 to `NOT_FOUND`, 429 to `RATE_LIMITED`, 5xx to `UPSTREAM_ERROR` (retryable) and other 4xx to `UPSTREAM_ERROR` (not retryable) |
-| `knowledge.search(query, limit)` | needs `knowledge.read`; implemented by the platform; locally provided by the test harness or a configured stub |
-| `resources.invoke(ref, action, input)` | used by workflows; implemented by the platform; locally mocked |
+| `knowledge.search(query, limit, filters)` | needs `knowledge.read`; gateway op `knowledge/search`; returns the hits |
+| `knowledge.add_document(title, text, mime?, source_ref?)` / `knowledge.delete_document(document_id)` | need `knowledge.write`; ops `knowledge/documents` and `knowledge/documents/delete` (only documents this install added can be deleted) |
+| `crm.contacts.search({email \| phone \| query, limit})` / `crm.contacts.get(id)` | need `crm.read`; ops `crm/contacts/search` (returns the contacts) and `crm/contacts/get` (returns the contact) |
+| `crm.contacts.upsert(records)` / `crm.notes.create(contact_id, body)` | need `crm.write`; ops `crm/contacts/upsert` and `crm/notes`; counted against the `crm.write` limits |
+| `email.send(to, subject, text, cc?, html?, reply_to?)` | needs `email.send`; op `email/send`; one email per recipient; counted against the `email.send` limits |
+| `calendar.availability(start_date, end_date, time_zone?)` | needs `calendar.read`; op `calendar/availability`; returns the free slot start times |
+| `calendar.bookings.create(start, attendee, notes?)` / `calendar.bookings.cancel(uid, reason?)` | need `calendar.write`; ops `calendar/bookings` and `calendar/bookings/cancel` |
+| `resources.invoke(ref, action, input)` | calls a resource declared in `dependencies.resources` (section 2.6); op `resources/invoke`; returns its output (untrusted data) |
+
+Every platform capability checks **locally first** that the permission is usable by this action (declared by the action and granted by the workspace, with `implies` expanded). If not, it raises `PERMISSION_DENIED` with `details {reason: "permission_not_granted", permission}` and sends nothing, so local tests fail exactly like the platform would. On the platform the gateway checks again. Locally, the CLI and the test harnesses provide fakes (`tapaworker.mocks.json` in `tapaworker dev`; `FakeCRM`, `FakeEmail`, `FakeCalendar`, `FakeKnowledge`, `FakeResources` in the testing packages) that apply the same request rules and limits as the gateway.
+
+### 3.4 Platform gateway
+
+The platform capabilities in 3.3 are calls to the platform gateway. Resource code never calls it directly: the SDK does, and it is the only way code reaches workspace data. The request and response of each op are in [`platform-gateway.schema.json`](platform-gateway.schema.json).
+
+**Transport.** On the platform the invocation envelope carries the egress proxy (`proxy_url`, `token`) and the gateway URL `http://platform.internal/v1`. The SDK sends each call as
+
+```
+POST http://platform.internal/v1/<op> HTTP/1.1          <- absolute form, sent to the proxy at proxy_url
+Host: platform.internal
+Proxy-Authorization: Basic base64("tw:" + token)
+Content-Type: application/json
+Content-Length: <n>                                      <- required; no chunked bodies; at most 1 MB
+Idempotency-Key: <64 hex>
+X-Tapaworker-Trace: <trace_id>
+```
+
+over a plain connection to the proxy (never `CONNECT`, never a DNS lookup of `platform.internal`, never the process-wide proxy settings). The proxy checks the token and forwards the call to the platform; responses are at most 1 MB. SDKs expose this as `createGatewayServices({url, proxyUrl, token})` (TypeScript) and `gateway_services(url, proxy_url, token)` (Python), which return the `knowledge`, `resources`, `crm`, `email` and `calendar` services the runtime passes to the runner.
+
+**Ops** (all `POST`, under `/v1`):
+
+| Op | Permission | Request → `data` | Counted |
+|---|---|---|---|
+| `knowledge/search` | knowledge.read | `{query ≤2000, limit 1–50 (5), filters?}` → `{results: [{id, text, score, title, source, metadata}]}` | – |
+| `knowledge/documents` | knowledge.write | `{title, text ≤200 000, mime: text/plain \| text/markdown, source_ref?}` → `{document_id, status}` | – |
+| `knowledge/documents/delete` | knowledge.write | `{document_id}` (only documents this install created) → `{deleted}` | – |
+| `crm/contacts/search` | crm.read | `{email? \| phone? \| query?, limit ≤50 (10)}` → `{contacts: [{id, email, phone, firstname, lastname, company}]}` | – |
+| `crm/contacts/get` | crm.read | `{id}` → `{contact}` | – |
+| `crm/contacts/upsert` | crm.write | `{records: [{email? \| phone?, properties {}}]}` → `{ids}` | records |
+| `crm/notes` | crm.write | `{contact_id, body ≤10 000}` → `{note_id}` | 1 record |
+| `email/send` | email.send | `{to [], cc []?, subject ≤200, text ≤100 000, html?, reply_to?}` → `{sent, captured, message_ids}` | recipients (to + cc) |
+| `calendar/availability` | calendar.read | `{start_date, end_date (≤14 days), time_zone?}` → `{slots: [iso]}` | – |
+| `calendar/bookings` | calendar.write | `{start, attendee {name, email, time_zone, phone?}, notes?}` → `{uid, start}` | – |
+| `calendar/bookings/cancel` | calendar.write | `{uid, reason?}` → `{cancelled}` | – |
+| `resources/invoke` | a declared dependency | `{ref "<id>@<range>", action, input}` → `{output}` | – |
+
+**Responses.** Success is HTTP 200 with `{"ok": true, "data": {...}, "usage": {"cost_usd": 0.0004, "counted": 1}}`; the SDK returns `data` (or the list or object inside it, as in 3.3). Failure is `{"ok": false, "error": {"code", "message", "retryable", "details": {"reason"?, ...}}}` with the status for its code: 400 `INVALID_INPUT`, 401 `UNAUTHORIZED` (the workspace's connector rejected its credentials), 403 `PERMISSION_DENIED`, 404 `NOT_FOUND`, 412 `CONFIG_MISSING` (the workspace has not connected that service), 429 `RATE_LIMITED`, 500 `INTERNAL`, 502 `UPSTREAM_ERROR`, 504 `TIMEOUT`. The SDK raises the matching error with the gateway's `code`, `message`, `retryable` and `details` unchanged, so code can branch on `details.reason` (the values are listed in [`error-codes.yaml`](error-codes.yaml)). A response that is not in this format (for example the proxy refusing the token with 407) maps by status: 407 → `PERMISSION_DENIED` `reason: token_invalid`, 413 → `INVALID_INPUT`, other statuses as in `ctx.fetch`. A connection failure is `UPSTREAM_ERROR` (retryable), and running out of time is `TIMEOUT`; each call is bounded by the action's remaining time.
+
+**Idempotency.** Every call carries `Idempotency-Key`, by default the lowercase hex SHA-256 of the UTF-8 text `<scope>` + `"\n"` + `<op>` + `"\n"` + `<canonical body>`, where `scope` is the task id, or the trace id when there is no task, or the invocation id when there is neither, and the canonical body is the request body as JSON with object keys sorted, no whitespace, and non-ASCII characters written as-is. The platform remembers the result of every write op for 24 hours per install and key, and answers a repeat with the stored result instead of acting again: an approved re-run of a task does not send the same email twice. Pass your own key (`idempotencyKey` / `idempotency_key`) when two identical writes in one task are really meant.
+
+**Security.** The token in `Proxy-Authorization` identifies the invocation (install, version, action, granted permissions, declared dependencies, call chain); it expires with the invocation and is redacted from logs and output like a secret. The gateway checks, in order: the token, the workspace, that the install is active and the version approved and not yanked, the permission (declared by the action and still granted), the limits, then safe mode. It logs each call (op, status, counts; never the payload).
 
 ## 4. Local runner protocol
 
@@ -377,4 +446,6 @@ actions:
 - every file in `conformance/manifests/valid/` validates with no errors;
 - every file in `conformance/manifests/invalid/` fails, and the code in its `# expected_error:` comment is among the reported codes;
 - every `conformance/invoke/generic/*.json` fixture passes against any valid project;
-- every `conformance/invoke/conformance/*.json` fixture passes against the conformance resource built with that SDK.
+- every `conformance/invoke/conformance/*.json` fixture passes against the conformance resource built with that SDK;
+- every `conformance/platform/*.json` fixture passes against the SDK's gateway client (spec 1.1);
+- every case in `conformance/workflow/templates.json` renders as stated (spec 1.1).

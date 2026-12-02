@@ -48,6 +48,7 @@ jobs:
         run: |
           node packages/security/dist/bin.js examples/typescript-tool --offline
           node packages/security/dist/bin.js examples/workflow --offline
+          node packages/security/dist/bin.js examples/crm-followup --offline
       - name: Dependency audit of this repository (runtime dependencies)
         run: npm audit --omit=dev --audit-level=high
 

@@ -1,12 +1,53 @@
-/** Local stand-ins for platform services: a keyword knowledge base and mocked resource calls. */
-import type { KnowledgeClient, KnowledgeHit, ResourceInvoker } from "./context.js";
+/**
+ * Local stand-ins for platform services: `tapaworker.mocks.json` (used by `tapaworker dev` and the local runner when
+ * env is "local"), a keyword knowledge base and mocked resource calls.
+ */
+import type { KnowledgeClient, KnowledgeHit, PlatformServices, ResourceInvoker } from "./capabilities.js";
 import { TapaworkerError, isErrorCode } from "./errors.js";
+import { FakePlatform, type FakeLimit } from "./fake-platform.js";
 
 export const MOCKS_FILENAME = "tapaworker.mocks.json";
 
+/**
+ * The tapaworker.mocks.json format. Every section is optional:
+ *
+ * ```json
+ * {
+ *   "knowledge": [{"title": "Refunds", "text": "Refunds take 7 days."}],
+ *   "resources": {"crm-lookup#find_contact": {"output": {"found": true}}},
+ *   "crm": {"contacts": [{"id": "c_1", "email": "asha@example.com", "firstname": "Asha"}]},
+ *   "calendar": {"slots": ["2026-12-07T04:30:00Z"]},
+ *   "email": {"safe_mode": true},
+ *   "platform": {"approved": false, "limits": {"email.send": {"per_call": 20, "per_day": 200}}}
+ * }
+ * ```
+ */
 export interface Mocks {
   knowledge?: Array<{ id?: string; text: string; title?: string; source?: string; metadata?: Record<string, unknown> }>;
-  resources?: Record<string, { output?: unknown; error?: { code: string; message: string; retryable?: boolean } }>;
+  resources?: Record<string, { output?: unknown; error?: { code: string; message: string; retryable?: boolean; details?: Record<string, unknown> } }>;
+  crm?: { contacts?: Array<Record<string, unknown>>; connected?: boolean };
+  calendar?: { slots?: string[]; connected?: boolean };
+  email?: { safe_mode?: boolean; connected?: boolean };
+  platform?: { approved?: boolean; limits?: Partial<Record<"email.send" | "crm.write", FakeLimit>> };
+}
+
+/** A FakePlatform holding the mocks (knowledge, CRM contacts, calendar slots, resources). */
+export function createMockPlatform(mocks: Mocks): FakePlatform {
+  return new FakePlatform({
+    ...(mocks.knowledge ? { knowledge: mocks.knowledge } : {}),
+    ...(mocks.crm?.contacts ? { contacts: mocks.crm.contacts as Array<{ id?: string }> } : {}),
+    ...(mocks.calendar?.slots ? { slots: mocks.calendar.slots } : {}),
+    ...(mocks.resources ? { resources: mocks.resources } : {}),
+    ...(mocks.platform?.limits ? { limits: mocks.platform.limits } : {}),
+    approved: mocks.platform?.approved === true,
+    safeMode: mocks.email?.safe_mode === true,
+    connected: { crm: mocks.crm?.connected !== false, calendar: mocks.calendar?.connected !== false, email: mocks.email?.connected !== false },
+  });
+}
+
+/** All platform services (`{ knowledge, resources, crm, email, calendar }`) from tapaworker.mocks.json content. */
+export function createMockServices(mocks: Mocks): Required<PlatformServices> {
+  return createMockPlatform(mocks).services();
 }
 
 /** A tiny keyword-scoring knowledge base for local development and tests. */

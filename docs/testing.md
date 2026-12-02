@@ -34,6 +34,8 @@ The CLI runs `tests/*.test.ts` with Node's built-in test runner (`node --test`),
 | `opts.config`, `opts.secrets`, `opts.permissions`, `opts.context` | Per-call configuration, secrets, granted permissions and context overrides |
 | `opts.knowledge` | Documents (or a client) for `ctx.knowledge.search` |
 | `opts.resources` | Mocks for other resources, keyed `"<resource-id>#<action>"`: `{ output }` or `{ error: { code, message } }` |
+| `opts.platform` | A fake platform from `createFakePlatform({ contacts, slots, knowledge, resources, safeMode, approved, limits, connected })` behind `ctx.crm`, `ctx.email`, `ctx.calendar`, `ctx.knowledge` and `ctx.resources`. Inspect `platform.crm.contacts / notes / calls`, `platform.email.sent / captured / outbox`, `platform.calendar.bookings`, `platform.knowledge.added`, `platform.resources.calls`; seed with `platform.crm.addContact`, `platform.calendar.addSlots`, `platform.resources.register(id, action, output)` |
+| `startFakeGateway({ platform })` | The same fakes behind a real socket that plays the egress proxy (absolute-form requests, `Proxy-Authorization`), for testing code that builds its own gateway services: pass `{ services: gw.services() }` |
 | `opts.manifest` | A project directory or a manifest object. Default: the project found from the working directory. |
 
 ```ts
@@ -52,6 +54,35 @@ test("upstream 503 is a retryable UPSTREAM_ERROR", async () => {
 
 `ctx.fetch` still enforces `network.allow` and permissions when a fake fetch is installed. A test that expects `PERMISSION_DENIED` for a forbidden host therefore proves what production will do.
 
+The platform fakes apply the gateway's rules too: request shapes (`spec/platform-gateway.schema.json`, so a bad email address is `INVALID_INPUT`), limits (21 recipients is `PERMISSION_DENIED` with `details.reason: "approval_required"`; pass `approved: true` to model an Owner-approved re-run), safe mode (`safeMode: true` captures email outside `@tapaworker.in`), missing connections (`connected: { crm: false }` gives `CONFIG_MISSING`) and idempotent replay (the same `Idempotency-Key` returns the first result).
+
+```ts
+import { createFakePlatform, invokeOk } from "@tapaworker/testing";
+
+test("emails the contact", async () => {
+  const platform = createFakePlatform({ contacts: [{ id: "c_1", email: "asha@example.com", firstname: "Asha" }] });
+  await invokeOk(resource, "send_follow_up", { email: "asha@example.com", topic: "Quote" }, { platform });
+  assert.equal(platform.email.sent[0]?.to, "asha@example.com");
+});
+```
+
+### `tapaworker dev` and `tapaworker.mocks.json`
+
+`tapaworker dev` (and the local runner whenever `env` is `local`) builds the same fakes from `tapaworker.mocks.json` in the project root, for both languages. Every section is optional:
+
+```json
+{
+  "knowledge": [{"title": "Refunds", "text": "Refunds are processed within 7 days."}],
+  "crm": {"contacts": [{"id": "c_1", "email": "asha@example.com", "firstname": "Asha"}], "connected": true},
+  "calendar": {"slots": ["2026-12-07T04:30:00Z", "2026-12-07T05:00:00Z"]},
+  "email": {"safe_mode": false},
+  "resources": {"page-summary#summarize_page": {"output": {"title": "...", "summary": "..."}}},
+  "platform": {"approved": false, "limits": {"email.send": {"per_call": 20, "per_day": 200}}}
+}
+```
+
+Nothing is sent anywhere. After each call the runner prints what the fakes did to stderr (`[tapaworker.mocks.json] email accepted (not really sent): to asha@example.com ...`), and `tapaworker dev` shows it. State lives for one invocation.
+
 ## Python unit tests
 
 The `tapaworker-testing` package registers a pytest plugin. Fixtures:
@@ -61,7 +92,9 @@ The `tapaworker-testing` package registers a pytest plugin. Fixtures:
 | `invoke(action, input, *, config=, secrets=, permissions=, context=)` | Returns an `InvokeResult`: `.assert_ok()` returns the output, `.assert_error(code)` returns the error, plus `.logs`, `.usage` and `.raw` |
 | `fake_http` | Canned responses for `ctx.fetch`: `.get/.post/.put/.patch/.delete(url_or_regex, status=, json=, text=, headers=)`. Each route records `.calls`. Unmatched requests fail the test. |
 | `tapaworker_config`, `tapaworker_secrets` | Defaults for every `invoke`. Override them in `conftest.py`. |
-| `fake_knowledge`, `fake_resources` | Back `ctx.knowledge.search` and `ctx.resources.invoke` (`.register(id, action, output)`, `.fail(id, action, code)`) |
+| `fake_knowledge`, `fake_resources` | Back `ctx.knowledge` (search, and `add_document` / `delete_document`: see `.added`) and `ctx.resources.invoke` (`.register(id, action, output)`, `.fail(id, action, code)`) |
+| `fake_crm`, `fake_email`, `fake_calendar` | Back `ctx.crm` (`.add_contact(...)`, `.contacts`, `.notes`), `ctx.email` (`.sent`, `.captured`, `.outbox`) and `ctx.calendar` (`.add_slots(...)`, `.bookings`). All share one `fake_platform` with the gateway's request rules, limits (`approved=True` lifts them), safe mode (`safe_mode=True`) and connections (`connected={"crm": False}`) |
+| `FakeGateway` | `with FakeGateway(fake_platform) as gw: gateway_services(gw.url, gw.proxy_url, gw.token)`: the fakes behind a real socket that plays the egress proxy |
 | `mock_context(action, ...)` | An `ActionContext` for unit-testing helper functions directly |
 | `tapaworker_conformance` | `.assert_passes()` runs the generic conformance fixtures through the real runner |
 
@@ -88,8 +121,9 @@ Real network calls are blocked in tests. Mark a test with `@pytest.mark.tapawork
 - **Permissions**: an action called without its permission returns `PERMISSION_DENIED`.
 - **Secrets**: a failing call does not echo the secret in errors, logs or output.
 - **Configuration**: a missing required key returns `CONFIG_MISSING`.
-- For workflows: each branch of `when`, and `on_error` behaviour with failing mocked resources.
+- For workflows: `on_error` behaviour with failing mocked resources (and each branch of `when`, if you use it locally; the registry refuses `when` in this release).
+- **Platform capabilities**: the happy path against the fakes, a missing permission (`PERMISSION_DENIED`), an over-limit call (`approval_required`), safe mode (`captured`), a missing connection (`CONFIG_MISSING`), and a failing dependency.
 
 ## Conformance
 
-`spec/conformance/` holds the fixtures every SDK must pass. `tapaworker test` runs the generic ones against your resource (malformed JSON, unknown actions, missing context, permission checks...). This repository's CI also runs the full suite against both SDKs with one harness (`npm run test:conformance`), so a TypeScript resource and a Python resource behave identically on the wire. The registry runs the same suite against your deployed function; `customRunnerTarget` in `@tapaworker/testing` lets you point it at any runner reached through an async function (see the package README).
+`spec/conformance/` holds the fixtures every SDK must pass. `tapaworker test` runs the generic ones against your resource (malformed JSON, unknown actions, missing context, permission checks...). This repository's CI also runs the full suite against both SDKs with one harness (`npm run test:conformance`), so a TypeScript resource and a Python resource behave identically on the wire: that includes the platform gateway fixtures (`spec/conformance/platform/`, the exact request each capability sends and how each gateway error maps) and the workflow template cases (`spec/conformance/workflow/templates.json`). The registry runs the same suite against your deployed function; `customRunnerTarget` in `@tapaworker/testing` lets you point it at any runner reached through an async function (see the package README).

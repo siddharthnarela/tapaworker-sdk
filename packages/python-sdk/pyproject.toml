@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tapaworker-resource-sdk"
-version = "0.1.0"
+version = "0.3.0"
 description = "Build TapAworker resources (tools, integrations, skills, workflows, connectors) in Python."
 readme = "README.md"
 license = "Apache-2.0"

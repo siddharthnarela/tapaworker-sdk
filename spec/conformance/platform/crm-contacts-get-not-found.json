@@ -1,0 +1,44 @@
+{
+  "name": "crm-contacts-get-not-found",
+  "description": "A gateway 404 becomes NOT_FOUND.",
+  "call": "crm.contacts.get",
+  "args": {
+    "id": "c_404"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.read"
+    ],
+    "declared": [
+      "crm.read"
+    ]
+  },
+  "gateway": {
+    "status": 404,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "No contact c_404",
+        "retryable": false
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/get",
+      "body": {
+        "id": "c_404"
+      },
+      "idempotency_key": "efa3cfea88548568514fbab379d2804350f005d0a2b6eaa29c29a39a4433a66a",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "NOT_FOUND",
+      "retryable": false
+    }
+  }
+}

@@ -18,7 +18,7 @@ export function npmPackages() {
 /** Python packages and the files that carry their version. */
 export const PYTHON_PACKAGES = [
   { dir: "packages/python-sdk", name: "tapaworker-resource-sdk", versionFiles: ["src/tapaworker/_version.py"] },
-  { dir: "packages/python-testing", name: "tapaworker-testing", versionFiles: [] },
+  { dir: "packages/python-testing", name: "tapaworker-testing", versionFiles: ["src/tapaworker_testing/__init__.py"] },
 ];
 
 export function pythonVersion(dir) {

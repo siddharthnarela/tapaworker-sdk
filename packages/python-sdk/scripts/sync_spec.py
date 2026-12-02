@@ -23,6 +23,7 @@ SPEC_FILES = [
     "invoke-request.schema.json",
     "invoke-response.schema.json",
     "describe.schema.json",
+    "platform-gateway.schema.json",
 ]
 
 
@@ -30,6 +31,9 @@ def pairs() -> list[tuple[Path, Path]]:
     out = [(SPEC / name, SDK_SPEC / name) for name in SPEC_FILES]
     for src in sorted((SPEC / "conformance/invoke/generic").glob("*.json")):
         out.append((src, TESTING_FIXTURES / "generic" / src.name))
+    for src in sorted((SPEC / "conformance/platform").glob("*.json")):
+        out.append((src, TESTING_FIXTURES / "platform" / src.name))
+    out.append((SPEC / "conformance/workflow/templates.json", TESTING_FIXTURES / "workflow" / "templates.json"))
     return out
 
 

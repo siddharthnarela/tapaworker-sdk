@@ -1,0 +1,59 @@
+{
+  "name": "resources-invoke",
+  "description": "resources.invoke sends the declared \"<id>@<range>\" (whatever range the call names) and returns data.output.",
+  "call": "resources.invoke",
+  "args": {
+    "ref": "crm-lookup",
+    "action": "find_contact",
+    "input": {
+      "phone": "+919800000000"
+    }
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [],
+    "declared": [],
+    "dependencies": [
+      {
+        "id": "crm-lookup",
+        "version": "^1.2.0"
+      }
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "output": {
+          "found": true,
+          "first_name": "Asha"
+        }
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "resources/invoke",
+      "body": {
+        "ref": "crm-lookup@^1.2.0",
+        "action": "find_contact",
+        "input": {
+          "phone": "+919800000000"
+        }
+      },
+      "idempotency_key": "22d3b0bd28a9c5d4899010a1bf4c369f057e2a59eec4d8a478ac3367e291f26a",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "found": true,
+      "first_name": "Asha"
+    }
+  }
+}

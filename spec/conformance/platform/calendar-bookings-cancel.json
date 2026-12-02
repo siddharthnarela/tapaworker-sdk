@@ -1,0 +1,47 @@
+{
+  "name": "calendar-bookings-cancel",
+  "description": "calendar.bookings.cancel sends calendar/bookings/cancel; no task id, so the idempotency scope is the trace id.",
+  "call": "calendar.bookings.cancel",
+  "args": {
+    "uid": "bk_1",
+    "reason": "Customer asked to move it"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": null,
+    "trace_id": "tr_platform",
+    "granted": [
+      "calendar.write"
+    ],
+    "declared": [
+      "calendar.write"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "cancelled": true
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "calendar/bookings/cancel",
+      "body": {
+        "uid": "bk_1",
+        "reason": "Customer asked to move it"
+      },
+      "idempotency_key": "675e2d5acf8345d62a3f5216607daf446ff80f8246addb73f950ebb3ac1579d0",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "cancelled": true
+    }
+  }
+}

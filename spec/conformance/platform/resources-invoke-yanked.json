@@ -1,0 +1,56 @@
+{
+  "name": "resources-invoke-yanked",
+  "description": "A yanked dependency: NOT_FOUND with reason yanked.",
+  "call": "resources.invoke",
+  "args": {
+    "ref": "crm-lookup",
+    "action": "find_contact",
+    "input": {}
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [],
+    "declared": [],
+    "dependencies": [
+      {
+        "id": "crm-lookup",
+        "version": "^1.2.0"
+      }
+    ]
+  },
+  "gateway": {
+    "status": 404,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "crm-lookup 1.2.3 was yanked",
+        "retryable": false,
+        "details": {
+          "reason": "yanked"
+        }
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "resources/invoke",
+      "body": {
+        "ref": "crm-lookup@^1.2.0",
+        "action": "find_contact",
+        "input": {}
+      },
+      "idempotency_key": "d1bcd52975c7786189b60f09a113090e5b9c3f6ece953b285d7e9cbdca1fef92",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "NOT_FOUND",
+      "retryable": false,
+      "details": {
+        "reason": "yanked"
+      }
+    }
+  }
+}

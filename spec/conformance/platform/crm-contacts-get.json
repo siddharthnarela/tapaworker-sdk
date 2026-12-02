@@ -1,0 +1,57 @@
+{
+  "name": "crm-contacts-get",
+  "description": "crm.contacts.get returns data.contact.",
+  "call": "crm.contacts.get",
+  "args": {
+    "id": "c_101"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "crm.read"
+    ],
+    "declared": [
+      "crm.read"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "contact": {
+          "id": "c_101",
+          "email": "asha@example.com",
+          "phone": "+919800000000",
+          "firstname": "Asha",
+          "lastname": "Rao",
+          "company": "Example Co"
+        }
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "crm/contacts/get",
+      "body": {
+        "id": "c_101"
+      },
+      "idempotency_key": "26bcb76eb101b844a89a0674cc3d24edd7ecebb5d76ef9ffcb6b29cfb30c4314",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "id": "c_101",
+      "email": "asha@example.com",
+      "phone": "+919800000000",
+      "firstname": "Asha",
+      "lastname": "Rao",
+      "company": "Example Co"
+    }
+  }
+}

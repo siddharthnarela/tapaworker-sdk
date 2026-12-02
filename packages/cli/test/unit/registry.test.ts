@@ -40,7 +40,10 @@ function twa(args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string; cw
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 
 /** A minimal artifact laid out as spec/artifact.md describes (checksums, content digest, test report). */
-function makeArtifact(dir: string, o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string }): string {
+function makeArtifact(
+  dir: string,
+  o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string; extra?: Record<string, unknown> },
+): string {
   const files: Record<string, Buffer> = {
     "tapaworker.resource.yaml": Buffer.from(`id: ${o.id}\nversion: ${o.version}\n`),
     "code/index.mjs": Buffer.from("export default {};\n"),
@@ -59,6 +62,7 @@ function makeArtifact(dir: string, o: { id: string; version: string; permissions
     network: { allow: ["api.example.com"] },
     actions: [{ id: "lookup", permissions: o.permissions ?? ["internet.read"] }],
     artifact: { format: "tapaworker.artifact/1", spec_version: "1.0.0", content_digest: digest, built_at: "1970-01-01T00:00:00Z" },
+    ...(o.extra ?? {}),
   };
   files["manifest.json"] = Buffer.from(JSON.stringify(manifest));
   files["checksums.sha256"] = Buffer.from(lines(Object.keys(files)).join("\n") + "\n");
@@ -86,8 +90,25 @@ describe("registry client and spec/registry-api.yaml", () => {
   it("local publish checks catch what the registry would refuse", () => {
     const dir = tmp();
     expect(checkArtifact(makeArtifact(dir, { id: "good-tool", version: "1.0.0" }), readFileSync(join(dir, "good-tool-1.0.0.tapaworker.tgz"))).checks.filter((c) => !c.ok)).toEqual([]);
-    const crm = makeArtifact(dir, { id: "crm-tool", version: "1.0.0", permissions: ["crm.read"] });
-    expect(checkArtifact(crm, readFileSync(crm)).checks.find((c) => !c.ok)?.code).toBe("permission_not_supported_yet");
+    const files = makeArtifact(dir, { id: "files-tool", version: "1.0.0", permissions: ["files.read"] });
+    expect(checkArtifact(files, readFileSync(files)).checks.find((c) => !c.ok)?.code).toBe("permission_not_supported_yet");
+    // Platform-mediated permissions are supported since spec 1.1.
+    const crm = makeArtifact(dir, { id: "crm-tool", version: "1.0.0", permissions: ["crm.read", "email.send", "knowledge.write", "calendar.write"] });
+    expect(checkArtifact(crm, readFileSync(crm)).checks.filter((c) => !c.ok)).toEqual([]);
+    // Dependencies are supported; a self-dependency or an unbounded range is not.
+    const deps = makeArtifact(dir, { id: "dep-tool", version: "1.0.0", extra: { dependencies: { resources: [{ id: "crm-lookup", version: "^1.2.0" }] } } });
+    expect(checkArtifact(deps, readFileSync(deps)).checks.filter((c) => !c.ok)).toEqual([]);
+    const selfDep = makeArtifact(dir, { id: "self-tool", version: "1.0.0", extra: { dependencies: { resources: [{ id: "self-tool", version: "^1.0.0" }] } } });
+    expect(checkArtifact(selfDep, readFileSync(selfDep)).checks.find((c) => !c.ok)?.code).toBe("dependency_invalid");
+    // Workflow when / retry: warnings (the registry refuses them), not local failures.
+    const flow = makeArtifact(dir, {
+      id: "flow-tool",
+      version: "1.0.0",
+      extra: { type: "workflow", steps: [{ id: "a", uses: "action:lookup", when: "input.x" }, { id: "b", uses: "action:lookup", on_error: "retry" }] },
+    });
+    const flowChecks = checkArtifact(flow, readFileSync(flow)).checks;
+    expect(flowChecks.filter((c) => !c.ok)).toEqual([]);
+    expect(flowChecks.filter((c) => c.warning).map((c) => c.code)).toEqual(["workflow_branch_not_supported", "workflow_retry_not_supported"]);
     const py311 = makeArtifact(dir, { id: "old-tool", version: "1.0.0", runtime: { language: "python", version: "3.11" } });
     expect(checkArtifact(py311, readFileSync(py311)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });
@@ -170,7 +191,7 @@ describe("registry commands against a mock built from the OpenAPI spec", () => {
 
   it("local checks stop unsupported permissions before anything is uploaded", async () => {
     const before = mock.log.length;
-    const file = makeArtifact(dist, { id: "crm-tool", version: "1.0.0", permissions: ["crm.read"] });
+    const file = makeArtifact(dist, { id: "files-tool", version: "1.0.0", permissions: ["files.read"] });
     const r = await twa(["publish", file, "--json"], { env });
     expect(r.code).toBe(1);
     expect(r.json()).toMatchObject({ ok: false, error: { code: "permission_not_supported_yet" } });

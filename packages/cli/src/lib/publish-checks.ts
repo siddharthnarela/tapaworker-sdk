@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { registrySupportedPermissions } from "@tapaworker/manifest";
 
 export const MAX_ARTIFACT_BYTES = 50 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 250 * 1024 * 1024;
@@ -21,6 +22,8 @@ export interface PublishCheck {
   ok: boolean;
   code?: string;
   message: string;
+  /** A passing check the registry will still refuse or that needs attention (shown, never blocks the upload). */
+  warning?: boolean;
 }
 
 export interface ArtifactInfo {
@@ -156,10 +159,43 @@ export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
     add("runtime", ok, ok ? `${runtime.language} ${runtime.version}` : `${runtime.language} ${runtime.version} is not supported; the registry runs Python 3.12 and Node.js 22`, ok ? undefined : "runtime_not_supported");
   }
   const perms = (manifest.permissions as string[] | undefined) ?? [];
-  const unsupported = perms.filter((p) => !p.startsWith("internet."));
-  add("permissions", unsupported.length === 0, unsupported.length ? `${unsupported.join(", ")}: only internet.* permissions are supported in this release` : perms.length ? perms.join(", ") : "none", unsupported.length ? "permission_not_supported_yet" : undefined);
-  const deps = (manifest.dependencies as { resources?: unknown[] } | undefined)?.resources ?? [];
-  add("resource dependencies", deps.length === 0, deps.length ? "dependencies.resources is not supported in this release" : "none", deps.length ? "permission_not_supported_yet" : undefined);
+  const supported = new Set(registrySupportedPermissions());
+  const unsupported = perms.filter((p) => !supported.has(p));
+  add(
+    "permissions",
+    unsupported.length === 0,
+    unsupported.length
+      ? `${unsupported.join(", ")}: not supported by the registry yet (supported: ${[...supported].join(", ")})`
+      : perms.length
+        ? perms.join(", ")
+        : "none",
+    unsupported.length ? "permission_not_supported_yet" : undefined,
+  );
+  const deps = ((manifest.dependencies as { resources?: unknown[] } | undefined)?.resources ?? []) as Array<{ id?: unknown; version?: unknown }>;
+  const badDeps = deps.filter((d) => typeof d?.id !== "string" || typeof d?.version !== "string" || d.id === info.id);
+  const dupDeps = deps.map((d) => d?.id).filter((id, i, all) => all.indexOf(id) !== i);
+  add(
+    "resource dependencies",
+    badDeps.length === 0 && dupDeps.length === 0,
+    badDeps.length
+      ? `${badDeps.map((d) => String(d?.id)).join(", ")}: each dependency needs an id other than this resource's and a version range such as "^1.2.0"`
+      : dupDeps.length
+        ? `${String(dupDeps[0])} is listed twice`
+        : deps.length
+          ? deps.map((d) => `${String(d.id)}@${String(d.version)}`).join(", ") + " (installed with this resource, after the workspace Owner approves)"
+          : "none",
+    badDeps.length || dupDeps.length ? "dependency_invalid" : undefined,
+  );
+  // Workflows: the platform runs steps one after another, without branches or retries.
+  const steps = (manifest.steps as Array<{ id?: string; when?: unknown; on_error?: unknown }> | undefined) ?? [];
+  const branching = steps.filter((st) => st.when !== undefined).map((st) => st.id);
+  const retrying = steps.filter((st) => st.on_error === "retry").map((st) => st.id);
+  if (branching.length) {
+    checks.push({ name: "workflow when", ok: true, warning: true, code: "workflow_branch_not_supported", message: `step(s) ${branching.join(", ")} use when; the registry will refuse this version (no branches in this release)` });
+  }
+  if (retrying.length) {
+    checks.push({ name: "workflow retry", ok: true, warning: true, code: "workflow_retry_not_supported", message: `step(s) ${retrying.join(", ")} use on_error: retry; the registry will refuse this version (use fail or continue)` });
+  }
   const actions = (manifest.actions as Array<{ id?: string }> | undefined) ?? [];
   const long = actions.map((a) => `${info.id.replace(/-/g, "_")}__${a.id ?? ""}`).filter((n) => n.length > MAX_TOOL_NAME);
   add("tool names", long.length === 0, long.length ? `${long[0]} is longer than ${MAX_TOOL_NAME} characters; shorten the id or action id` : `${actions.length} actions`, long.length ? "tool_name_too_long" : undefined);

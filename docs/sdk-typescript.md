@@ -51,8 +51,14 @@ export default Resource.create({
 | `ctx.secrets.get(key)` / `.require(key)` / `.has(key)` | Secret configuration. Values are redacted from logs, errors and output automatically. |
 | `ctx.logger.debug/info/warn/error(message, fields?)` | Structured logs, returned in the response and mirrored to stderr locally |
 | `ctx.fetch(url, init?)` | HTTP restricted to `network.allow` and the action's `internet.*` permissions (below) |
-| `ctx.knowledge.search(query, limitOrOptions?)` | Workspace knowledge base (needs `knowledge.read`) |
-| `ctx.resources.invoke(ref, action, input)` | Call another registry resource (workflows; declare it in `dependencies.resources`) |
+| `ctx.knowledge.search(query, limitOrOptions?)` | Workspace knowledge base (needs `knowledge.read`); returns the hits |
+| `ctx.knowledge.addDocument({ title, text, mime?, source_ref? })`, `.deleteDocument(id)` | Add to the knowledge base / remove a document you added (needs `knowledge.write`) |
+| `ctx.crm.contacts.search({ email \| phone \| query, limit? })`, `.get(id)` | The workspace CRM (needs `crm.read`); `search` returns the contacts |
+| `ctx.crm.contacts.upsert(records)`, `ctx.crm.notes.create({ contact_id, body })` | Write to the CRM (needs `crm.write`; counted against its limits) |
+| `ctx.email.send({ to, subject, text, cc?, html?, reply_to? })` | Email, one copy per recipient (needs `email.send`); returns `{ sent, captured, message_ids }` |
+| `ctx.calendar.availability({ start_date, end_date, time_zone? })` | Free slot start times (needs `calendar.read`) |
+| `ctx.calendar.bookings.create({ start, attendee, notes? })`, `.cancel(uid, reason?)` | Book or cancel (needs `calendar.write`) |
+| `ctx.resources.invoke(ref, action, input)` | Call another registry resource declared in `dependencies.resources`; returns its output (untrusted data) |
 | `ctx.recordUsage({ cost_usd: 0.002 })` | Add to the response's `usage` |
 
 ## `ctx.fetch` rules
@@ -104,9 +110,43 @@ For `auth.type: oauth2`, the platform runs the OAuth flow, refreshes tokens, and
 
 **Locally**, `tapaworker dev` and `tapaworker test` read non-secret values from `config.yaml` and secrets from `.env` in the project root, falling back to environment variables with the same names. Keep `.env` git-ignored (the templates do) and commit `config.example.yaml` and `.env.example` with placeholders only.
 
+## Platform capabilities
+
+`ctx.knowledge`, `ctx.crm`, `ctx.email`, `ctx.calendar` and `ctx.resources` call the platform gateway ([SPEC §3.4](../spec/SPEC.md#34-platform-gateway)). Every method first checks locally that the running action declares the permission and the workspace granted it; otherwise it throws `PERMISSION_DENIED` (`details.reason: "permission_not_granted"`) and sends nothing. Gateway errors arrive as `TapaworkerError` with the gateway's `code`, `retryable` and `details` unchanged, so you can branch on `details.reason`:
+
+```ts
+import { Resource, isTapaworkerError, z } from "@tapaworker/resource-sdk";
+
+export default Resource.create({
+  actions: {
+    notify: {
+      description: "Emails a CRM contact.",
+      permissions: ["crm.read", "email.send"],
+      input: z.object({ email: z.string().email() }),
+      async execute({ email }, ctx) {
+        const [contact] = await ctx.crm.contacts.search({ email });
+        if (!contact) return { sent: 0 };
+        try {
+          const r = await ctx.email.send({ to: [email], subject: "Hello", text: `Hi ${contact.firstname ?? ""}` });
+          return { sent: r.sent + r.captured };
+        } catch (err) {
+          // Over the per-call or daily limit: in a task the platform asks the workspace Owner, then re-runs.
+          if (isTapaworkerError(err) && err.details?.reason === "approval_required") ctx.logger.warn("email limit reached");
+          throw err;
+        }
+      },
+    },
+  },
+});
+```
+
+Write methods accept `{ idempotencyKey }` as a last argument. By default the SDK derives one from the task (or trace) id, the op and the body, so a re-run of an approved task does not send the same email twice. `ctx.resources.invoke("crm-lookup", ...)` sends the range declared in `dependencies.resources` and refuses ids that are not declared (`details.reason: "dependency_not_declared"`).
+
+The runtime wires the services in with `createGatewayServices({ url, proxyUrl, token })` (exported from `@tapaworker/resource-sdk` and `@tapaworker/resource-sdk/platform`); you never call it yourself. It talks to the egress proxy with `node:http` in absolute form, not through `fetch` or the global proxy dispatcher.
+
 ## Workflows
 
-Declare `steps` in the manifest and implement only the helper actions. The SDK runs `action:<id>` steps in process, with their schemas and permissions enforced, and `resource@range#action` steps through `ctx.resources.invoke`. See [SPEC §2.7](../spec/SPEC.md) and the [workflow example](../examples/workflow/).
+Declare `steps` in the manifest and implement only the helper actions. The SDK runs `action:<id>` steps in process, with their schemas and permissions enforced, and `resource@range#action` steps through `ctx.resources.invoke`. See [SPEC §2.7](../spec/SPEC.md) and the [workflow example](../examples/workflow/). The registry runs published workflows itself, step by step, and refuses `when` and `on_error: retry` in this release (`tapaworker publish` warns); `fail` and `continue` work.
 
 ## Testing
 
@@ -123,7 +163,7 @@ test("converts", async () => {
 });
 ```
 
-`invoke` runs the action exactly as the runner would, against the project's manifest (found from the current directory), with the permissions the manifest declares unless you pass `permissions`. More in [Testing](testing.md).
+`invoke` runs the action exactly as the runner would, against the project's manifest (found from the current directory), with the permissions the manifest declares unless you pass `permissions`. For platform capabilities pass `{ platform: createFakePlatform({ contacts, slots, ... }) }` and assert on `platform.email.sent`, `platform.crm.notes` and so on. More in [Testing](testing.md).
 
 ## Bundling
 

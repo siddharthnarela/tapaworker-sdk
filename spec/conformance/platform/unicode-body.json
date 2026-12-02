@@ -1,0 +1,61 @@
+{
+  "name": "unicode-body",
+  "description": "Non-ASCII text is sent as UTF-8 and the canonical body keeps it as-is for the idempotency key.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "asha@example.com"
+    ],
+    "subject": "नमस्ते Asha",
+    "text": "Price: ₹1,200"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "sent": 1,
+        "captured": 0,
+        "message_ids": [
+          "msg_3"
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "email/send",
+      "body": {
+        "to": [
+          "asha@example.com"
+        ],
+        "subject": "नमस्ते Asha",
+        "text": "Price: ₹1,200"
+      },
+      "idempotency_key": "ec1ed8272a81f42f311efd43a3cff191b52d618046314b5c5bbb0cc388f28284",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "sent": 1,
+      "captured": 0,
+      "message_ids": [
+        "msg_3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,90 @@
+schema_version: "1.1"
+id: crm-followup
+name: CRM follow-up
+description: Looks a lead up in the workspace's CRM and emails them a short follow-up, optionally with a summary of a web page they asked about. Use it after a call or chat when a Worker promised to follow up by email.
+version: 1.0.0
+type: tool
+author:
+  name: TapAworker Examples
+license: Apache-2.0
+runtime:
+  language: typescript
+  version: "22"
+  entry: src/index.ts
+# Platform-mediated permissions: no network.allow needed. The workspace's own CRM and TapAworker's mail sender
+# do the work through the platform gateway; this code never sees their credentials.
+permissions: [crm.read, email.send]
+configuration:
+  optional:
+    - key: sign_off
+      description: Line the email ends with.
+      default: "The team"
+dependencies:
+  file: package.json
+  resources:
+    # The Python example in ../python-tool. On the platform it is installed with this resource and runs with its
+    # own permissions (internet.read on its allowlist), not ours.
+    - {id: page-summary, version: "^1.0.0"}
+execution:
+  timeout_seconds: 30
+actions:
+  - id: find_contact
+    name: Find contact
+    description: Looks a contact up in the workspace's CRM by email address and returns their name and company.
+    input_schema:
+      type: object
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+      required: [email]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        found: {type: boolean}
+        contact_id: {type: [string, "null"]}
+        name: {type: [string, "null"]}
+        company: {type: [string, "null"]}
+      required: [found, contact_id, name, company]
+      additionalProperties: false
+    permissions: [crm.read]
+    side_effects: read
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    examples:
+      - name: Known lead
+        input: {email: asha@example.com}
+  - id: send_follow_up
+    name: Send follow-up email
+    description: Emails a CRM contact a short follow-up about a topic, with a three-sentence summary of a page when a page URL is given. Fails with NOT_FOUND if the CRM has no contact with that email.
+    input_schema:
+      type: object
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        topic: {type: string, minLength: 3, maxLength: 120, description: What the follow-up is about (used in the subject).}
+        page_url: {type: string, pattern: "^https://", maxLength: 2000, description: A page the lead asked about; summarised by page-summary.}
+      required: [email, topic]
+      additionalProperties: false
+    output_schema:
+      type: object
+      properties:
+        contact_id: {type: string}
+        sent: {type: integer}
+        captured: {type: integer}
+        summary_included: {type: boolean}
+      required: [contact_id, sent, captured, summary_included]
+      additionalProperties: false
+    permissions: [crm.read, email.send]
+    side_effects: external
+    idempotent: false
+    risk: high
+    requires_approval: true
+    timeout_seconds: 25
+    examples:
+      - name: Follow up with a page
+        input: {email: asha@example.com, topic: Rooftop solar quote, page_url: "https://en.wikipedia.org/wiki/Rooftop_solar_power"}
+tests:
+  directory: test
+metadata:
+  categories: [crm, email]
+  tags: [follow-up, lead, crm, email, example]
