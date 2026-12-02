@@ -1,0 +1,53 @@
+{
+  "name": "calendar-availability",
+  "description": "calendar.availability returns data.slots.",
+  "call": "calendar.availability",
+  "args": {
+    "start_date": "2026-12-07",
+    "end_date": "2026-12-08",
+    "time_zone": "Asia/Kolkata"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "calendar.read"
+    ],
+    "declared": [
+      "calendar.read"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "slots": [
+          "2026-12-07T04:30:00Z",
+          "2026-12-07T05:00:00Z"
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "calendar/availability",
+      "body": {
+        "start_date": "2026-12-07",
+        "end_date": "2026-12-08",
+        "time_zone": "Asia/Kolkata"
+      },
+      "idempotency_key": "8ac9401f34a29b63579d71c90f77412e82207f995422a7ebc0b1c73c23aba156",
+      "trace": "tr_platform"
+    },
+    "result": [
+      "2026-12-07T04:30:00Z",
+      "2026-12-07T05:00:00Z"
+    ]
+  }
+}

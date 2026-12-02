@@ -1,0 +1,61 @@
+{
+  "name": "email-send",
+  "description": "email.send omits cc/html/reply_to when not given and returns the data object.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "asha@example.com"
+    ],
+    "subject": "Your quote",
+    "text": "Hi Asha, your quote is attached."
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "sent": 1,
+        "captured": 0,
+        "message_ids": [
+          "msg_1"
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0004,
+        "counted": 1
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "email/send",
+      "body": {
+        "to": [
+          "asha@example.com"
+        ],
+        "subject": "Your quote",
+        "text": "Hi Asha, your quote is attached."
+      },
+      "idempotency_key": "69fe19ebe4cb2497267c2d03af29c8855f5b8ebc207d1bd4da44fb3217983770",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "sent": 1,
+      "captured": 0,
+      "message_ids": [
+        "msg_1"
+      ]
+    }
+  }
+}

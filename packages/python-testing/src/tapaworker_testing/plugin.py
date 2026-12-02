@@ -6,7 +6,11 @@ Fixtures:
     tapaworker_secrets   dict of default secrets for every invoke (override in conftest.py)
     fake_http            FakeHTTP: canned responses for ctx.fetch
     fake_knowledge       FakeKnowledge: backs ctx.knowledge.search
-    fake_resources       FakeResources: other resources called by workflow steps
+    fake_resources       FakeResources: other resources (ctx.resources.invoke, workflow steps)
+    fake_platform        FakePlatform behind ctx.crm / ctx.email / ctx.calendar (limits, safe mode, connections)
+    fake_crm             FakeCRM view of fake_platform: add_contact, contacts, notes, calls
+    fake_email           FakeEmail view: sent, captured, outbox
+    fake_calendar        FakeCalendar view: add_slots, bookings
     harness              ResourceHarness for the project (real network blocked unless the test is live)
     invoke               harness.invoke(action, input, *, config, secrets, permissions, context) -> InvokeResult
     mock_context         harness.context(action, ...) -> ActionContext for unit tests of helpers
@@ -27,10 +31,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tapaworker.fake_platform import FakePlatform
 from tapaworker.manifest import find_manifest
 
 from .conformance import FixtureResult, bundled_generic_fixtures, run_suite
-from .fakes import FakeHTTP, FakeKnowledge, FakeResources, network_guard
+from .fakes import FakeCalendar, FakeCRM, FakeEmail, FakeHTTP, FakeKnowledge, FakeResources, network_guard
 from .harness import ResourceHarness
 
 
@@ -124,6 +129,26 @@ def fake_resources() -> FakeResources:
 
 
 @pytest.fixture
+def fake_platform() -> FakePlatform:
+    return FakePlatform()
+
+
+@pytest.fixture
+def fake_crm(fake_platform: FakePlatform) -> FakeCRM:
+    return FakeCRM(fake_platform)
+
+
+@pytest.fixture
+def fake_email(fake_platform: FakePlatform) -> FakeEmail:
+    return FakeEmail(fake_platform)
+
+
+@pytest.fixture
+def fake_calendar(fake_platform: FakePlatform) -> FakeCalendar:
+    return FakeCalendar(fake_platform)
+
+
+@pytest.fixture
 def harness(
     request: pytest.FixtureRequest,
     tapaworker_project: Path,
@@ -132,6 +157,7 @@ def harness(
     fake_http: FakeHTTP,
     fake_knowledge: FakeKnowledge,
     fake_resources: FakeResources,
+    fake_platform: FakePlatform,
 ) -> Iterator[ResourceHarness]:
     live = request.node.get_closest_marker("tapaworker_live") is not None
     h = ResourceHarness(
@@ -139,6 +165,7 @@ def harness(
         fake_http=fake_http,
         knowledge=fake_knowledge,
         resources=fake_resources,
+        platform=fake_platform,
         live_http=live,
         config=tapaworker_config,
         secrets=tapaworker_secrets,

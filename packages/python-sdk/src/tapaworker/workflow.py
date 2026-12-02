@@ -37,7 +37,9 @@ def resolve_ref(ref: str, scope: dict[str, Any]) -> Any:
     parts = ref.strip().split(".")
     if parts[0] not in ("input", "steps", "config"):
         return None
-    if parts[0] == "steps" and (len(parts) < 3 or parts[2] not in ("output", "status") or (parts[2] == "status" and len(parts) > 3)):
+    if parts[0] == "steps" and (
+        len(parts) < 3 or parts[2] not in ("output", "status") or (parts[2] == "status" and len(parts) > 3)
+    ):
         return None
     cur: Any = scope
     for part in parts:

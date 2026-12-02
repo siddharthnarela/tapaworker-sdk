@@ -1,0 +1,66 @@
+{
+  "name": "knowledge-search",
+  "description": "ctx.knowledge.search sends knowledge/search with the default limit 5 and returns data.results.",
+  "call": "knowledge.search",
+  "args": {
+    "query": "refund time"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.read"
+    ],
+    "declared": [
+      "knowledge.read"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "results": [
+          {
+            "id": "kb_1",
+            "text": "Refunds are processed within 7 days.",
+            "score": 0.82,
+            "title": "Refund policy",
+            "source": "policies.md",
+            "metadata": {
+              "section": "refunds"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0001,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/search",
+      "body": {
+        "query": "refund time",
+        "limit": 5
+      },
+      "idempotency_key": "b4290e008cf07295787b86e62a28d34c1acc233daeede66c0f2e92462e24cec6",
+      "trace": "tr_platform"
+    },
+    "result": [
+      {
+        "id": "kb_1",
+        "text": "Refunds are processed within 7 days.",
+        "score": 0.82,
+        "title": "Refund policy",
+        "source": "policies.md",
+        "metadata": {
+          "section": "refunds"
+        }
+      }
+    ]
+  }
+}

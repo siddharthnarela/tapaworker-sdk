@@ -1,0 +1,58 @@
+{
+  "name": "email-too-many-calls",
+  "description": "429 RATE_LIMITED keeps retryable and reason.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "asha@example.com"
+    ],
+    "subject": "x",
+    "text": "y"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 429,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "This invocation made more than 100 platform calls",
+        "retryable": true,
+        "details": {
+          "reason": "too_many_calls"
+        }
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "email/send",
+      "body": {
+        "to": [
+          "asha@example.com"
+        ],
+        "subject": "x",
+        "text": "y"
+      },
+      "idempotency_key": "5bb24d041332bdb64a26ca109838146f46507d99119742551b43ff0a751cbfbf",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "RATE_LIMITED",
+      "retryable": true,
+      "details": {
+        "reason": "too_many_calls"
+      }
+    }
+  }
+}

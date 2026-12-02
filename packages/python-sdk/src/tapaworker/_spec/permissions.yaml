@@ -1,4 +1,4 @@
-# TapAworker permission vocabulary (spec 1.0).
+# TapAworker permission vocabulary (spec 1.1).
 #
 # A resource may only request permissions listed here. An action declares the permissions it needs;
 # the manifest's top-level `permissions` is exactly the union of its actions' permissions.
@@ -11,10 +11,15 @@
 #   effect       read | write | external: the least `side_effects` value an action holding it must declare
 #                (ordering: none < read < write < external)
 #   implies      permissions that are granted automatically with this one
-#   enforced_by  the SDK capability that checks it locally (informative)
+#   enforced_by  the SDK capability that checks it locally (informative). Platform-mediated capabilities go through
+#                the platform gateway (SPEC.md section 3.4), which checks the permission again on the platform.
+#   registry     supported | not_supported_yet: whether code resources published through the registry may declare it
+#                in this registry release (others are refused with permission_not_supported_yet). Informative.
+#   limits       optional default per-install limits of a counted permission (per_call, per_day); over a limit the
+#                gateway refuses with PERMISSION_DENIED reason=approval_required until the workspace Owner approves.
 #
 # Adding a permission is a minor spec change; removing or renaming one is a major change (see versioning.md).
-version: "1.0"
+version: "1.1"
 permissions:
   internet.read:
     description: Make outbound HTTP GET/HEAD/OPTIONS requests to the hosts in `network.allow`.
@@ -22,105 +27,125 @@ permissions:
     effect: read
     implies: []
     enforced_by: ctx.fetch
+    registry: supported
   internet.write:
     description: Make outbound HTTP requests with any method (POST, PUT, PATCH, DELETE) to the hosts in `network.allow`.
     risk: medium
     effect: external
     implies: [internet.read]
     enforced_by: ctx.fetch
+    registry: supported
   knowledge.read:
     description: Search and read the workspace knowledge base.
     risk: low
     effect: read
     implies: []
-    enforced_by: ctx.knowledge.search
+    enforced_by: ctx.knowledge.search (gateway knowledge/search)
+    registry: supported
   knowledge.write:
     description: Add, update or remove documents, chunks and facts in the workspace knowledge base.
     risk: medium
     effect: write
     implies: [knowledge.read]
-    enforced_by: ctx.knowledge
+    enforced_by: ctx.knowledge.add_document / delete_document (gateway knowledge/documents, knowledge/documents/delete)
+    registry: supported
   crm.read:
     description: Read contacts, leads, companies and deals from the workspace's connected CRM.
     risk: medium
     effect: read
     implies: []
-    enforced_by: platform
+    enforced_by: ctx.crm.contacts.search / get (gateway crm/contacts/search, crm/contacts/get)
+    registry: supported
   crm.write:
     description: Create or update contacts, leads, companies, deals and notes in the connected CRM.
     risk: medium
     effect: write
     implies: [crm.read]
-    enforced_by: platform
+    enforced_by: ctx.crm.contacts.upsert, ctx.crm.notes.create (gateway crm/contacts/upsert, crm/notes)
+    registry: supported
+    limits: {per_call: 50, per_day: 500}
   email.send:
     description: Send email on behalf of the workspace.
     risk: high
     effect: external
     implies: []
-    enforced_by: platform
+    enforced_by: ctx.email.send (gateway email/send)
+    registry: supported
+    limits: {per_call: 20, per_day: 200}
   calendar.read:
     description: Read calendars, availability and bookings.
     risk: low
     effect: read
     implies: []
-    enforced_by: platform
+    enforced_by: ctx.calendar.availability (gateway calendar/availability)
+    registry: supported
   calendar.write:
     description: Create, reschedule or cancel calendar bookings.
     risk: medium
     effect: write
     implies: [calendar.read]
-    enforced_by: platform
+    enforced_by: ctx.calendar.bookings.create / cancel (gateway calendar/bookings, calendar/bookings/cancel)
+    registry: supported
   files.read:
     description: Read files the workspace has shared with its Workers.
     risk: medium
     effect: read
     implies: []
     enforced_by: platform
+    registry: not_supported_yet
   files.write:
     description: Create, modify or delete files in the workspace's file storage.
     risk: medium
     effect: write
     implies: [files.read]
     enforced_by: platform
+    registry: not_supported_yet
   sheets.read:
     description: Read spreadsheets.
     risk: low
     effect: read
     implies: []
     enforced_by: platform
+    registry: not_supported_yet
   sheets.write:
     description: Modify spreadsheets (append rows, update cells).
     risk: medium
     effect: write
     implies: [sheets.read]
     enforced_by: platform
+    registry: not_supported_yet
   messaging.send:
     description: Send SMS, WhatsApp or chat messages to people outside the workspace.
     risk: high
     effect: external
     implies: []
     enforced_by: platform
+    registry: not_supported_yet
   payments.read:
     description: Read payment, invoice and subscription records.
     risk: high
     effect: read
     implies: []
     enforced_by: platform
+    registry: not_supported_yet
   database.read:
     description: Run read-only queries against a database the workspace connected (credentials come from configuration).
     risk: medium
     effect: read
     implies: []
     enforced_by: platform
+    registry: not_supported_yet
   database.write:
     description: Insert, update or delete rows in a database the workspace connected.
     risk: high
     effect: write
     implies: [database.read]
     enforced_by: platform
+    registry: not_supported_yet
   workspace.read:
     description: Read workspace and department profile data (name, timezone, business hours, departments).
     risk: low
     effect: read
     implies: []
     enforced_by: platform
+    registry: not_supported_yet

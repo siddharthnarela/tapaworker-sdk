@@ -1,0 +1,71 @@
+{
+  "name": "email-send-safe-mode",
+  "description": "In safe mode an external recipient is captured, not sent; that is a success.",
+  "call": "email.send",
+  "args": {
+    "to": [
+      "asha@example.com"
+    ],
+    "cc": [
+      "ops@tapaworker.in"
+    ],
+    "subject": "Hello",
+    "text": "Hi",
+    "html": "<p>Hi</p>",
+    "reply_to": "sales@example.com"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "email.send"
+    ],
+    "declared": [
+      "email.send"
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "sent": 1,
+        "captured": 1,
+        "message_ids": [
+          "msg_2"
+        ]
+      },
+      "usage": {
+        "cost_usd": 0.0004,
+        "counted": 2
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "email/send",
+      "body": {
+        "to": [
+          "asha@example.com"
+        ],
+        "cc": [
+          "ops@tapaworker.in"
+        ],
+        "subject": "Hello",
+        "text": "Hi",
+        "html": "<p>Hi</p>",
+        "reply_to": "sales@example.com"
+      },
+      "idempotency_key": "aa36597998524deda9fe9f4b75b97d58e51e901e4b563be9f10aaeeb9904b906",
+      "trace": "tr_platform"
+    },
+    "result": {
+      "sent": 1,
+      "captured": 1,
+      "message_ids": [
+        "msg_2"
+      ]
+    }
+  }
+}

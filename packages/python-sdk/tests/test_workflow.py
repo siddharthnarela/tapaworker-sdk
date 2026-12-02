@@ -19,7 +19,7 @@ def test_render_keeps_types_for_whole_templates():
     assert render("Hi {{ input.name }} (+{{ config.cc }})", SCOPE) == "Hi Asha (+91)"
     assert render({"x": ["{{ steps.s1.output.found }}", "{{ input.missing }}"]}, SCOPE) == {"x": [True, None]}
     assert render("{{ input.tags.1 }}", SCOPE) == "b"
-    assert render("{{ secrets.token }}", SCOPE) == "{{ secrets.token }}"  # secrets are not addressable
+    assert render("{{ secrets.token }}", SCOPE) is None  # secrets are not addressable (templates.json)
 
 
 @pytest.mark.parametrize(

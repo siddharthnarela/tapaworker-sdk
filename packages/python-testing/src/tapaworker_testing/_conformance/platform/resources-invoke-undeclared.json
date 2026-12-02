@@ -1,0 +1,44 @@
+{
+  "name": "resources-invoke-undeclared",
+  "description": "An id that is not in dependencies.resources is refused locally.",
+  "call": "resources.invoke",
+  "args": {
+    "ref": "billing-sync@^1.0.0",
+    "action": "run",
+    "input": {}
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [],
+    "declared": [],
+    "dependencies": [
+      {
+        "id": "crm-lookup",
+        "version": "^1.2.0"
+      }
+    ]
+  },
+  "gateway": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {},
+      "usage": {
+        "cost_usd": 0.0,
+        "counted": 0
+      }
+    }
+  },
+  "expect": {
+    "request": null,
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "details": {
+        "reason": "dependency_not_declared"
+      }
+    }
+  }
+}

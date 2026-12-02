@@ -1,0 +1,50 @@
+{
+  "name": "resources-invoke-dependency-error",
+  "description": "The dependency's own error code is passed through, even INVALID_OUTPUT.",
+  "call": "resources.invoke",
+  "args": {
+    "ref": "crm-lookup",
+    "action": "find_contact",
+    "input": {}
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [],
+    "declared": [],
+    "dependencies": [
+      {
+        "id": "crm-lookup",
+        "version": "^1.2.0"
+      }
+    ]
+  },
+  "gateway": {
+    "status": 500,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "INVALID_OUTPUT",
+        "message": "crm-lookup returned output that does not match its schema",
+        "retryable": false
+      }
+    }
+  },
+  "expect": {
+    "request": {
+      "op": "resources/invoke",
+      "body": {
+        "ref": "crm-lookup@^1.2.0",
+        "action": "find_contact",
+        "input": {}
+      },
+      "idempotency_key": "d1bcd52975c7786189b60f09a113090e5b9c3f6ece953b285d7e9cbdca1fef92",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "INVALID_OUTPUT",
+      "retryable": false
+    }
+  }
+}

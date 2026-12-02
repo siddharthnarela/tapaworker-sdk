@@ -1,0 +1,53 @@
+{
+  "description": "Workflow `with` templates (SPEC.md section 2.7). Every implementation that runs workflow steps (both SDKs and the platform) renders each case's `with` against `scope` and MUST produce `expect` exactly (deep-equal, JSON types included). Steps whose status is `skipped` or `error` have no output.",
+  "scope": {
+    "input": {
+      "count": 3,
+      "ratio": 0.5,
+      "lead": {"name": "Asha", "phone": "+919800000000"},
+      "tags": ["a", "b"],
+      "flag": false,
+      "city": {"name": "Pune ₹"},
+      "empty": ""
+    },
+    "config": {"greeting": "Hello", "max_items": 10},
+    "steps": {
+      "lookup": {"status": "ok", "output": {"found": true, "first_name": "Asha", "contact": {"id": "c_1"}}},
+      "greet": {"status": "skipped"},
+      "notify": {"status": "error", "error": {"code": "UPSTREAM_ERROR", "message": "failed", "retryable": true}}
+    }
+  },
+  "cases": [
+    {"name": "whole-number", "description": "A string that is exactly one template keeps the value's JSON type.", "with": {"x": "{{ input.count }}"}, "expect": {"x": 3}},
+    {"name": "whole-spaces", "description": "Whitespace around and inside the braces is ignored.", "with": {"x": "  {{input.count}}  "}, "expect": {"x": 3}},
+    {"name": "whole-float", "with": {"x": "{{ input.ratio }}"}, "expect": {"x": 0.5}},
+    {"name": "whole-boolean-false", "with": {"x": "{{ input.flag }}"}, "expect": {"x": false}},
+    {"name": "whole-object", "with": {"x": "{{ input.lead }}"}, "expect": {"x": {"name": "Asha", "phone": "+919800000000"}}},
+    {"name": "whole-array", "with": {"x": "{{ input.tags }}"}, "expect": {"x": ["a", "b"]}},
+    {"name": "whole-empty-string", "with": {"x": "{{ input.empty }}"}, "expect": {"x": ""}},
+    {"name": "interpolate-string", "with": {"x": "Hi {{ input.lead.name }}!"}, "expect": {"x": "Hi Asha!"}},
+    {"name": "interpolate-two", "with": {"x": "{{ config.greeting }}, {{ input.lead.name }}"}, "expect": {"x": "Hello, Asha"}},
+    {"name": "interpolate-number", "with": {"x": "n={{ input.count }}"}, "expect": {"x": "n=3"}},
+    {"name": "interpolate-boolean", "with": {"x": "found={{ steps.lookup.output.found }}"}, "expect": {"x": "found=true"}},
+    {"name": "interpolate-object", "description": "Objects and arrays are written as JSON with \", \" and \": \" separators and non-ASCII escaped (Python json.dumps).", "with": {"x": "lead={{ input.lead }}"}, "expect": {"x": "lead={\"name\": \"Asha\", \"phone\": \"+919800000000\"}"}},
+    {"name": "interpolate-array", "with": {"x": "tags={{ input.tags }}"}, "expect": {"x": "tags=[\"a\", \"b\"]"}},
+    {"name": "interpolate-non-ascii-object", "with": {"x": "c={{ input.city }}"}, "expect": {"x": "c={\"name\": \"Pune \\u20b9\"}"}},
+    {"name": "interpolate-non-ascii-string", "description": "Strings are inserted as they are.", "with": {"x": "c={{ input.city.name }}"}, "expect": {"x": "c=Pune ₹"}},
+    {"name": "missing-whole", "description": "A missing path resolves to null.", "with": {"x": "{{ input.nope }}"}, "expect": {"x": null}},
+    {"name": "missing-deep", "with": {"x": "{{ input.lead.address.city }}"}, "expect": {"x": null}},
+    {"name": "missing-interpolated", "description": "null interpolates as the empty string.", "with": {"x": "a{{ input.nope }}b"}, "expect": {"x": "ab"}},
+    {"name": "array-index", "with": {"x": "{{ input.tags.1 }}"}, "expect": {"x": "b"}},
+    {"name": "array-index-out-of-range", "with": {"x": "{{ input.tags.5 }}"}, "expect": {"x": null}},
+    {"name": "step-output", "with": {"x": "{{ steps.lookup.output.first_name }}"}, "expect": {"x": "Asha"}},
+    {"name": "step-output-nested", "with": {"x": "{{ steps.lookup.output.contact.id }}"}, "expect": {"x": "c_1"}},
+    {"name": "step-status-ok", "with": {"x": "{{ steps.lookup.status }}"}, "expect": {"x": "ok"}},
+    {"name": "step-status-skipped", "with": {"x": "{{ steps.greet.status }}"}, "expect": {"x": "skipped"}},
+    {"name": "step-status-error", "with": {"x": "{{ steps.notify.status }}"}, "expect": {"x": "error"}},
+    {"name": "skipped-step-output", "with": {"x": "{{ steps.greet.output }}"}, "expect": {"x": null}},
+    {"name": "unknown-step", "with": {"x": "{{ steps.nope.output.x }}"}, "expect": {"x": null}},
+    {"name": "config-value", "with": {"x": "{{ config.max_items }}"}, "expect": {"x": 10}},
+    {"name": "secrets-not-addressable", "description": "Only input, steps and config are addressable; anything else (secrets included) is null.", "with": {"x": "{{ secrets.api_key }}", "y": "k={{ secrets.api_key }}"}, "expect": {"x": null, "y": "k="}},
+    {"name": "no-template", "with": {"x": "plain text", "n": 7, "b": true, "z": null}, "expect": {"x": "plain text", "n": 7, "b": true, "z": null}},
+    {"name": "nested-structure", "description": "Templates are rendered inside nested objects and arrays; keys are never rendered.", "with": {"items": ["{{ input.count }}", {"msg": "{{ config.greeting }} {{ input.lead.name }}"}], "{{ input.count }}": "{{ input.tags.0 }}"}, "expect": {"items": [3, {"msg": "Hello Asha"}], "{{ input.count }}": "a"}}
+  ]
+}

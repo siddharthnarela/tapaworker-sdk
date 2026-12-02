@@ -1,0 +1,42 @@
+{
+  "name": "proxy-token-refused",
+  "description": "A response that is not a gateway body maps by status: 407 from the proxy is PERMISSION_DENIED with reason token_invalid.",
+  "call": "knowledge.search",
+  "args": {
+    "query": "x"
+  },
+  "context": {
+    "invocation_id": "inv_platform",
+    "task_id": "task_platform",
+    "trace_id": "tr_platform",
+    "granted": [
+      "knowledge.read"
+    ],
+    "declared": [
+      "knowledge.read"
+    ]
+  },
+  "gateway": {
+    "status": 407,
+    "raw": "Proxy Authentication Required",
+    "content_type": "text/plain"
+  },
+  "expect": {
+    "request": {
+      "op": "knowledge/search",
+      "body": {
+        "query": "x",
+        "limit": 5
+      },
+      "idempotency_key": "12b13512eca5775069c812cffb148eb0c156756acf85b1ec238b8f6142aae5f5",
+      "trace": "tr_platform"
+    },
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "details": {
+        "reason": "token_invalid"
+      }
+    }
+  }
+}
