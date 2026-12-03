@@ -121,7 +121,9 @@ jobs:
   publish-npm:
     name: Publish to npm
     needs: [versions, build]
-    if: needs.versions.outputs.publish == 'true'
+    # Only for a version tag push: `publish` is true only for tags, and the ref check keeps a manual run on a tag
+    # (workflow_dispatch) from publishing too.
+    if: needs.versions.outputs.publish == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -162,12 +164,16 @@ jobs:
             npm publish "$tarball" --provenance --access public --tag "$DIST_TAG"
           done
 
-  # PyPI is switched on with the repository variable PYPI_ENABLED=true (Settings → Variables) once the
-  # pending trusted publishers exist on pypi.org. Until then releases go to npm and GitHub only.
+  # PyPI trusted publishing (OIDC; no API token exists anywhere), the same gates as npm: a version tag push, the
+  # tested distributions from `build` (checksums verified), the reviewed `release` environment. It is switched on
+  # with the repository variable PYPI_ENABLED=true (Settings → Variables) once the trusted publishers exist on
+  # pypi.org (CONTRIBUTING.md#releasing). Until then releases go to npm and GitHub only.
   publish-pypi:
     name: Publish to PyPI
     needs: [versions, build]
-    if: needs.versions.outputs.publish == 'true' && vars.PYPI_ENABLED == 'true'
+    if: >-
+      needs.versions.outputs.publish == 'true' && github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/tags/v') && vars.PYPI_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:

@@ -1,4 +1,5 @@
-"""Copy the canonical spec files into the Python packages (they ship inside the wheels).
+"""Copy the canonical spec files into the Python packages (they ship inside the wheels), and the repository LICENSE
+into each Python package (hatchling only packs files inside the package directory; PyPI distributions must carry it).
 
 Run from anywhere: python packages/python-sdk/scripts/sync_spec.py [--check]
 --check exits 1 when a packaged copy differs from spec/ (used by tests and CI).
@@ -34,6 +35,8 @@ def pairs() -> list[tuple[Path, Path]]:
     for src in sorted((SPEC / "conformance/platform").glob("*.json")):
         out.append((src, TESTING_FIXTURES / "platform" / src.name))
     out.append((SPEC / "conformance/workflow/templates.json", TESTING_FIXTURES / "workflow" / "templates.json"))
+    for pkg in ("python-sdk", "python-testing"):
+        out.append((REPO / "LICENSE", REPO / "packages" / pkg / "LICENSE"))
     return out
 
 

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.27"]  # PEP 639 license metadata (License-Expression, license-files)
 build-backend = "hatchling.build"
 
 [project]
@@ -8,12 +8,12 @@ version = "0.3.0"
 description = "Test TapAworker resources written in Python: pytest fixtures, fakes, conformance suite and review report."
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]  # a copy of the repository LICENSE (scripts/sync_spec.py keeps it identical)
 requires-python = ">=3.11"
 authors = [{ name = "TapAworker" }]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Framework :: Pytest",
-  "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -25,6 +25,13 @@ dependencies = [
   "pytest>=8",
   "httpx>=0.27,<1",
 ]
+
+[project.urls]
+Homepage = "https://tapaworker.in"
+Documentation = "https://github.com/siddharthnarela/tapaworker-sdk/blob/main/docs/testing.md"
+Source = "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/python-testing"
+Issues = "https://github.com/siddharthnarela/tapaworker-sdk/issues"
+Changelog = "https://github.com/siddharthnarela/tapaworker-sdk/releases"
 
 [project.entry-points.pytest11]
 tapaworker = "tapaworker_testing.plugin"

@@ -1,6 +1,6 @@
 # tapaworker-resource-sdk
 
-Build TapAworker **resources** (tools, integrations, skills, workflows, data connectors, knowledge processors) in Python. Workers call them through the platform. This SDK implements [spec 1.1](../../spec/SPEC.md), the same contract as the TypeScript SDK.
+Build TapAworker **resources** (tools, integrations, skills, workflows, data connectors, knowledge processors) in Python. Workers call them through the platform. This SDK implements [spec 1.1](https://github.com/siddharthnarela/tapaworker-sdk/blob/main/spec/SPEC.md), the same contract as the TypeScript SDK.
 
 ```bash
 pip install tapaworker-resource-sdk        # import name: tapaworker
