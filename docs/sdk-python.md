@@ -5,7 +5,7 @@ pip install tapaworker-resource-sdk          # import name: tapaworker
 pip install tapaworker-testing pytest        # for tests
 ```
 
-Supported runtimes: Python 3.11, 3.12 and 3.13 (`runtime.version`). Dependencies: Pydantic 2, httpx, jsonschema and PyYAML. Before the first PyPI release, install both packages from a clone of this repository with `pip install -e <clone>/packages/python-sdk -e <clone>/packages/python-testing` (see the [quickstart](quickstart.md)).
+Supported runtimes: Python 3.11, 3.12 and 3.13 (`runtime.version`). Dependencies: Pydantic 2, httpx, jsonschema and PyYAML. The packages are `tapaworker-resource-sdk` and `tapaworker-testing` on PyPI. Before the first PyPI release, install both from a clone of this repository with `pip install -e <clone>/packages/python-sdk -e <clone>/packages/python-testing` (see the [quickstart](quickstart.md)). Which SDK versions the registry accepts: [Versions and support](versions.md).
 
 ## A resource (manifest-first)
 

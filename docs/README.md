@@ -21,6 +21,7 @@ Build **resources** (tools, integrations, AI skills, workflows, data connectors 
 | [CLI reference](cli-reference.md) | Every command and option |
 | [Publishing](publishing.md) | Log in, publish, follow review, deprecate and yank; dependencies, signing, limits and safe mode; how your code runs on the platform |
 | [From a missing resource to a published one](missing-resources.md) | How a gap in TapAworker Admin becomes a resource request, and how it gets filled |
+| [Versions and support](versions.md) | Packages on npm and PyPI, which SDK versions the registry accepts, supported Python and Node.js versions |
 | [What's coming](whats-coming.md) | What the registry and runtime support today, and what comes next |
 
 ## Reference
