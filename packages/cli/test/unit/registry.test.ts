@@ -177,6 +177,17 @@ describe("registry commands against a mock built from the OpenAPI spec", () => {
     expect(status.json()).toMatchObject({ submission: { state: "in_review" } });
     const byRef = await twa(["status", "weather-tool@1.0.0"], { env });
     expect(byRef.stdout).toContain("in_review");
+
+    // Seen on staging (2026-12-08): a report without `checks` crashed the command after a successful publish.
+    const sub = mock.state.submissions.find((x) => x.id === j.submission.id)!;
+    const [report, seen] = [sub.report, mock.violations.length];
+    sub.report = { outcome: "in_review", sections: [{ name: "Security Checks", status: "passed", checks: [] }] };
+    const odd = await twa(["status", j.submission.id], { env });
+    expect(odd.code, odd.stderr).toBe(0);
+    expect(odd.stdout).toContain("in_review");
+    expect(odd.stderr + odd.stdout).not.toContain("Cannot read properties");
+    sub.report = report;
+    mock.violations.length = seen; // that answer was off-spec on purpose
   });
 
   it("publish finds dist/<id>-<version>.tapaworker.tgz in the project and fails with the report when validation fails", async () => {
