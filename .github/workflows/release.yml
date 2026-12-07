@@ -208,7 +208,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir verify && cd verify && npm init -y >/dev/null
-          for i in 1 2 3 4 5 6; do npm install --no-fund "@tapaworker/cli@$VERSION" && break; echo "waiting for the npm CDN ($i)"; sleep 20; done
+          for i in $(seq 1 20); do npm install --no-fund "@tapaworker/cli@$VERSION" && break; echo "waiting for the npm CDN ($i/20)"; sleep 30; done
           npx --no tapaworker --version | grep -F "$VERSION"
           npm audit signatures
       - name: PyPI (install both packages in a clean venv)
@@ -218,7 +218,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/v"
-          for i in 1 2 3 4 5 6; do "$RUNNER_TEMP/v/bin/pip" install --no-cache-dir "tapaworker-resource-sdk==$PEP440" "tapaworker-testing==$PEP440" && break; echo "waiting for PyPI ($i)"; sleep 20; done
+          for i in $(seq 1 20); do "$RUNNER_TEMP/v/bin/pip" install --no-cache-dir "tapaworker-resource-sdk==$PEP440" "tapaworker-testing==$PEP440" && break; echo "waiting for PyPI ($i/20)"; sleep 30; done
           cd "$RUNNER_TEMP" && "$RUNNER_TEMP/v/bin/python" -c "import tapaworker, tapaworker_testing; print('ok')"
 
   github-release:
