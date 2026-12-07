@@ -1,5 +1,16 @@
 # @tapaworker/cli
 
+## 0.3.1
+
+### Patch Changes
+
+- `tapaworker publish` and `tapaworker status` no longer crash when the registry's report has no `checks` list. `tapaworker validate` warns that the registry does not accept `auth.type: oauth2` yet (`oauth_not_supported_yet`).
+- Updated dependencies
+  - @tapaworker/manifest@0.3.1
+  - @tapaworker/resource-sdk@0.3.1
+  - @tapaworker/testing@0.3.1
+  - @tapaworker/security@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
