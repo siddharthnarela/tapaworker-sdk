@@ -21,7 +21,7 @@ from .platform_conformance import run_platform_suite, run_template_suite
 from .report import build_report, format_report
 from .templates import PLACEHOLDERS, render_template
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "PLACEHOLDERS",
