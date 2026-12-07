@@ -106,10 +106,12 @@ function printSubmission(g: GlobalOptions, s: Submission): void {
   out(g, `${c.dim("state")}       ${stateColour(s.state)} ${c.dim(`(${explainState(s.state)})`)}`);
   if (s.request_id) out(g, `${c.dim("request")}     ${s.request_id}`);
   if (s.error) out(g, `${c.dim("error")}       ${c.red(s.error.code)} ${s.error.message}`);
-  const failed = s.report?.checks.filter((k) => k.status === "failed") ?? [];
-  const warned = s.report?.checks.filter((k) => k.status === "warning") ?? [];
-  if (s.report) {
-    out(g, `${c.dim("report")}      ${s.report.result === "passed" ? c.green("passed") : c.red("failed")}${s.report.summary ? c.dim(` (${s.report.summary.passed ?? 0} passed, ${s.report.summary.failed ?? 0} failed, ${s.report.summary.warnings ?? 0} warnings)`) : ""}`);
+  // A registry that answers with a report in another shape must not fail a publish that already succeeded.
+  const report = Array.isArray(s.report?.checks) ? s.report : undefined;
+  const failed = report?.checks.filter((k) => k.status === "failed") ?? [];
+  const warned = report?.checks.filter((k) => k.status === "warning") ?? [];
+  if (report) {
+    out(g, `${c.dim("report")}      ${report.result === "passed" ? c.green("passed") : c.red("failed")}${report.summary ? c.dim(` (${report.summary.passed ?? 0} passed, ${report.summary.failed ?? 0} failed, ${report.summary.warnings ?? 0} warnings)`) : ""}`);
     for (const k of failed) out(g, `  ${sym.fail} ${k.section ? `${k.section}: ` : ""}${k.name}${k.message ? c.dim(` — ${k.message}`) : ""}${k.code ? c.dim(` [${k.code}]`) : ""}`);
     for (const k of warned.slice(0, 10)) out(g, `  ${sym.warn} ${k.section ? `${k.section}: ` : ""}${k.name}${k.message ? c.dim(` — ${k.message}`) : ""}`);
   }
