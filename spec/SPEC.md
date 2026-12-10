@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.2"`, `"1.1"` or `"1.0"` (a string). Use `"1.2"` when an action sets `background`; otherwise all three mean the same. |
+| `schema_version` | yes | `"1.3"`, `"1.2"`, `"1.1"` or `"1.0"` (a string). Use `"1.2"` or later when an action sets `background`, and `"1.3"` when the manifest has `results`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -87,6 +87,31 @@ actions:
 - `risk: high` actions MUST set `requires_approval: true`. A human then approves each call before it runs.
 - `background: true` (spec 1.2) marks a long job: a report, a large import, a batch of lookups. The platform runs it as a background job in tasks only (it is never offered to a Worker during a live call or chat) and allows up to `timeout_seconds` (platform limit 300 s; other actions get at most 30 s). A background action cannot be a workflow step or a workflow's `run`. If the platform restarts while a job runs, an `idempotent` background action is run again; any other one is reported as interrupted, so make long jobs idempotent where you can.
 - `examples[].input` MUST validate against `input_schema`, and `examples[].output` (when given) against `output_schema`. The test harness executes the examples of actions whose `side_effects` is `none` and compares the outputs.
+
+### 2.3a Result types (spec 1.3)
+
+```yaml
+results:                             # optional, at most 10
+  - id: lead_list                    # ^[a-z][a-z0-9_]{0,63}$, unique in the resource
+    name: Lead list
+    description: Qualified leads with contact details and why each one fits. Use for prospecting tasks.
+    schema:                          # inline JSON Schema 2020-12, type: object
+      type: object
+      properties:
+        leads:
+          type: array
+          items:
+            type: object
+            properties: {name: {type: string}, company: {type: string}, email: {type: string}, why: {type: string}}
+            required: [name, company, why]
+      required: [leads]
+    examples:                        # optional, at most 5; each must validate against schema
+      - {leads: [{name: Asha Rao, company: Glow Salon, why: Opened a second branch in November}]}
+```
+
+- A result type is a kind of deliverable a resource defines, for example the lead list a prospecting tool's users want. It has no code and needs no permissions.
+- Where the resource is approved, the platform's Manager may ask a Worker for it as a task's deliverable; the Worker's hand-in must validate against `schema` and is checked like the built-in result types.
+- `schema` is written inline (no file path) and must describe an object. Keep it small and specific: required fields are what make a hand-in checkable.
 
 ### 2.4 Permissions and network
 
@@ -246,6 +271,8 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `action_timeout_exceeds_execution` | An action's `timeout_seconds` exceeds `execution.timeout_seconds` (default 30) |
 | `schema_version_too_low` | The manifest uses a field newer than its `schema_version` (for example `background` needs `"1.2"`) |
 | `background_not_allowed` | A workflow's action sets `background: true` |
+| `duplicate_result_id` | Two result types share an `id` |
+| `result_schema_not_object` | A result type's `schema` does not have `type: object` |
 | `input_schema_not_object` | An inline `input_schema` does not have `type: object` |
 | `invalid_json_schema` | An inline schema is not a valid JSON Schema 2020-12 document |
 | `workflow_run_action_missing` | A workflow has no action with id `run` |

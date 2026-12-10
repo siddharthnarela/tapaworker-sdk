@@ -432,6 +432,56 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
     } else actionIds.set(id, i);
   });
 
+  // results (spec 1.3): result types this resource defines
+  const results = asArr(m.results).map(asObj);
+  if (results.length && m.schema_version !== "1.3") {
+    issues.push({
+      code: "schema_version_too_low",
+      message: 'results needs schema_version "1.3"',
+      path: ["schema_version"],
+      hint: 'Set schema_version: "1.3".',
+    });
+  }
+  const resultIds = new Map<string, number>();
+  results.forEach((r, i) => {
+    const id = String(r.id);
+    if (resultIds.has(id)) {
+      issues.push({
+        code: "duplicate_result_id",
+        message: `Result id "${id}" is used twice (results[${resultIds.get(id)}] and results[${i}])`,
+        path: ["results", i, "id"],
+        hint: "Give every result type a unique id.",
+      });
+    } else resultIds.set(id, i);
+    const schema = asObj(r.schema);
+    if (r.schema && typeof r.schema === "object" && !Array.isArray(r.schema)) {
+      const before = issues.length;
+      checkInlineSchema(schema, ["results", i, "schema"], false, issues);
+      if (issues.length === before && schema.type !== "object") {
+        issues.push({
+          code: "result_schema_not_object",
+          message: `Result "${id}" has a schema that does not describe an object`,
+          path: ["results", i, "schema", "type"],
+          hint: "Use type: object, with the deliverable's fields under properties.",
+        });
+      }
+      if (issues.length === before) {
+        asArr(r.examples).forEach((ex, j) => {
+          const errs = validateAgainst(schema, ex);
+          if (errs) {
+            issues.push({
+              severity: "warning",
+              code: "example_invalid",
+              message: `Example ${j + 1} of result "${id}" does not match its schema (${errs})`,
+              path: ["results", i, "examples", j],
+              hint: "Fix the example or the schema.",
+            });
+          }
+        });
+      }
+    }
+  });
+
   // duplicate_config_key
   const config = asObj(m.configuration);
   const seenKeys = new Map<string, string>();
@@ -547,7 +597,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
-    if (a.background === true && m.schema_version !== "1.2") {
+    if (a.background === true && !["1.2", "1.3"].includes(m.schema_version as string)) {
       issues.push({
         code: "schema_version_too_low",
         message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,
