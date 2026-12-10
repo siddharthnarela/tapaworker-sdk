@@ -17,7 +17,7 @@ permissions: []
 dependencies:
   file: requirements.txt
 execution:
-  timeout_seconds: 60
+  timeout_seconds: 30
   memory_mb: 512
 actions:
   - id: process

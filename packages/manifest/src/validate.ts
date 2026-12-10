@@ -547,6 +547,31 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
+    if (a.background === true && m.schema_version !== "1.2") {
+      issues.push({
+        code: "schema_version_too_low",
+        message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,
+        path: ["schema_version"],
+        hint: 'Set schema_version: "1.2".',
+      });
+    }
+    if (a.background === true && m.type === "workflow") {
+      issues.push({
+        code: "background_not_allowed",
+        message: `Action "${String(a.id)}" is in a workflow, and workflow actions cannot be background jobs`,
+        path: ["actions", i, "background"],
+        hint: "Remove background, or move the long job into a resource of its own.",
+      });
+    }
+    if (a.background !== true && ((a.timeout_seconds as number | undefined) ?? execTimeout) > 30) {
+      issues.push({
+        severity: "warning",
+        code: "long_action_not_background",
+        message: `Action "${String(a.id)}" may run longer than 30 seconds but is not a background action`,
+        path: ["actions", i, "timeout_seconds"],
+        hint: "The platform stops other actions after 30 seconds. Set background: true (tasks only, up to 300 s), or lower timeout_seconds.",
+      });
+    }
     for (const [key, isInput] of [["input_schema", true], ["output_schema", false]] as const) {
       const s = a[key];
       if (s && typeof s === "object" && !Array.isArray(s)) checkInlineSchema(s as Obj, ["actions", i, key], isInput, issues);
