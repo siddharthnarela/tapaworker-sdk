@@ -1,0 +1,71 @@
+# expected_error: duplicate_result_id
+# reason: two result types share an id
+schema_version: '1.3'
+id: word-counter
+name: Word counter
+description: Counts the words and characters in a piece of text.
+version: 1.0.0
+type: tool
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: '3.12'
+  entry: src/resource.py
+permissions: []
+actions:
+- id: count
+  name: Count words
+  description: Counts the words and characters in the given text.
+  input_schema:
+    type: object
+    properties:
+      text:
+        type: string
+    required:
+    - text
+    additionalProperties: false
+  output_schema:
+    type: object
+    properties:
+      words:
+        type: integer
+      characters:
+        type: integer
+    required:
+    - words
+    - characters
+  permissions: []
+  side_effects: none
+  idempotent: true
+  risk: low
+  requires_approval: false
+  timeout_seconds: 300
+  background: true
+execution:
+  timeout_seconds: 300
+results:
+- id: word_report
+  name: Word report
+  description: Word and character counts for each text in a batch, with the longest text named.
+  schema:
+    type: object
+    properties:
+      texts:
+        type: array
+        items:
+          type: object
+          properties:
+            words: {type: integer}
+            characters: {type: integer}
+          required: [words, characters]
+      longest: {type: string}
+    required: [texts]
+  examples:
+  - texts: [{words: 3, characters: 15}]
+    longest: first
+- id: word_report
+  name: Word report again
+  description: The same id a second time, which is not allowed.
+  schema: {type: object}

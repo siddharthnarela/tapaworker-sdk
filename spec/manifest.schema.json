@@ -7,8 +7,8 @@
   "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
   "properties": {
     "schema_version": {
-      "description": "Version of the manifest format. Spec 1.2 validators accept \"1.0\", \"1.1\" and \"1.2\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background.",
-      "enum": ["1.0", "1.1", "1.2"]
+      "description": "Version of the manifest format. Spec 1.3 validators accept \"1.0\" to \"1.3\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background and \"1.3\" when the manifest has results.",
+      "enum": ["1.0", "1.1", "1.2", "1.3"]
     },
     "id": {
       "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",
@@ -201,6 +201,12 @@
       "minItems": 1,
       "items": {"$ref": "#/$defs/workflowStep"}
     },
+    "results": {
+      "description": "Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {"$ref": "#/$defs/resultType"}
+    },
     "accepts": {
       "description": "knowledge_processor only: MIME types the processor accepts (\"text/plain\", \"application/pdf\", \"text/*\").",
       "type": "array",
@@ -269,6 +275,19 @@
       "description": "A permission name from spec/permissions.yaml (\"<area>.<verb>\"). Membership in the vocabulary is a semantic rule (unknown_permission).",
       "type": "string",
       "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+    },
+    "resultType": {
+      "type": "object",
+      "required": ["id", "name", "description", "schema"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": {}},
+      "properties": {
+        "id": {"description": "Result type id, unique within the resource. snake_case, 1-64 characters.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+        "name": {"description": "Human-readable name, shown to the business and to the Manager.", "type": "string", "minLength": 1, "maxLength": 80},
+        "description": {"description": "What this result is and when a task should deliver it. The Manager reads this to choose it.", "type": "string", "minLength": 10, "maxLength": 1000},
+        "schema": {"description": "Inline JSON Schema 2020-12 of the deliverable. Must describe an object (type: object).", "type": "object"},
+        "examples": {"description": "Example deliverables; each must validate against schema.", "type": "array", "maxItems": 5, "items": {"type": "object"}}
+      }
     },
     "jsonSchemaRef": {
       "description": "A JSON Schema (draft 2020-12): either inline, or a project-relative path to a .json file.",

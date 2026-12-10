@@ -89,3 +89,13 @@ def test_background_actions_need_schema_1_2_and_long_plain_actions_warn():
     assert "schema_version_too_low" in {e.code for e in low.errors}
     plain = validate_manifest(base_manifest(execution={"timeout_seconds": 120}, actions=[action("report")]))
     assert plain.errors == [] and "long_action_not_background" in {w.code for w in plain.warnings}
+
+
+def test_result_types_need_schema_1_3_an_object_schema_and_matching_examples():
+    res = {"id": "lead_list", "name": "Lead list", "description": "Qualified leads and why each one fits.",
+           "schema": {"type": "object", "properties": {"leads": {"type": "array"}}, "required": ["leads"]},
+           "examples": [{"leads": []}, {"wrong": 1}]}
+    r = validate_manifest(base_manifest(schema_version="1.3", results=[res]))
+    assert r.errors == [] and [w.path for w in r.warnings if w.code == "example_invalid"] == ["/results/0/examples/1"]
+    low = validate_manifest(base_manifest(schema_version="1.2", results=[res]))
+    assert "schema_version_too_low" in {e.code for e in low.errors}

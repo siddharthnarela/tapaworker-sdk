@@ -11,9 +11,9 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.2 validators accept "1.0", "1.1" and "1.2" (an older manifest is always a valid newer one). Use "1.2" when an action sets background.
+   * Version of the manifest format. Spec 1.3 validators accept "1.0" to "1.3" (an older manifest is always a valid newer one). Use "1.2" when an action sets background and "1.3" when the manifest has results.
    */
-  schema_version: "1.0" | "1.1" | "1.2";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -206,6 +206,12 @@ export type ResourceManifest = {
    * @minItems 1
    */
   steps?: [WorkflowStep, ...WorkflowStep[]];
+  /**
+   * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
+   *
+   * @maxItems 10
+   */
+  results?: ResultType[];
   /**
    * knowledge_processor only: MIME types the processor accepts ("text/plain", "application/pdf", "text/*").
    *
@@ -421,4 +427,37 @@ export interface WorkflowStep {
    * What happens when the step fails: fail the workflow, continue with the next step, or retry (using execution.retries) and then fail.
    */
   on_error?: "fail" | "continue" | "retry";
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "resultType".
+ */
+export interface ResultType {
+  /**
+   * Result type id, unique within the resource. snake_case, 1-64 characters.
+   */
+  id: string;
+  /**
+   * Human-readable name, shown to the business and to the Manager.
+   */
+  name: string;
+  /**
+   * What this result is and when a task should deliver it. The Manager reads this to choose it.
+   */
+  description: string;
+  /**
+   * Inline JSON Schema 2020-12 of the deliverable. Must describe an object (type: object).
+   */
+  schema: {};
+  /**
+   * Example deliverables; each must validate against schema.
+   *
+   * @maxItems 5
+   */
+  examples?: {}[];
+  /**
+   * This interface was referenced by `ResultType`'s JSON-Schema definition
+   * via the `patternProperty` "^x-".
+   */
+  [k: string]: unknown;
 }

@@ -21,7 +21,7 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -234,7 +234,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                 f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
             )
         background = a.get("background") is True
-        if background and m.get("schema_version") != "1.2":
+        if background and m.get("schema_version") not in ("1.2", "1.3"):
             r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
         if background and m.get("type") == "workflow":
             r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
@@ -254,6 +254,8 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                     r.error("input_schema_not_object", f"{base}/input_schema", "input_schema must have type: object")
         if not a.get("examples"):
             r.warn("missing_examples", f"{base}/examples", "add at least one example; reviewers and Workers use them")
+
+    _results(m, r)
 
     t = m["type"]
     if t == "workflow":
@@ -321,6 +323,34 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
             r.warn(
                 "wildcard_host", f"/network/allow/{hi}", f"{host} allows every subdomain; list exact hosts when you can"
             )
+
+
+def _results(m: dict[str, Any], r: ValidationResult) -> None:
+    """Spec 1.3 result types: schema_version, unique ids, an object schema, examples that match it (warning)."""
+    results = [x for x in m.get("results") or [] if isinstance(x, dict)]
+    if results and m.get("schema_version") != "1.3":
+        r.error("schema_version_too_low", "/schema_version", 'results needs schema_version "1.3"')
+    seen: set[str] = set()
+    for i, res in enumerate(results):
+        rid = str(res.get("id"))
+        if rid in seen:
+            r.error("duplicate_result_id", f"/results/{i}/id", f"result id {rid!r} is used more than once")
+        seen.add(rid)
+        schema = res.get("schema")
+        if not isinstance(schema, dict):
+            continue
+        problem = _is_valid_json_schema(schema)
+        if problem:
+            r.error("invalid_json_schema", f"/results/{i}/schema", f"not a valid JSON Schema 2020-12: {problem}")
+            continue
+        if schema.get("type") != "object":
+            r.error("result_schema_not_object", f"/results/{i}/schema/type", "a result's schema must have type: object")
+            continue
+        v = jsonschema.Draft202012Validator(schema)
+        for j, ex in enumerate(res.get("examples") or []):
+            err = next(iter(v.iter_errors(ex)), None)
+            if err is not None:
+                r.warn("example_invalid", f"/results/{i}/examples/{j}", f"example does not match the schema: {err.message}")
 
 
 def _files(m: dict[str, Any], root: Path, r: ValidationResult) -> None:
