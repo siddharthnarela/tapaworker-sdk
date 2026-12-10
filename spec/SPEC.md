@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.1"` or `"1.0"` (a string). Spec 1.1 adds no manifest fields, so both mean the same. |
+| `schema_version` | yes | `"1.2"`, `"1.1"` or `"1.0"` (a string). Use `"1.2"` when an action sets `background`; otherwise all three mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -75,6 +75,7 @@ actions:
     risk: low                        # low | medium | high
     requires_approval: false
     timeout_seconds: 10              # optional; <= execution.timeout_seconds
+    background: false                # optional (spec 1.2); true = a background job, tasks only, may run > 30 s
     examples:                        # optional
       - name: Mumbai
         input: {city: Mumbai}
@@ -84,6 +85,7 @@ actions:
 - `side_effects` is the strongest effect the action can have: `none` (pure computation), `read` (reads data), `write` (changes workspace data) or `external` (acts in the outside world: sends, posts, pays).
 - `idempotent: true` means repeating a call with the same input has no extra effect. The platform only retries idempotent actions.
 - `risk: high` actions MUST set `requires_approval: true`. A human then approves each call before it runs.
+- `background: true` (spec 1.2) marks a long job: a report, a large import, a batch of lookups. The platform runs it as a background job in tasks only (it is never offered to a Worker during a live call or chat) and allows up to `timeout_seconds` (platform limit 300 s; other actions get at most 30 s). A background action cannot be a workflow step or a workflow's `run`. If the platform restarts while a job runs, an `idempotent` background action is run again; any other one is reported as interrupted, so make long jobs idempotent where you can.
 - `examples[].input` MUST validate against `input_schema`, and `examples[].output` (when given) against `output_schema`. The test harness executes the examples of actions whose `side_effects` is `none` and compares the outputs.
 
 ### 2.4 Permissions and network
@@ -242,6 +244,8 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `side_effects_understated` | An action's `side_effects` is weaker than the strongest `effect` of its permissions (order none < read < write < external) |
 | `approval_required` | An action with `risk: high` has `requires_approval: false` |
 | `action_timeout_exceeds_execution` | An action's `timeout_seconds` exceeds `execution.timeout_seconds` (default 30) |
+| `schema_version_too_low` | The manifest uses a field newer than its `schema_version` (for example `background` needs `"1.2"`) |
+| `background_not_allowed` | A workflow's action sets `background: true` |
 | `input_schema_not_object` | An inline `input_schema` does not have `type: object` |
 | `invalid_json_schema` | An inline schema is not a valid JSON Schema 2020-12 document |
 | `workflow_run_action_missing` | A workflow has no action with id `run` |
@@ -252,7 +256,7 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `dependency_file_mismatch` | `dependencies.file` does not suit `runtime.language` |
 | `file_not_found` | *Project mode only.* A referenced file is missing: schema paths, `instructions`, `runtime.entry`, `docs.readme`, `dependencies.file` (path-based schemas get the object and JSON Schema checks too) |
 
-Validators MAY also emit **warnings**, which never fail validation. Examples: an action whose `risk` is lower than one of its permissions' risk, a missing `examples` list, or a missing tests directory.
+Validators MAY also emit **warnings**, which never fail validation. Examples: an action whose `risk` is lower than one of its permissions' risk, a missing `examples` list, a missing tests directory, or an action that may run longer than 30 seconds without `background: true` (`long_action_not_background`).
 
 ## 3. Invocation protocol: `tapaworker.invoke/1`
 

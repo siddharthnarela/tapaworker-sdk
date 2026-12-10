@@ -78,3 +78,14 @@ def test_find_manifest_walks_up(tmp_path):
     assert find_manifest(nested) == tmp_path / "tapaworker.resource.yaml"
     with pytest.raises(ManifestError):
         find_manifest(tmp_path.parent / "elsewhere-that-does-not-exist")
+
+
+def test_background_actions_need_schema_1_2_and_long_plain_actions_warn():
+    ok = base_manifest(schema_version="1.2", execution={"timeout_seconds": 300},
+                       actions=[action("report", timeout_seconds=300, background=True)])
+    r = validate_manifest(ok)
+    assert r.errors == [] and "long_action_not_background" not in {w.code for w in r.warnings}
+    low = validate_manifest({**ok, "schema_version": "1.1"})
+    assert "schema_version_too_low" in {e.code for e in low.errors}
+    plain = validate_manifest(base_manifest(execution={"timeout_seconds": 120}, actions=[action("report")]))
+    assert plain.errors == [] and "long_action_not_background" in {w.code for w in plain.warnings}

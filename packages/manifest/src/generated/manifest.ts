@@ -11,9 +11,9 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.1 validators accept "1.0" and "1.1" (a "1.0" manifest is always a valid "1.1" manifest).
+   * Version of the manifest format. Spec 1.2 validators accept "1.0", "1.1" and "1.2" (an older manifest is always a valid newer one). Use "1.2" when an action sets background.
    */
-  schema_version: "1.0" | "1.1";
+  schema_version: "1.0" | "1.1" | "1.2";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -340,6 +340,10 @@ export interface Action {
    * Per-action timeout; must not exceed execution.timeout_seconds.
    */
   timeout_seconds?: number;
+  /**
+   * Spec 1.2: run this action as a background job. The platform offers it to Workers only in tasks (never during a live call or chat) and lets it run longer than 30 seconds (up to timeout_seconds). Not for workflow steps.
+   */
+  background?: boolean;
   /**
    * Example calls. Inputs (and outputs, when given) must validate against the schemas; the test harness runs examples whose action has side_effects none.
    */

@@ -58,6 +58,28 @@ actions:
     requires_approval: false
 `;
 
+describe("background actions (spec 1.2)", () => {
+  const long = (extra: string, sv = "1.2") =>
+    base.replace('schema_version: "1.0"', `schema_version: "${sv}"`) + `    timeout_seconds: 120\n${extra}execution: {timeout_seconds: 300}\n`;
+
+  it("accepts a background action that runs for minutes", () => {
+    const r = validateManifestText(long("    background: true\n"));
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.map((w) => w.code)).not.toContain("long_action_not_background");
+  });
+
+  it("needs schema_version 1.2", () => {
+    const r = validateManifestText(long("    background: true\n", "1.1"));
+    expect(r.errors.map((e) => e.code)).toContain("schema_version_too_low");
+  });
+
+  it("warns about a long action that is not background", () => {
+    const r = validateManifestText(long(""));
+    expect(r.valid).toBe(true);
+    expect(r.warnings.map((w) => w.code)).toContain("long_action_not_background");
+  });
+});
+
 describe("error messages", () => {
   it("points at the unknown key with a did-you-mean hint", () => {
     const r = validateManifestText(base.replace("permissions: []\nactions:", "permisions: []\npermissions: []\nactions:"));

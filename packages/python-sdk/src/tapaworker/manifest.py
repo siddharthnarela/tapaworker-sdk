@@ -21,7 +21,7 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -232,6 +232,17 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                 "action_timeout_exceeds_execution",
                 f"{base}/timeout_seconds",
                 f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
+            )
+        background = a.get("background") is True
+        if background and m.get("schema_version") != "1.2":
+            r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
+        if background and m.get("type") == "workflow":
+            r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
+        if not background and a.get("timeout_seconds", exec_timeout) > 30:
+            r.warn(
+                "long_action_not_background",
+                f"{base}/timeout_seconds",
+                "the platform stops other actions after 30 s; set background: true (tasks only, up to 300 s)",
             )
         for key in ("input_schema", "output_schema"):
             schema = a[key]

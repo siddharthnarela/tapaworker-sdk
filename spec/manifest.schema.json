@@ -7,8 +7,8 @@
   "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
   "properties": {
     "schema_version": {
-      "description": "Version of the manifest format. Spec 1.1 validators accept \"1.0\" and \"1.1\" (a \"1.0\" manifest is always a valid \"1.1\" manifest).",
-      "enum": ["1.0", "1.1"]
+      "description": "Version of the manifest format. Spec 1.2 validators accept \"1.0\", \"1.1\" and \"1.2\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background.",
+      "enum": ["1.0", "1.1", "1.2"]
     },
     "id": {
       "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",
@@ -315,6 +315,7 @@
         "risk": {"description": "Harm if misused or wrong. high requires requires_approval: true.", "enum": ["low", "medium", "high"]},
         "requires_approval": {"description": "If true, the platform asks a human to approve each call before it runs.", "type": "boolean"},
         "timeout_seconds": {"description": "Per-action timeout; must not exceed execution.timeout_seconds.", "type": "integer", "minimum": 1, "maximum": 300},
+        "background": {"description": "Spec 1.2: run this action as a background job. The platform offers it to Workers only in tasks (never during a live call or chat) and lets it run longer than 30 seconds (up to timeout_seconds). Not for workflow steps.", "type": "boolean", "default": false},
         "examples": {
           "description": "Example calls. Inputs (and outputs, when given) must validate against the schemas; the test harness runs examples whose action has side_effects none.",
           "type": "array",
