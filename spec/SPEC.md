@@ -129,7 +129,7 @@ auth:
 - Secret values (`secret: true`) arrive in the request's `secrets`; others arrive in `config`. Secrets MUST NOT have a `default`.
 - If a required key is missing, the invocation fails with `CONFIG_MISSING` before the action runs.
 - `auth.type: api_key` or `basic` needs at least one required secret entry (rule `auth_secret_missing`).
-- `auth.type: oauth2` needs `auth.oauth2 {provider, scopes[], authorize_url?, token_url?}` (the URLs are required when `provider: custom`). The platform runs the OAuth flow, refreshes tokens and injects the current access token as the secret `oauth_access_token`. Do not declare it in `configuration`.
+- `auth.type: oauth2` needs `auth.oauth2 {provider, scopes[], authorize_url?, token_url?}` (the URLs are required when `provider: custom`). The platform runs the OAuth flow, refreshes tokens and injects the current access token as the secret `oauth_access_token`. Do not declare it in `configuration`. The TapAworker registry currently accepts the providers `google`, `microsoft`, `hubspot`, `salesforce` and `slack` (at most 20 scopes); the workspace connects the account under Integrations, and an invocation without that sign-in, or without the declared scopes, fails with `CONFIG_MISSING` before the action runs.
 
 **Local development.** Local tools (the CLI and the test harnesses) read non-secret values from `config.yaml` and secrets from `.env` in the project root, then fall back to process environment variables with the same names. Templates ship `config.example.yaml` and `.env.example`. `.env` MUST be git-ignored.
 

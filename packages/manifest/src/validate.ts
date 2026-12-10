@@ -405,6 +405,10 @@ function loadSchemaFile(projectDir: string, rel: string, manifestPath: PathSegme
   return { issues, schema: parsed as Obj };
 }
 
+/** Providers the TapAworker platform's Connect buttons offer for auth.type oauth2 (Main contracts.code_resources). */
+export const OAUTH_PROVIDERS = ["google", "microsoft", "hubspot", "salesforce", "slack"];
+export const MAX_OAUTH_SCOPES = 20;
+
 function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Record<string, Obj>): RawIssue[] {
   const issues: RawIssue[] = [];
   const vocab = permissionVocabulary();
@@ -666,16 +670,26 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
       hint: "Add the credential, e.g.\nconfiguration:\n  required:\n    - {key: api_key, description: \"API key from the provider's dashboard\", secret: true}",
     });
   }
-  // The spec allows oauth2, but the TapAworker registry cannot run the OAuth flow for a workspace yet and refuses such a
-  // resource at publish time (Main contracts.code_resources registry rule `oauth_not_supported_yet`). Warn here so a
+  // The TapAworker registry accepts oauth2 for the providers its Connect buttons offer (Main contracts.code_resources
+  // OAUTH_PROVIDERS) and refuses others at publish time (registry rule `oauth_not_supported_yet`). Warn here so a
   // developer learns it before uploading; local runs and tests keep working.
-  if (auth.type === "oauth2") {
+  const oauth = asObj(auth.oauth2);
+  if (auth.type === "oauth2" && !OAUTH_PROVIDERS.includes(String(oauth.provider ?? ""))) {
     issues.push({
       severity: "warning",
       code: "oauth_not_supported_yet",
-      message: "auth.type oauth2 is not accepted by the TapAworker registry yet; publishing will be refused",
-      path: ["auth", "type"],
-      hint: "Use auth.type api_key (a secret configuration entry) until OAuth connections ship.",
+      message: `auth.oauth2.provider ${String(oauth.provider ?? "(missing)")} is not offered by the TapAworker registry yet; publishing will be refused`,
+      path: ["auth", "oauth2", "provider"],
+      hint: `Use one of ${OAUTH_PROVIDERS.join(", ")}, or auth.type api_key (a secret configuration entry).`,
+    });
+  }
+  if (auth.type === "oauth2" && asArr(oauth.scopes).length > MAX_OAUTH_SCOPES) {
+    issues.push({
+      severity: "warning",
+      code: "oauth_not_supported_yet",
+      message: `auth.oauth2.scopes asks for ${asArr(oauth.scopes).length} scopes; the registry accepts at most ${MAX_OAUTH_SCOPES}`,
+      path: ["auth", "oauth2", "scopes"],
+      hint: "Request the fewest scopes that work.",
     });
   }
   if (auth.type === "oauth2" && seenKeys.has("oauth_access_token")) {
