@@ -71,7 +71,7 @@ export function registrySupportedPermissions(): string[] {
 }
 
 /** Manifest schema_version values this validator accepts. */
-export const SUPPORTED_SCHEMA_VERSIONS = ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"] as const;
+export const SUPPORTED_SCHEMA_VERSIONS = ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"] as const;
 
 export const EFFECT_ORDER: Record<Effect, number> = { none: 0, read: 1, write: 2, external: 3 };
 export const RISK_ORDER: Record<Risk, number> = { low: 0, medium: 1, high: 2 };

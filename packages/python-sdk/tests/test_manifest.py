@@ -171,3 +171,28 @@ def test_voices_need_schema_1_7_and_a_live_call_model():
     assert validate_manifest(slow).errors
     fast = {**voice, "voice": {**voice["voice"], "settings": {"speed": 1.5}}}
     assert validate_manifest(fast).errors
+
+
+def test_packaged_workers_need_schema_1_8_unique_parts_and_one_voice():
+    case = {"name": "offers a visit", "messages": ["hi"], "expect": {"reply_contains_any": ["visit"]}}
+    worker = base_manifest(schema_version="1.8", type="worker", evals=[case, case, case], worker={
+        "pitch": "Follows up with every patient and books consultations.",
+        "role": {"base": "email_followup_assistant", "title": "clinic follow-up assistant",
+                 "duties": ["Follow up with patients", "Offer a consultation"]},
+        "skills": [{"id": "treatment_follow_up", "name": "Treatment follow-up",
+                    "description": "How to follow up after a question.", "instructions": "TREATMENT.md"}],
+        "policies": [{"id": "no_advice", "name": "No clinical advice",
+                      "summary": "Never give clinical advice; the dentist answers those questions."}],
+        "voice": {"id": "warm_voice", "name": "Warm voice", "provider": "elevenlabs",
+                  "voice_id": "EXAVITQu4vr4xnSDxMaL", "languages": ["en"]}})
+    for k in ("runtime", "actions", "network"):
+        worker.pop(k, None)
+    worker["permissions"] = []
+    r = validate_manifest(worker)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}, r.errors
+    assert "schema_version_too_low" in {e.code for e in validate_manifest({**worker, "schema_version": "1.7"}).errors}
+    w = worker["worker"]
+    dup = {**worker, "worker": {**w, "voice": {**w["voice"], "id": "no_advice"}}}
+    assert "duplicate_part_id" in {e.code for e in validate_manifest(dup).errors}
+    both = {**worker, "worker": {**w, "role": {**w["role"], "voice": "other-voice"}}}
+    assert "worker_voice_conflict" in {e.code for e in validate_manifest(both).errors}

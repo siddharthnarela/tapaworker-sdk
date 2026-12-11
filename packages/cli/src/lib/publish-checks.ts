@@ -164,10 +164,20 @@ export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
     const missing = SKILL_SECTIONS.filter((h) => !text.includes(h));
     add("skill sections", missing.length === 0, missing.length ? `${inst} is missing ${missing.join(", ")}` : `${inst} has every section`, missing.length ? "skill_sections_missing" : undefined);
   }
-  const policyOrRole = !runtime && (manifest.type === "policy" || manifest.type === "role");
+  const policyOrRole = !runtime && (manifest.type === "policy" || manifest.type === "role" || manifest.type === "worker");
+  if (!runtime && manifest.type === "worker") {
+    // a packaged Worker's bundled skills: each instructions file in docs/, with the platform's sections
+    const skills = ((manifest.worker as { skills?: Array<{ id?: string; instructions?: string }> } | undefined)?.skills) ?? [];
+    for (const sk of skills) {
+      const inst = String(sk.instructions ?? "");
+      const text = files.get(`docs/${inst}`)?.toString("utf8");
+      const missing = text === undefined ? ["the file"] : SKILL_SECTIONS.filter((h) => !text.includes(h));
+      add(`bundled skill ${String(sk.id)}`, missing.length === 0, missing.length ? `docs/${inst} is missing ${missing.join(", ")}` : `docs/${inst} has every section`, missing.length ? "skill_sections_missing" : undefined);
+    }
+  }
   if (contentSkill || policyOrRole) add("evals", evalCount >= 3, evalCount >= 3 ? `${evalCount} quality tests (the platform runs them before review)` : `a content-only ${String(manifest.type)} needs at least 3 evals (it has ${evalCount})`, evalCount >= 3 ? undefined : "evals_required");
   else if (!runtime && manifest.type === "voice") add("voice", true, "a voice: the platform checks it and reads its samples aloud before review");
-  else if (!runtime) add("runtime", false, "only content-only skills, policies, roles and voices can be published without a runtime", "runtime_not_supported");
+  else if (!runtime) add("runtime", false, "only content-only skills, policies, roles, voices and packaged Workers can be published without a runtime", "runtime_not_supported");
   else {
     const ok = (SUPPORTED_RUNTIMES[runtime.language ?? ""] ?? []).includes(String(runtime.version));
     add("runtime", ok, ok ? `${runtime.language} ${runtime.version}` : `${runtime.language} ${runtime.version} is not supported; the registry runs Python 3.12 and Node.js 22`, ok ? undefined : "runtime_not_supported");

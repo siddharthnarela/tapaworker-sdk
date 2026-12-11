@@ -91,7 +91,7 @@ actions:
 ### 2.3b Evals (spec 1.4)
 
 ```yaml
-evals:                               # at most 20; a content-only skill, a policy or a role needs at least 3 to be published
+evals:                               # at most 20; a content-only skill, a policy, a role or a packaged Worker needs at least 3 to be published
   - name: Restates the quote
     messages: ["Hi, I got your quote last week but haven't decided yet."]
     expect:
@@ -205,6 +205,34 @@ voice:
   quickly enough for a live call.
 - A role can name the voice its phone Workers use: `role.voice` (spec 1.7).
 
+### 2.3f Packaged Workers (spec 1.8)
+
+A `worker` is a complete Worker in one package: a role (section 2.3d) plus the skills, policies and voice it brings
+along. It is reviewed, tested and published as one. Each bundled part becomes a resource named `<worker>__<part>`
+(for example `clinic_helper__treatment_follow_up`) that follows the Worker: publishing, deprecating or yanking the
+Worker does the same to its parts.
+
+```yaml
+schema_version: "1.8"
+type: worker
+permissions: []
+worker:
+  pitch: Follows up with every patient who asked about a treatment and books a consultation.   # 20-500 chars
+  role: {base: email_followup_assistant, title: clinic follow-up assistant, duties: [...]}  # as section 2.3d
+  skills:                              # at most 5; instructions in docs/, in the platform's skill format
+    - {id: treatment_follow_up, name: Treatment follow-up, description: ..., instructions: TREATMENT_FOLLOW_UP.md}
+  policies:                            # at most 5; as section 2.3c
+    - {id: no_clinical_advice, name: No clinical advice, summary: ..., rules: [...]}
+  voice: {id: warm_voice, name: Warm clinic voice, provider: elevenlabs, voice_id: ..., languages: [en]}  # optional
+evals: [...]                           # at least 3, for the whole Worker (section 2.3b)
+```
+
+- Part ids (`^[a-z][a-z0-9_]{1,30}$`) are unique within the Worker (`duplicate_part_id`). Bundled skills and policies
+  are added to the role. A bundled voice becomes the role's voice, so `role.voice` is then not allowed
+  (`worker_voice_conflict`). The role may still add built-in or published ids.
+- The platform runs the evals with a Worker built from the package, and voice checks for a bundled voice, before
+  review. Businesses can then hire the Worker from the catalogue.
+
 ### 2.3a Result types (spec 1.3)
 
 ```yaml
@@ -246,7 +274,7 @@ network:
 - Connections other than HTTP(S), such as database drivers, are not mediated by the SDK. The platform enforces egress for them at the network layer. For `database.*`, the platform allows the host of the connection string the workspace configured.
 - **On the platform**, code runs in an isolated function with no direct internet access and no DNS. Its only way out is the platform's egress proxy, which the runtime sets per invocation through the standard proxy variables (`HTTPS_PROXY`; in Node.js a global proxy dispatcher, so `fetch` uses it). The proxy allows `CONNECT` to port 443 only, only to the hosts in `network.allow` (same wildcard rules), and never to private, loopback, link-local or cloud-metadata addresses; it resolves names itself and connects to the address it resolved. Plain HTTP, other ports and raw sockets fail. `ctx.fetch` in both SDKs honours the proxy; other HTTP clients work only if they honour `HTTPS_PROXY`.
 - **Platform-mediated permissions.** `knowledge.*`, `crm.*`, `email.send` and `calendar.*` are not network permissions: the action uses them through `ctx.knowledge`, `ctx.crm`, `ctx.email` and `ctx.calendar`, which call the platform gateway (section 3.4). They need no `network.allow` entry. The workspace's own connections (its CRM, its calendar, TapAworker's mail sender) do the work; the resource never sees their credentials.
-- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only skills are published through the registry from spec 1.4, policies from spec 1.5 (section 2.3c) and roles from spec 1.6 (section 2.3d), and voices from spec 1.7 (section 2.3e, no evals): they need at least 3 `evals` (section 2.3b), which the platform runs before review. Other content-only resources are not published through the registry yet.
+- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only skills are published through the registry from spec 1.4, policies from spec 1.5 (section 2.3c) and roles from spec 1.6 (section 2.3d), voices from spec 1.7 (section 2.3e, no evals), and packaged Workers from spec 1.8 (section 2.3f): they need at least 3 `evals` (section 2.3b), which the platform runs before review. Other content-only resources are not published through the registry yet.
 - **Limits.** Counted permissions have default per-install limits:
 
   | Permission | Counted | Per call | Per day |
@@ -321,8 +349,9 @@ Version ranges use an npm-style subset: `1.2.3`, `=1.2.3`, `^1.2.3`, `~1.2.3`, `
 | `policy` | A rule a Worker follows; only restricts (spec 1.5) | `policy` required; no `runtime`, no `actions` (section 2.3c) |
 | `role` | A job a Worker does, built on a base role (spec 1.6) | `role` required; no `runtime`, no `actions` (section 2.3d) |
 | `voice` | How phone Workers sound (spec 1.7) | `voice` required; no `runtime`, no `actions` (section 2.3e) |
+| `worker` | A complete Worker with its parts (spec 1.8) | `worker` required; no `runtime`, no `actions` (section 2.3f) |
 
-`instructions`, `steps`, `accepts`/`produces`, `policy`, `role` and `voice` are only allowed on their own type.
+`instructions`, `steps`, `accepts`/`produces`, `policy`, `role`, `voice` and `worker` are only allowed on their own type.
 
 #### Workflows
 
@@ -391,7 +420,9 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `action_timeout_exceeds_execution` | An action's `timeout_seconds` exceeds `execution.timeout_seconds` (default 30) |
 | `schema_version_too_low` | The manifest uses a field newer than its `schema_version` (for example `background` needs `"1.2"`) |
 | `background_not_allowed` | A workflow's action sets `background: true` |
-| `evals_missing` (warning) | A content-only skill has fewer than 3 `evals` (the registry needs 3 to publish it) |
+| `evals_missing` (warning) | A content-only skill, policy, role or packaged Worker has fewer than 3 `evals` (the registry needs 3 to publish it) |
+| `duplicate_part_id` | Two parts bundled in a packaged Worker share an `id` |
+| `worker_voice_conflict` | A packaged Worker bundles a voice and also sets `role.voice` |
 | `duplicate_result_id` | Two result types share an `id` |
 | `result_schema_not_object` | A result type's `schema` does not have `type: object` |
 | `input_schema_not_object` | An inline `input_schema` does not have `type: object` |
