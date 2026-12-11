@@ -338,10 +338,16 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
         r.error("schema_version_too_low", "/schema_version", 'a role needs schema_version "1.6"')
     role_voice = isinstance(m.get("role"), dict) and "voice" in m["role"]
     if (m.get("type") == "voice" or role_voice) and m.get("schema_version") not in ("1.7", "1.8"):
-        r.error("schema_version_too_low", "/schema_version",
-                'a voice needs schema_version "1.7"' if m.get("type") == "voice" else 'role.voice needs schema_version "1.7"')
+        r.error(
+            "schema_version_too_low",
+            "/schema_version",
+            'a voice needs schema_version "1.7"'
+            if m.get("type") == "voice"
+            else 'role.voice needs schema_version "1.7"',
+        )
     if m.get("type") == "worker":
-        w = m.get("worker") if isinstance(m.get("worker"), dict) else {}
+        raw = m.get("worker")
+        w: dict[str, Any] = raw if isinstance(raw, dict) else {}
         if m.get("schema_version") != "1.8":
             r.error("schema_version_too_low", "/schema_version", 'a packaged Worker needs schema_version "1.8"')
         parts = [*(w.get("skills") or []), *(w.get("policies") or []), *([w["voice"]] if w.get("voice") else [])]
@@ -350,10 +356,17 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
         if dup:
             r.error("duplicate_part_id", "/worker", f"bundled part ids must be unique: {', '.join(dup)}")
         if w.get("voice") and isinstance(w.get("role"), dict) and "voice" in w["role"]:
-            r.error("worker_voice_conflict", "/worker/role/voice", "a Worker with a bundled voice uses it: remove role.voice")
+            r.error(
+                "worker_voice_conflict",
+                "/worker/role/voice",
+                "a Worker with a bundled voice uses it: remove role.voice",
+            )
     if m.get("type") in ("skill", "policy", "role", "worker") and not m.get("actions") and len(evals) < 3:
-        r.warn("evals_missing", "/evals",
-               f"a content-only {m['type']} needs at least 3 evals to be published (it has {len(evals)})")
+        r.warn(
+            "evals_missing",
+            "/evals",
+            f"a content-only {m['type']} needs at least 3 evals to be published (it has {len(evals)})",
+        )
 
 
 def _results(m: dict[str, Any], r: ValidationResult) -> None:
@@ -381,7 +394,9 @@ def _results(m: dict[str, Any], r: ValidationResult) -> None:
         for j, ex in enumerate(res.get("examples") or []):
             err = next(iter(v.iter_errors(ex)), None)
             if err is not None:
-                r.warn("example_invalid", f"/results/{i}/examples/{j}", f"example does not match the schema: {err.message}")
+                r.warn(
+                    "example_invalid", f"/results/{i}/examples/{j}", f"example does not match the schema: {err.message}"
+                )
 
 
 def _files(m: dict[str, Any], root: Path, r: ValidationResult) -> None:
