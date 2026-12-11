@@ -81,8 +81,11 @@ def test_find_manifest_walks_up(tmp_path):
 
 
 def test_background_actions_need_schema_1_2_and_long_plain_actions_warn():
-    ok = base_manifest(schema_version="1.2", execution={"timeout_seconds": 300},
-                       actions=[action("report", timeout_seconds=300, background=True)])
+    ok = base_manifest(
+        schema_version="1.2",
+        execution={"timeout_seconds": 300},
+        actions=[action("report", timeout_seconds=300, background=True)],
+    )
     r = validate_manifest(ok)
     assert r.errors == [] and "long_action_not_background" not in {w.code for w in r.warnings}
     low = validate_manifest({**ok, "schema_version": "1.1"})
@@ -92,9 +95,13 @@ def test_background_actions_need_schema_1_2_and_long_plain_actions_warn():
 
 
 def test_result_types_need_schema_1_3_an_object_schema_and_matching_examples():
-    res = {"id": "lead_list", "name": "Lead list", "description": "Qualified leads and why each one fits.",
-           "schema": {"type": "object", "properties": {"leads": {"type": "array"}}, "required": ["leads"]},
-           "examples": [{"leads": []}, {"wrong": 1}]}
+    res = {
+        "id": "lead_list",
+        "name": "Lead list",
+        "description": "Qualified leads and why each one fits.",
+        "schema": {"type": "object", "properties": {"leads": {"type": "array"}}, "required": ["leads"]},
+        "examples": [{"leads": []}, {"wrong": 1}],
+    }
     r = validate_manifest(base_manifest(schema_version="1.3", results=[res]))
     assert r.errors == [] and [w.path for w in r.warnings if w.code == "example_invalid"] == ["/results/0/examples/1"]
     low = validate_manifest(base_manifest(schema_version="1.2", results=[res]))
@@ -103,8 +110,9 @@ def test_result_types_need_schema_1_3_an_object_schema_and_matching_examples():
 
 def test_evals_need_schema_1_4_and_content_skills_want_three():
     case = {"name": "asks budget", "messages": ["hi"], "expect": {"reply_contains_any": ["budget"]}}
-    skill = base_manifest(schema_version="1.4", actions=[], runtime=None, instructions="SKILL.md", type="skill",
-                          evals=[case, case, case])
+    skill = base_manifest(
+        schema_version="1.4", actions=[], runtime=None, instructions="SKILL.md", type="skill", evals=[case, case, case]
+    )
     skill.pop("runtime")
     r = validate_manifest(skill)
     assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}
@@ -115,12 +123,25 @@ def test_evals_need_schema_1_4_and_content_skills_want_three():
 
 
 def test_policies_need_schema_1_5_restrict_only_and_want_three_evals():
-    case = {"name": "no refund promise", "messages": ["refund me"], "expect": {"reply_not_contains": ["we will refund"]}}
-    rule = {"id": "refunds_need_a_person", "description": "Refunds need approval.", "tools": ["payments_refund"],
-            "when": {"field": "args.amount", "op": "gt", "value": 1000}, "verdict": "require_approval",
-            "reason": "A colleague approves refunds."}
-    pol = base_manifest(schema_version="1.5", type="policy", evals=[case, case, case],
-                        policy={"summary": "Never promise a refund; a colleague reviews requests.", "rules": [rule]})
+    case = {
+        "name": "no refund promise",
+        "messages": ["refund me"],
+        "expect": {"reply_not_contains": ["we will refund"]},
+    }
+    rule = {
+        "id": "refunds_need_a_person",
+        "description": "Refunds need approval.",
+        "tools": ["payments_refund"],
+        "when": {"field": "args.amount", "op": "gt", "value": 1000},
+        "verdict": "require_approval",
+        "reason": "A colleague approves refunds.",
+    }
+    pol = base_manifest(
+        schema_version="1.5",
+        type="policy",
+        evals=[case, case, case],
+        policy={"summary": "Never promise a refund; a colleague reviews requests.", "rules": [rule]},
+    )
     for k in ("runtime", "actions"):
         pol.pop(k, None)
     pol["permissions"] = []
@@ -130,7 +151,10 @@ def test_policies_need_schema_1_5_restrict_only_and_want_three_evals():
     assert "schema_version_too_low" in {e.code for e in validate_manifest({**pol, "schema_version": "1.4"}).errors}
     allow = {**pol, "policy": {**pol["policy"], "rules": [{**rule, "verdict": "allow"}]}}
     assert validate_manifest(allow).errors
-    regex = {**pol, "policy": {**pol["policy"], "rules": [{**rule, "when": {"field": "args.x", "op": "matches", "value": "a"}}]}}
+    regex = {
+        **pol,
+        "policy": {**pol["policy"], "rules": [{**rule, "when": {"field": "args.x", "op": "matches", "value": "a"}}]},
+    }
     assert validate_manifest(regex).errors
     assert "evals_missing" in {w.code for w in validate_manifest({**pol, "evals": [case]}).warnings}
     assert validate_manifest({**pol, "runtime": {"language": "python", "version": "3.12", "entry": "src/r.py"}}).errors
@@ -138,10 +162,18 @@ def test_policies_need_schema_1_5_restrict_only_and_want_three_evals():
 
 def test_roles_need_schema_1_6_a_base_and_duties():
     case = {"name": "offers a visit", "messages": ["hi"], "expect": {"reply_contains_any": ["visit"]}}
-    role = base_manifest(schema_version="1.6", type="role", evals=[case, case, case],
-                         role={"base": "email_followup_assistant", "title": "clinic follow-up assistant",
-                               "duties": ["Follow up with patients", "Offer a consultation"],
-                               "skills": ["polite-follow-up"], "policies": ["no_refund_promises"]})
+    role = base_manifest(
+        schema_version="1.6",
+        type="role",
+        evals=[case, case, case],
+        role={
+            "base": "email_followup_assistant",
+            "title": "clinic follow-up assistant",
+            "duties": ["Follow up with patients", "Offer a consultation"],
+            "skills": ["polite-follow-up"],
+            "policies": ["no_refund_promises"],
+        },
+    )
     for k in ("runtime", "actions", "network"):
         role.pop(k, None)
     role["permissions"] = []
@@ -157,10 +189,18 @@ def test_roles_need_schema_1_6_a_base_and_duties():
 
 
 def test_voices_need_schema_1_7_and_a_live_call_model():
-    voice = base_manifest(schema_version="1.7", type="voice",
-                          voice={"provider": "elevenlabs", "voice_id": "EXAVITQu4vr4xnSDxMaL", "languages": ["en", "hi"],
-                                 "model": "eleven_flash_v2_5", "settings": {"speed": 1.0},
-                                 "samples": ["Hello! How can I help you today?"]})
+    voice = base_manifest(
+        schema_version="1.7",
+        type="voice",
+        voice={
+            "provider": "elevenlabs",
+            "voice_id": "EXAVITQu4vr4xnSDxMaL",
+            "languages": ["en", "hi"],
+            "model": "eleven_flash_v2_5",
+            "settings": {"speed": 1.0},
+            "samples": ["Hello! How can I help you today?"],
+        },
+    )
     for k in ("runtime", "actions", "network"):
         voice.pop(k, None)
     voice["permissions"] = []
@@ -175,16 +215,41 @@ def test_voices_need_schema_1_7_and_a_live_call_model():
 
 def test_packaged_workers_need_schema_1_8_unique_parts_and_one_voice():
     case = {"name": "offers a visit", "messages": ["hi"], "expect": {"reply_contains_any": ["visit"]}}
-    worker = base_manifest(schema_version="1.8", type="worker", evals=[case, case, case], worker={
-        "pitch": "Follows up with every patient and books consultations.",
-        "role": {"base": "email_followup_assistant", "title": "clinic follow-up assistant",
-                 "duties": ["Follow up with patients", "Offer a consultation"]},
-        "skills": [{"id": "treatment_follow_up", "name": "Treatment follow-up",
-                    "description": "How to follow up after a question.", "instructions": "TREATMENT.md"}],
-        "policies": [{"id": "no_advice", "name": "No clinical advice",
-                      "summary": "Never give clinical advice; the dentist answers those questions."}],
-        "voice": {"id": "warm_voice", "name": "Warm voice", "provider": "elevenlabs",
-                  "voice_id": "EXAVITQu4vr4xnSDxMaL", "languages": ["en"]}})
+    worker = base_manifest(
+        schema_version="1.8",
+        type="worker",
+        evals=[case, case, case],
+        worker={
+            "pitch": "Follows up with every patient and books consultations.",
+            "role": {
+                "base": "email_followup_assistant",
+                "title": "clinic follow-up assistant",
+                "duties": ["Follow up with patients", "Offer a consultation"],
+            },
+            "skills": [
+                {
+                    "id": "treatment_follow_up",
+                    "name": "Treatment follow-up",
+                    "description": "How to follow up after a question.",
+                    "instructions": "TREATMENT.md",
+                }
+            ],
+            "policies": [
+                {
+                    "id": "no_advice",
+                    "name": "No clinical advice",
+                    "summary": "Never give clinical advice; the dentist answers those questions.",
+                }
+            ],
+            "voice": {
+                "id": "warm_voice",
+                "name": "Warm voice",
+                "provider": "elevenlabs",
+                "voice_id": "EXAVITQu4vr4xnSDxMaL",
+                "languages": ["en"],
+            },
+        },
+    )
     for k in ("runtime", "actions", "network"):
         worker.pop(k, None)
     worker["permissions"] = []
