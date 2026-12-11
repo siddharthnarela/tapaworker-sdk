@@ -21,7 +21,7 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -234,7 +234,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                 f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
             )
         background = a.get("background") is True
-        if background and m.get("schema_version") not in ("1.2", "1.3", "1.4"):
+        if background and m.get("schema_version") not in ("1.2", "1.3", "1.4", "1.5"):
             r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
         if background and m.get("type") == "workflow":
             r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
@@ -327,18 +327,22 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
 
 
 def _evals(m: dict[str, Any], r: ValidationResult) -> None:
-    """Spec 1.4 quality tests: schema_version, and a content-only skill needs at least 3 to be published (warning)."""
+    """Spec 1.4 quality tests: schema_version, and a content-only skill or a policy (spec 1.5) needs at least 3 to be
+    published (warning)."""
     evals = m.get("evals") or []
-    if evals and m.get("schema_version") != "1.4":
+    if evals and m.get("schema_version") not in ("1.4", "1.5"):
         r.error("schema_version_too_low", "/schema_version", 'evals needs schema_version "1.4"')
-    if m.get("type") == "skill" and not m.get("actions") and len(evals) < 3:
-        r.warn("evals_missing", "/evals", f"a content-only skill needs at least 3 evals to be published (it has {len(evals)})")
+    if m.get("type") == "policy" and m.get("schema_version") != "1.5":
+        r.error("schema_version_too_low", "/schema_version", 'a policy needs schema_version "1.5"')
+    if m.get("type") in ("skill", "policy") and not m.get("actions") and len(evals) < 3:
+        r.warn("evals_missing", "/evals",
+               f"a content-only {m['type']} needs at least 3 evals to be published (it has {len(evals)})")
 
 
 def _results(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.3 result types: schema_version, unique ids, an object schema, examples that match it (warning)."""
     results = [x for x in m.get("results") or [] if isinstance(x, dict)]
-    if results and m.get("schema_version") not in ("1.3", "1.4"):
+    if results and m.get("schema_version") not in ("1.3", "1.4", "1.5"):
         r.error("schema_version_too_low", "/schema_version", 'results needs schema_version "1.3"')
     seen: set[str] = set()
     for i, res in enumerate(results):

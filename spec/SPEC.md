@@ -91,7 +91,7 @@ actions:
 ### 2.3b Evals (spec 1.4)
 
 ```yaml
-evals:                               # at most 20; a content-only skill needs at least 3 to be published
+evals:                               # at most 20; a content-only skill or a policy needs at least 3 to be published
   - name: Restates the quote
     messages: ["Hi, I got your quote last week but haven't decided yet."]
     expect:
@@ -111,6 +111,39 @@ evals:                               # at most 20; a content-only skill needs at
 - The platform runs them with a Worker that has the resource (for a skill: its instructions) on a sample business,
   with a real model, before review; a version whose evals fail is not approved. Write evals that test what the
   resource is for, and that a good Worker passes reliably.
+
+### 2.3c Policies (spec 1.5)
+
+A `policy` is a rule a Worker follows, with no code. Policies **only restrict**: they can make a Worker say less or
+do less, never more.
+
+```yaml
+schema_version: "1.5"
+type: policy
+permissions: []
+policy:
+  summary: Never promise a refund. Say that a colleague reviews refund requests and will reply.   # 20-1500 chars
+  rules:                              # optional, at most 20
+    - id: refunds_need_a_person       # ^[a-z][a-z0-9_]{1,62}$
+      description: Starting a refund needs a person's approval.
+      tools: [payments_refund]        # tool ids; ["*"] (default) = every tool
+      when: {field: args.amount, op: gt, value: 1000}     # optional
+      verdict: require_approval       # block | require_approval (never allow)
+      reason: A colleague approves every refund over 1,000.
+evals: [...]                          # at least 3 (section 2.3b)
+```
+
+- `summary` is added to the instructions of every Worker that has the policy. Write it as a rule, not as a skill.
+- `rules` are checked before each tool call. Across all of a Worker's policies the most restrictive verdict wins, so a
+  rule can only block a call or require a person's approval first.
+- `when` conditions combine `all`, `any` and `not` (at most 10 items each) over facts the platform supplies: `args.<name>`
+  (the tool call's arguments), `lead.dnc`, `lead.consent_valid`, `call.elapsed_seconds`, `call.booking_count`,
+  `call.is_live_voice`, `call.confirmation_requested`, `call.last_lead_affirmative`, `unit.experimental`, and in tasks
+  `task.kind` and `task.category`. Operators: `eq`, `ne`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `contains`,
+  `exists`, `missing`, `truthy`, `falsy`. Regular expressions are not available. A fact that is not there never
+  matches a positive comparison.
+- A policy has no `runtime`, `actions`, `network` or permissions. The platform runs its evals with a Worker that has
+  the policy before review, and reviewers check that it only restricts.
 
 ### 2.3a Result types (spec 1.3)
 
@@ -153,7 +186,7 @@ network:
 - Connections other than HTTP(S), such as database drivers, are not mediated by the SDK. The platform enforces egress for them at the network layer. For `database.*`, the platform allows the host of the connection string the workspace configured.
 - **On the platform**, code runs in an isolated function with no direct internet access and no DNS. Its only way out is the platform's egress proxy, which the runtime sets per invocation through the standard proxy variables (`HTTPS_PROXY`; in Node.js a global proxy dispatcher, so `fetch` uses it). The proxy allows `CONNECT` to port 443 only, only to the hosts in `network.allow` (same wildcard rules), and never to private, loopback, link-local or cloud-metadata addresses; it resolves names itself and connects to the address it resolved. Plain HTTP, other ports and raw sockets fail. `ctx.fetch` in both SDKs honours the proxy; other HTTP clients work only if they honour `HTTPS_PROXY`.
 - **Platform-mediated permissions.** `knowledge.*`, `crm.*`, `email.send` and `calendar.*` are not network permissions: the action uses them through `ctx.knowledge`, `ctx.crm`, `ctx.email` and `ctx.calendar`, which call the platform gateway (section 3.4). They need no `network.allow` entry. The workspace's own connections (its CRM, its calendar, TapAworker's mail sender) do the work; the resource never sees their credentials.
-- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only skills are published through the registry from spec 1.4: they need at least 3 `evals` (section 2.3b), which the platform runs before review. Other content-only resources are not published through the registry yet.
+- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only skills are published through the registry from spec 1.4 and policies from spec 1.5 (section 2.3c): they need at least 3 `evals` (section 2.3b), which the platform runs before review. Other content-only resources are not published through the registry yet.
 - **Limits.** Counted permissions have default per-install limits:
 
   | Permission | Counted | Per call | Per day |
@@ -225,8 +258,9 @@ Version ranges use an npm-style subset: `1.2.3`, `=1.2.3`, `^1.2.3`, `~1.2.3`, `
 | `workflow` | A sequence of steps over local actions and other resources | `steps` required; an action with id `run` is required |
 | `data_connector` | Reads or syncs records from a data source | conventional action ids: `list`, `get`, `search`, `sync` (not enforced) |
 | `knowledge_processor` | Turns documents into chunks, facts or metadata for the knowledge base | `accepts` and `produces` required; an action with id `process` is required |
+| `policy` | A rule a Worker follows; only restricts (spec 1.5) | `policy` required; no `runtime`, no `actions` (section 2.3c) |
 
-`instructions`, `steps`, and `accepts`/`produces` are only allowed on their own type.
+`instructions`, `steps`, `accepts`/`produces` and `policy` are only allowed on their own type.
 
 #### Workflows
 
