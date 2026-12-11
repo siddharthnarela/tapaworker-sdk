@@ -129,7 +129,7 @@ describe("conformance helpers", () => {
 
   it("passes every manifest fixture", () => {
     const results = runManifestConformance();
-    expect(results.length).toBe(56);
+    expect(results.length).toBe(58);
     expect(results.filter((r) => r.status !== "passed")).toEqual([]);
   });
 });

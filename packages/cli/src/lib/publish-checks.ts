@@ -153,7 +153,10 @@ export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
 
   // Rules of this registry release.
   const runtime = manifest.runtime as { language?: string; version?: string } | undefined;
-  if (!runtime) add("runtime", false, "content-only resources (no runtime) cannot be published through the registry yet", "runtime_not_supported");
+  const contentSkill = !runtime && manifest.type === "skill" && !((manifest.actions as unknown[] | undefined) ?? []).length;
+  const evalCount = ((manifest.evals as unknown[] | undefined) ?? []).length;
+  if (contentSkill) add("evals", evalCount >= 3, evalCount >= 3 ? `${evalCount} quality tests (the platform runs them before review)` : `a content-only skill needs at least 3 evals (it has ${evalCount})`, evalCount >= 3 ? undefined : "evals_required");
+  else if (!runtime) add("runtime", false, "only content-only skills can be published without a runtime", "runtime_not_supported");
   else {
     const ok = (SUPPORTED_RUNTIMES[runtime.language ?? ""] ?? []).includes(String(runtime.version));
     add("runtime", ok, ok ? `${runtime.language} ${runtime.version}` : `${runtime.language} ${runtime.version} is not supported; the registry runs Python 3.12 and Node.js 22`, ok ? undefined : "runtime_not_supported");

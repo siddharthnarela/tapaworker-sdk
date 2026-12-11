@@ -111,6 +111,14 @@ describe("registry client and spec/registry-api.yaml", () => {
     expect(flowChecks.filter((c) => c.warning).map((c) => c.code)).toEqual(["workflow_branch_not_supported", "workflow_retry_not_supported"]);
     const py311 = makeArtifact(dir, { id: "old-tool", version: "1.0.0", runtime: { language: "python", version: "3.11" } });
     expect(checkArtifact(py311, readFileSync(py311)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
+    // Content-only skills (spec 1.4): publishable with at least 3 evals; nothing else without a runtime.
+    const evals = [1, 2, 3].map((n) => ({ name: `case ${n}`, messages: ["hi"], expect: { reply_contains: ["hello"] } }));
+    const skill = makeArtifact(dir, { id: "quiet-skill", version: "1.0.0", runtime: null, permissions: [], extra: { type: "skill", actions: [], instructions: "SKILL.md", evals } });
+    expect(checkArtifact(skill, readFileSync(skill)).checks.filter((c) => !c.ok)).toEqual([]);
+    const thin = makeArtifact(dir, { id: "thin-skill", version: "1.0.0", runtime: null, permissions: [], extra: { type: "skill", actions: [], instructions: "SKILL.md", evals: evals.slice(0, 2) } });
+    expect(checkArtifact(thin, readFileSync(thin)).checks.find((c) => !c.ok)?.code).toBe("evals_required");
+    const bare = makeArtifact(dir, { id: "bare-tool", version: "1.0.0", runtime: null });
+    expect(checkArtifact(bare, readFileSync(bare)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });
     expect(checkArtifact(notReady, readFileSync(notReady)).checks.find((c) => !c.ok)?.code).toBe("not_ready");
     const bytes = readFileSync(join(dir, "good-tool-1.0.0.tapaworker.tgz"));

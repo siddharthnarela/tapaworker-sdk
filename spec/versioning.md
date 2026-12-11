@@ -4,8 +4,8 @@ These things carry versions, and each changes independently.
 
 | What | Where | Current |
 |---|---|---|
-| This specification | `spec/VERSION` | `1.3.0` |
-| Manifest format | `schema_version` in every manifest | `"1.3"` (`"1.0"` to `"1.2"` still accepted) |
+| This specification | `spec/VERSION` | `1.4.0` |
+| Manifest format | `schema_version` in every manifest | `"1.4"` (`"1.0"` to `"1.3"` still accepted) |
 | Invocation protocol | `protocol` in requests and responses | `tapaworker.invoke/1` |
 | Describe protocol | `protocol` | `tapaworker.describe/1` |
 | Platform gateway | path prefix `/v1` ([`platform-gateway.schema.json`](platform-gateway.schema.json)) | `v1` |
@@ -50,6 +50,7 @@ Resource versions follow semver, and the registry enforces it. See the "Semver o
 - `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
 - Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
 - Spec 1.1 adds no manifest fields: `"1.1"` marks a resource that relies on the platform gateway capabilities (`ctx.crm`, `ctx.email`, `ctx.calendar`, knowledge writes, dependency calls). SDK 0.3.0 and later implement spec 1.1 and accept both values.
+- Spec 1.4 adds the optional top-level `evals` (quality tests the platform runs; SPEC.md 2.3b) and makes content-only skills publishable with at least 3 of them. SDK 0.4.0 implements it too.
 - Spec 1.3 adds the optional top-level `results` (result types a resource defines; SPEC.md 2.3a). SDK 0.4.0 and later implement spec 1.3 (0.4.0 is the first release with both 1.2 and 1.3). The platform removes `results` from the manifest it deploys, so the function also runs on an older runtime layer.
 - Spec 1.2 adds one optional action field, `background` (long jobs, tasks only). SDK 0.4.0 and later implement spec 1.2 and accept all three values. The platform removes `background` from the manifest it deploys, so a function built for spec 1.2 also runs on an older runtime layer.
 - Supported language versions: Python 3.11, 3.12, 3.13; Node.js 20, 22. A language version is dropped only in an SDK major release, and no earlier than six months after the upstream end of life.
