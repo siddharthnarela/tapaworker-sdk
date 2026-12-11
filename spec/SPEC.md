@@ -173,6 +173,8 @@ evals: [...]                         # at least 3 (section 2.3b)
 - Every id in `skills`, `policies` and `tools` must be built in or published when the role is approved. A tool added
   this way can't send messages, call, pay or change other systems: those come with the base's channels and
   integrations, or with a packaged Worker.
+- Duties describe the job; they are goals, not enforced rules. Anything the Worker must never do ("never give
+  medical advice") belongs in a policy, and in an eval that checks it.
 - The platform runs the role's evals with a Worker built from it (the base plus what the role adds) before review.
 - Bases the platform accepts today: `email_followup_assistant` (written follow-up), `outbound_appointment_setter`
   (phone, books appointments), `growth_executive` (phone and email). Task-worker bases come later.
