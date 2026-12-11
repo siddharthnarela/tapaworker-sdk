@@ -166,7 +166,8 @@ export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
   }
   const policyOrRole = !runtime && (manifest.type === "policy" || manifest.type === "role");
   if (contentSkill || policyOrRole) add("evals", evalCount >= 3, evalCount >= 3 ? `${evalCount} quality tests (the platform runs them before review)` : `a content-only ${String(manifest.type)} needs at least 3 evals (it has ${evalCount})`, evalCount >= 3 ? undefined : "evals_required");
-  else if (!runtime) add("runtime", false, "only content-only skills, policies and roles can be published without a runtime", "runtime_not_supported");
+  else if (!runtime && manifest.type === "voice") add("voice", true, "a voice: the platform checks it and reads its samples aloud before review");
+  else if (!runtime) add("runtime", false, "only content-only skills, policies, roles and voices can be published without a runtime", "runtime_not_supported");
   else {
     const ok = (SUPPORTED_RUNTIMES[runtime.language ?? ""] ?? []).includes(String(runtime.version));
     add("runtime", ok, ok ? `${runtime.language} ${runtime.version}` : `${runtime.language} ${runtime.version} is not supported; the registry runs Python 3.12 and Node.js 22`, ok ? undefined : "runtime_not_supported");

@@ -154,3 +154,20 @@ def test_roles_need_schema_1_6_a_base_and_duties():
     no_block.pop("role")
     assert validate_manifest(no_block).errors
     assert "evals_missing" in {w.code for w in validate_manifest({**role, "evals": [case]}).warnings}
+
+
+def test_voices_need_schema_1_7_and_a_live_call_model():
+    voice = base_manifest(schema_version="1.7", type="voice",
+                          voice={"provider": "elevenlabs", "voice_id": "EXAVITQu4vr4xnSDxMaL", "languages": ["en", "hi"],
+                                 "model": "eleven_flash_v2_5", "settings": {"speed": 1.0},
+                                 "samples": ["Hello! How can I help you today?"]})
+    for k in ("runtime", "actions", "network"):
+        voice.pop(k, None)
+    voice["permissions"] = []
+    r = validate_manifest(voice)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}, r.errors
+    assert "schema_version_too_low" in {e.code for e in validate_manifest({**voice, "schema_version": "1.6"}).errors}
+    slow = {**voice, "voice": {**voice["voice"], "model": "eleven_multilingual_v2"}}
+    assert validate_manifest(slow).errors
+    fast = {**voice, "voice": {**voice["voice"], "settings": {"speed": 1.5}}}
+    assert validate_manifest(fast).errors

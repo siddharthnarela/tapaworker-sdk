@@ -5,15 +5,15 @@
  */
 
 /**
- * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor, policy or role) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
+ * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor, policy, role or voice) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
  */
 export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.6 validators accept "1.0" to "1.6" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy and "1.6" for a role.
+   * Version of the manifest format. Spec 1.7 validators accept "1.0" to "1.7" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role and "1.7" for a voice (or a role that names one).
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -33,7 +33,16 @@ export type ResourceManifest = {
   /**
    * Kind of resource. Selects the per-type rules (see SPEC.md).
    */
-  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor" | "policy" | "role";
+  type:
+    | "tool"
+    | "integration"
+    | "skill"
+    | "workflow"
+    | "data_connector"
+    | "knowledge_processor"
+    | "policy"
+    | "role"
+    | "voice";
   /**
    * Who maintains the resource.
    */
@@ -259,6 +268,45 @@ export type ResourceManifest = {
      * @maxItems 10
      */
     kpis?: string[];
+    /**
+     * Spec 1.7: the voice the role's phone Workers use (a built-in or published voice id). Default: the base's.
+     */
+    voice?: string;
+  };
+  /**
+   * Spec 1.7: a voice for phone Workers. Only ElevenLabs default voices and Voice Library voices are accepted, never a voice cloned for this resource; the platform checks it and reads the samples aloud before review.
+   */
+  voice?: {
+    provider: "elevenlabs";
+    /**
+     * The ElevenLabs voice id.
+     */
+    voice_id: string;
+    /**
+     * A model fast enough for live calls (default eleven_flash_v2_5).
+     */
+    model?: "eleven_flash_v2_5" | "eleven_turbo_v2_5";
+    /**
+     * ISO 639-1 codes the voice is meant for; the first is the default.
+     *
+     * @minItems 1
+     * @maxItems 10
+     */
+    languages: [string, ...string[]];
+    settings?: {
+      stability?: number;
+      similarity_boost?: number;
+      style?: number;
+      speed?: number;
+      use_speaker_boost?: boolean;
+    };
+    /**
+     * Lines the platform reads aloud with this voice for the reviewer (1-5).
+     *
+     * @minItems 1
+     * @maxItems 5
+     */
+    samples?: [string, ...string[]];
   };
   /**
    * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
