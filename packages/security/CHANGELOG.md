@@ -1,5 +1,30 @@
 # @tapaworker/security
 
+## 0.4.0
+
+### Minor Changes
+
+- 602193d: Spec 1.2: actions may set `background: true` (long jobs that the platform runs in tasks only, up to 300 s). New
+  checks `schema_version_too_low` and `background_not_allowed`, and the warning `long_action_not_background`. The
+  knowledge-processor templates now ask for 30 s, the platform's limit for other actions.
+- 2cf930a: Spec 1.5: the `policy` type. A policy is a rule a Worker follows, with no code: a `summary` the Worker reads and up to
+  20 tool rules whose verdict is `block` or `require_approval` (never `allow`), with conditions over the call's facts
+  (no regular expressions). It needs schema_version "1.5" and at least 3 evals to be published.
+- c94cf93: Spec 1.6: the `role` type. A role is a job a Worker does, built on a platform base role: its own title, duties and
+  direction, plus added skills, policies and low-risk tools; it keeps the base's channels, safety tools and required
+  policies. It needs schema_version "1.6" and at least 3 evals to be published.
+- 71d1032: Spec 1.4: `evals`, quality tests the platform runs with a Worker that has the resource, and content-only skills are
+  publishable with at least 3 of them (`tapaworker publish` checks it; warning `evals_missing`).
+- c94cf93: Spec 1.7: the `voice` type (an ElevenLabs default or Voice Library voice for phone Workers: voice id, a live-call model,
+  languages, tuning and samples; no clones) and `role.voice`. Voices need no evals; the platform runs voice checks.
+- 3504653: Spec 1.8: the `worker` type, a packaged Worker. A role plus up to 5 bundled skills, 5 policies and a voice, reviewed and
+  published as one; bundled parts become `<worker>__<part>` resources that follow the Worker's state. Validators check
+  unique part ids (`duplicate_part_id`) and a bundled voice vs `role.voice` (`worker_voice_conflict`); the CLI checks
+  each bundled skill's `docs/` file has the platform's sections.
+- 7911c3c: Spec 1.3: a resource may define `results`, result types the platform's Manager can ask Workers to deliver (inline
+  object schema, optional examples). New checks `duplicate_result_id` and `result_schema_not_object`; `results` needs
+  schema_version "1.3".
+
 ## 0.3.1
 
 No changes in this release.
