@@ -46,7 +46,7 @@
     "@tapaworker/resource-sdk": "0.4.0",
     "@tapaworker/security": "0.4.0",
     "@tapaworker/testing": "0.4.0",
-    "commander": "14.0.3",
+    "commander": "15.1.0",
     "esbuild": "0.28.2",
     "picocolors": "1.1.1"
   },
