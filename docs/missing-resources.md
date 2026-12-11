@@ -38,6 +38,7 @@ Before you write code, turn the gap into a manifest sketch:
 | "look up today's exchange rate" | `type: tool`, action `convert`, `internet.read`, `network.allow: [api.frankfurter.app]` |
 | "never promise refunds" | `type: policy` (spec 1.5): a `summary` plus rules that block or need approval, 3 evals |
 | "how to handle a refund request" | `type: skill`, content-only `SKILL.md`, no runtime, 3 evals |
+| "no role template for clinic follow-up" | `type: role` (spec 1.6) on a base role: title, duties, added skills / policies, 3 evals |
 
 Pick the narrowest permissions and the exact hosts. Ask for `requires_approval: true` on anything that writes or acts in the outside world with high risk.
 

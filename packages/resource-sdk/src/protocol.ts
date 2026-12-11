@@ -1,7 +1,7 @@
 /** Wire types for tapaworker.invoke/1 and tapaworker.describe/1 (canonical: spec/). */
 import type { ErrorBody } from "./errors.js";
 
-export const SPEC_VERSION = "1.5.0";
+export const SPEC_VERSION = "1.6.0";
 
 export const INVOKE_PROTOCOL = "tapaworker.invoke/1" as const;
 export const DESCRIBE_PROTOCOL = "tapaworker.describe/1" as const;

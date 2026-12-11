@@ -5,15 +5,15 @@
  */
 
 /**
- * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor or policy) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
+ * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor, policy or role) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
  */
 export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.5 validators accept "1.0" to "1.5" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals and "1.5" for a policy.
+   * Version of the manifest format. Spec 1.6 validators accept "1.0" to "1.6" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy and "1.6" for a role.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -33,7 +33,7 @@ export type ResourceManifest = {
   /**
    * Kind of resource. Selects the per-type rules (see SPEC.md).
    */
-  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor" | "policy";
+  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor" | "policy" | "role";
   /**
    * Who maintains the resource.
    */
@@ -207,7 +207,7 @@ export type ResourceManifest = {
    */
   steps?: [WorkflowStep, ...WorkflowStep[]];
   /**
-   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill or a policy needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
+   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill, a policy or a role needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
    *
    * @maxItems 20
    */
@@ -226,6 +226,39 @@ export type ResourceManifest = {
      * @maxItems 20
      */
     rules?: PolicyRule[];
+  };
+  /**
+   * Spec 1.6: a job a Worker does, built on one of the platform's base roles. It keeps the base's channels, safety tools and required policies, and sets its own title, duties and direction, adding skills, policies and low-risk tools.
+   */
+  role?: {
+    /**
+     * The platform role it builds on (the platform lists the bases it accepts, for example email_followup_assistant).
+     */
+    base: string;
+    /**
+     * The job title the Worker introduces itself with, for example "dental clinic receptionist".
+     */
+    title: string;
+    /**
+     * Who starts the conversation; it must fit the base (default: the base's).
+     */
+    direction?: "outbound" | "inbound" | "both";
+    /**
+     * What the Worker does, one duty per item. The platform matches jobs to roles on these.
+     *
+     * @minItems 2
+     * @maxItems 15
+     */
+    duties: [string, string, ...string[]];
+    skills?: RoleRefs;
+    policies?: RoleRefs1;
+    tools?: RoleRefs2;
+    /**
+     * How success is measured.
+     *
+     * @maxItems 10
+     */
+    kpis?: string[];
   };
   /**
    * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
@@ -331,6 +364,24 @@ export type PolicyCondition =
       value?: unknown;
     };
 /**
+ * Skills added to the base's (built-in or published ids).
+ *
+ * @maxItems 10
+ */
+export type RoleRefs = string[];
+/**
+ * Policies added to the base's (they only restrict).
+ *
+ * @maxItems 10
+ */
+export type RoleRefs1 = string[];
+/**
+ * Low-risk tools added to the base's: research, drafting, analysis or internal notes; no channels or integrations.
+ *
+ * @maxItems 10
+ */
+export type RoleRefs2 = string[];
+/**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "semver".
  */
@@ -345,6 +396,13 @@ export type SemverRange = string;
  * via the `definition` "markdownPath".
  */
 export type MarkdownPath = RelativePath;
+/**
+ * @maxItems 10
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "roleRefs".
+ */
+export type RoleRefs3 = string[];
 /**
  * A JSON Schema (draft 2020-12): either inline, or a project-relative path to a .json file.
  *

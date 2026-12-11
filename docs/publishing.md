@@ -14,8 +14,8 @@ TapAworker reviewer. Once approved and published, workspaces can install it.
   `internet.read`, `internet.write` (with `network.allow`), `knowledge.read`, `knowledge.write`, `crm.read`,
   `crm.write`, `email.send`, `calendar.read` and `calendar.write`, and other published resources in
   `dependencies.resources`. `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*` and `workspace.*`
-  are refused with `permission_not_supported_yet` for now. Content-only skills (spec 1.4) and policies (spec 1.5)
-  need no runtime but at least 3 `evals`, which the platform runs before review (`evals_required`); a skill's
+  are refused with `permission_not_supported_yet` for now. Content-only skills (spec 1.4), policies (spec 1.5) and roles
+  (spec 1.6) need no runtime but at least 3 `evals`, which the platform runs before review (`evals_required`); a skill's
   `SKILL.md` needs the five platform sections (`skill_sections_missing`). Workflows may not use `when` or
   `on_error: retry` (`workflow_branch_not_supported`, `workflow_retry_not_supported`). Each action becomes a platform
   tool named `<id with - as _>__<action>`, which must fit in 64 characters. `tapaworker publish` checks all of this
