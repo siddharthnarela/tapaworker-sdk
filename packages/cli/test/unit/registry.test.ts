@@ -121,6 +121,12 @@ describe("registry client and spec/registry-api.yaml", () => {
     expect(checkArtifact(loose, readFileSync(loose)).checks.find((c) => !c.ok)?.code).toBe("skill_sections_missing");
     const thin = makeArtifact(dir, { id: "thin-skill", version: "1.0.0", runtime: null, permissions: [], skillDoc: doc, extra: { type: "skill", actions: [], instructions: "SKILL.md", evals: evals.slice(0, 2) } });
     expect(checkArtifact(thin, readFileSync(thin)).checks.find((c) => !c.ok)?.code).toBe("evals_required");
+    // Policies (spec 1.5): no runtime, at least 3 evals.
+    const policy = { summary: "Never promise refunds; a colleague reviews refund requests.", rules: [] };
+    const pol = makeArtifact(dir, { id: "no-refunds", version: "1.0.0", runtime: null, permissions: [], extra: { type: "policy", policy, evals } });
+    expect(checkArtifact(pol, readFileSync(pol)).checks.filter((c) => !c.ok)).toEqual([]);
+    const polThin = makeArtifact(dir, { id: "few-refunds", version: "1.0.0", runtime: null, permissions: [], extra: { type: "policy", policy, evals: evals.slice(0, 1) } });
+    expect(checkArtifact(polThin, readFileSync(polThin)).checks.find((c) => !c.ok)?.code).toBe("evals_required");
     const bare = makeArtifact(dir, { id: "bare-tool", version: "1.0.0", runtime: null });
     expect(checkArtifact(bare, readFileSync(bare)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });

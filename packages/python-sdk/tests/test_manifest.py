@@ -112,3 +112,25 @@ def test_evals_need_schema_1_4_and_content_skills_want_three():
     assert "evals_missing" in {w.code for w in few.warnings}
     low = validate_manifest({**skill, "schema_version": "1.3"})
     assert "schema_version_too_low" in {e.code for e in low.errors}
+
+
+def test_policies_need_schema_1_5_restrict_only_and_want_three_evals():
+    case = {"name": "no refund promise", "messages": ["refund me"], "expect": {"reply_not_contains": ["we will refund"]}}
+    rule = {"id": "refunds_need_a_person", "description": "Refunds need approval.", "tools": ["payments_refund"],
+            "when": {"field": "args.amount", "op": "gt", "value": 1000}, "verdict": "require_approval",
+            "reason": "A colleague approves refunds."}
+    pol = base_manifest(schema_version="1.5", type="policy", evals=[case, case, case],
+                        policy={"summary": "Never promise a refund; a colleague reviews requests.", "rules": [rule]})
+    for k in ("runtime", "actions"):
+        pol.pop(k, None)
+    pol["permissions"] = []
+    pol.pop("network", None)
+    r = validate_manifest(pol)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}, r.errors
+    assert "schema_version_too_low" in {e.code for e in validate_manifest({**pol, "schema_version": "1.4"}).errors}
+    allow = {**pol, "policy": {**pol["policy"], "rules": [{**rule, "verdict": "allow"}]}}
+    assert validate_manifest(allow).errors
+    regex = {**pol, "policy": {**pol["policy"], "rules": [{**rule, "when": {"field": "args.x", "op": "matches", "value": "a"}}]}}
+    assert validate_manifest(regex).errors
+    assert "evals_missing" in {w.code for w in validate_manifest({**pol, "evals": [case]}).warnings}
+    assert validate_manifest({**pol, "runtime": {"language": "python", "version": "3.12", "entry": "src/r.py"}}).errors

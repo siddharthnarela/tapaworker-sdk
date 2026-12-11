@@ -5,15 +5,15 @@
  */
 
 /**
- * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector or knowledge processor) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
+ * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor or policy) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
  */
 export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.4 validators accept "1.0" to "1.4" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results and "1.4" for evals.
+   * Version of the manifest format. Spec 1.5 validators accept "1.0" to "1.5" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals and "1.5" for a policy.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -33,7 +33,7 @@ export type ResourceManifest = {
   /**
    * Kind of resource. Selects the per-type rules (see SPEC.md).
    */
-  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor";
+  type: "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor" | "policy";
   /**
    * Who maintains the resource.
    */
@@ -207,11 +207,26 @@ export type ResourceManifest = {
    */
   steps?: [WorkflowStep, ...WorkflowStep[]];
   /**
-   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
+   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill or a policy needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
    *
    * @maxItems 20
    */
   evals?: EvalCase[];
+  /**
+   * Spec 1.5: what a policy resource adds to a Worker. Policies only restrict: a rule blocks a tool call or requires a person's approval, never allows more than the Worker already may.
+   */
+  policy?: {
+    /**
+     * What the Worker reads: the rule in plain words (added to the Worker's instructions).
+     */
+    summary: string;
+    /**
+     * Checks on the Worker's tool calls. The most restrictive verdict of all the Worker's policies wins.
+     *
+     * @maxItems 20
+     */
+    rules?: PolicyRule[];
+  };
   /**
    * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
    *
@@ -273,6 +288,48 @@ export type RelativePath = string;
  * via the `definition` "permission".
  */
 export type Permission = string;
+/**
+ * A condition on the call's facts (tool arguments, lead, call, unit). Unknown facts never match a positive comparison. No regular expressions.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "policyCondition".
+ */
+export type PolicyCondition =
+  | {
+      /**
+       * @minItems 1
+       * @maxItems 10
+       */
+      all: [PolicyCondition, ...PolicyCondition[]];
+    }
+  | {
+      /**
+       * @minItems 1
+       * @maxItems 10
+       */
+      any: [PolicyCondition, ...PolicyCondition[]];
+    }
+  | {
+      not: PolicyCondition;
+    }
+  | {
+      field: string;
+      op:
+        | "eq"
+        | "ne"
+        | "in"
+        | "not_in"
+        | "gt"
+        | "gte"
+        | "lt"
+        | "lte"
+        | "contains"
+        | "exists"
+        | "missing"
+        | "truthy"
+        | "falsy";
+      value?: unknown;
+    };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "semver".
@@ -476,6 +533,33 @@ export interface EvalCase {
      */
     reply_not_contains?: [string, ...string[]];
   };
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "policyRule".
+ */
+export interface PolicyRule {
+  id: string;
+  /**
+   * What the rule checks.
+   */
+  description: string;
+  /**
+   * Tool ids it applies to; ["*"] (the default) means every tool.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  tools?: [string, ...string[]];
+  when?: PolicyCondition;
+  /**
+   * block, or require_approval (a person approves the call first). Never allow.
+   */
+  verdict: "block" | "require_approval";
+  /**
+   * What the Worker is told when the rule applies.
+   */
+  reason: string;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

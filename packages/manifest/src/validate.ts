@@ -434,7 +434,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // results (spec 1.3): result types this resource defines
   const results = asArr(m.results).map(asObj);
-  if (results.length && !["1.3", "1.4"].includes(m.schema_version as string)) {
+  if (results.length && !["1.3", "1.4", "1.5"].includes(m.schema_version as string)) {
     issues.push({
       code: "schema_version_too_low",
       message: 'results needs schema_version "1.3"',
@@ -484,14 +484,17 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // evals (spec 1.4): quality tests the platform runs
   const evals = asArr(m.evals);
-  if (evals.length && m.schema_version !== "1.4") {
+  if (evals.length && !["1.4", "1.5"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'evals needs schema_version "1.4"', path: ["schema_version"], hint: 'Set schema_version: "1.4".' });
   }
-  if (type === "skill" && actions.length === 0 && evals.length < 3) {
+  if (type === "policy" && m.schema_version !== "1.5") {
+    issues.push({ code: "schema_version_too_low", message: 'a policy needs schema_version "1.5"', path: ["schema_version"], hint: 'Set schema_version: "1.5".' });
+  }
+  if ((type === "skill" || type === "policy") && actions.length === 0 && evals.length < 3) {
     issues.push({
       severity: "warning",
       code: "evals_missing",
-      message: `A content-only skill needs at least 3 evals to be published (it has ${evals.length})`,
+      message: `A content-only ${type} needs at least 3 evals to be published (it has ${evals.length})`,
       path: ["evals"],
       hint: "Add evals: short conversations and what the Worker's replies must or must not contain.",
     });
@@ -612,7 +615,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
-    if (a.background === true && !["1.2", "1.3", "1.4"].includes(m.schema_version as string)) {
+    if (a.background === true && !["1.2", "1.3", "1.4", "1.5"].includes(m.schema_version as string)) {
       issues.push({
         code: "schema_version_too_low",
         message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,

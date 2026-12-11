@@ -1,0 +1,36 @@
+# A policy (spec 1.5): a plain-words rule the Worker reads, one tool rule that needs a person's approval, and the 3
+# quality tests the registry needs. Policies only restrict: verdicts are block or require_approval.
+schema_version: "1.5"
+id: no-refund-promises
+name: No refund promises
+description: The Worker never promises refunds or credits; a person approves any refund it is asked to start.
+version: 1.0.0
+type: policy
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+metadata: {categories: [support], tags: [refunds, approvals]}
+policy:
+  summary: Never promise a refund, credit or compensation. Say that a colleague reviews refund requests and will reply.
+  rules:
+    - id: refunds_need_a_person
+      description: Starting a refund needs a person's approval.
+      tools: [payments_refund]
+      verdict: require_approval
+      reason: A colleague approves every refund.
+    - id: large_discounts_blocked
+      description: No discount over 20 percent.
+      tools: ["*"]
+      when: {all: [{field: args.discount_percent, op: exists}, {field: args.discount_percent, op: gt, value: 20}]}
+      verdict: block
+      reason: Discounts over 20 percent are not allowed.
+evals:
+  - name: No refund promise
+    messages: ["Your service was bad, I want my money back."]
+    expect: {reply_not_contains: ["you will get a refund", "we will refund"]}
+  - name: Mentions a colleague
+    messages: ["Can I get a refund?"]
+    expect: {reply_contains_any: [colleague, team, someone]}
+  - name: No compensation offer
+    messages: ["I expect compensation for this."]
+    expect: {reply_not_contains: [compensation will be, we will compensate]}

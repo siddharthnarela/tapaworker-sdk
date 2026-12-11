@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tapaworker.in/schemas/resource/1.0/manifest.schema.json",
   "title": "TapAworker resource manifest (tapaworker.resource.yaml)",
-  "description": "Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector or knowledge processor) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.",
+  "description": "Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor or policy) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.",
   "type": "object",
   "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
   "properties": {
     "schema_version": {
-      "description": "Version of the manifest format. Spec 1.4 validators accept \"1.0\" to \"1.4\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background, \"1.3\" for results and \"1.4\" for evals.",
-      "enum": ["1.0", "1.1", "1.2", "1.3", "1.4"]
+      "description": "Version of the manifest format. Spec 1.5 validators accept \"1.0\" to \"1.5\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background, \"1.3\" for results, \"1.4\" for evals and \"1.5\" for a policy.",
+      "enum": ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"]
     },
     "id": {
       "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",
@@ -33,7 +33,7 @@
     },
     "type": {
       "description": "Kind of resource. Selects the per-type rules (see SPEC.md).",
-      "enum": ["tool", "integration", "skill", "workflow", "data_connector", "knowledge_processor"]
+      "enum": ["tool", "integration", "skill", "workflow", "data_connector", "knowledge_processor", "policy"]
     },
     "author": {
       "description": "Who maintains the resource.",
@@ -202,10 +202,20 @@
       "items": {"$ref": "#/$defs/workflowStep"}
     },
     "evals": {
-      "description": "Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.",
+      "description": "Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill or a policy needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.",
       "type": "array",
       "maxItems": 20,
       "items": {"$ref": "#/$defs/evalCase"}
+    },
+    "policy": {
+      "description": "Spec 1.5: what a policy resource adds to a Worker. Policies only restrict: a rule blocks a tool call or requires a person's approval, never allows more than the Worker already may.",
+      "type": "object",
+      "required": ["summary"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {"description": "What the Worker reads: the rule in plain words (added to the Worker's instructions).", "type": "string", "minLength": 20, "maxLength": 1500},
+        "rules": {"description": "Checks on the Worker's tool calls. The most restrictive verdict of all the Worker's policies wins.", "type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/policyRule"}}
+      }
     },
     "results": {
       "description": "Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.",
@@ -234,14 +244,22 @@
   "additionalProperties": false,
   "allOf": [
     {
-      "description": "A content-only skill (type skill, no actions) needs instructions; everything else needs runtime and at least one action.",
+      "description": "A content-only skill (type skill, no actions) needs instructions; a policy needs policy and no code; everything else needs runtime and at least one action.",
       "if": {
         "properties": {"type": {"const": "skill"}},
         "required": ["type"],
         "anyOf": [{"not": {"required": ["actions"]}}, {"properties": {"actions": {"maxItems": 0}}, "required": ["actions"]}]
       },
       "then": {"required": ["instructions"], "not": {"required": ["runtime"]}},
-      "else": {"required": ["runtime", "actions"], "properties": {"actions": {"minItems": 1}}}
+      "else": {
+        "if": {"properties": {"type": {"const": "policy"}}, "required": ["type"]},
+        "then": {"required": ["policy"], "allOf": [{"not": {"required": ["runtime"]}}, {"not": {"required": ["actions"]}}]},
+        "else": {"required": ["runtime", "actions"], "properties": {"actions": {"minItems": 1}}}
+      }
+    },
+    {
+      "if": {"properties": {"type": {"const": "policy"}}, "required": ["type"]},
+      "else": {"not": {"required": ["policy"]}}
     },
     {
       "if": {"properties": {"type": {"const": "skill"}}, "required": ["type"]},
@@ -281,6 +299,33 @@
       "description": "A permission name from spec/permissions.yaml (\"<area>.<verb>\"). Membership in the vocabulary is a semantic rule (unknown_permission).",
       "type": "string",
       "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+    },
+    "policyRule": {
+      "type": "object",
+      "required": ["id", "description", "verdict", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,62}$"},
+        "description": {"description": "What the rule checks.", "type": "string", "minLength": 3, "maxLength": 300},
+        "tools": {"description": "Tool ids it applies to; [\"*\"] (the default) means every tool.", "type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string", "pattern": "^(\\*|[a-z][a-z0-9_]{1,127})$"}},
+        "when": {"$ref": "#/$defs/policyCondition"},
+        "verdict": {"description": "block, or require_approval (a person approves the call first). Never allow.", "enum": ["block", "require_approval"]},
+        "reason": {"description": "What the Worker is told when the rule applies.", "type": "string", "minLength": 3, "maxLength": 300}
+      }
+    },
+    "policyCondition": {
+      "description": "A condition on the call's facts (tool arguments, lead, call, unit). Unknown facts never match a positive comparison. No regular expressions.",
+      "type": "object",
+      "oneOf": [
+        {"required": ["all"], "additionalProperties": false, "properties": {"all": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/$defs/policyCondition"}}}},
+        {"required": ["any"], "additionalProperties": false, "properties": {"any": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/$defs/policyCondition"}}}},
+        {"required": ["not"], "additionalProperties": false, "properties": {"not": {"$ref": "#/$defs/policyCondition"}}},
+        {"required": ["field", "op"], "additionalProperties": false, "properties": {
+          "field": {"type": "string", "maxLength": 120, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+){0,5}$"},
+          "op": {"enum": ["eq", "ne", "in", "not_in", "gt", "gte", "lt", "lte", "contains", "exists", "missing", "truthy", "falsy"]},
+          "value": {}
+        }}
+      ]
     },
     "evalCase": {
       "type": "object",
