@@ -105,6 +105,9 @@ evals:                               # at most 20; a content-only skill needs at
 - An eval is a short conversation (1-6 customer messages) and what the Worker's replies, all turns together, must show:
   `reply_contains` (every phrase), `reply_contains_any` (at least one), `reply_not_contains` (none). Matching is
   case-insensitive. At least one check per eval.
+- A published skill's instructions (`SKILL.md`) have these sections, in the platform's skill format: `## When to use`,
+  `## Method`, `## Hard rules`, `## Output format`, `## Examples` (`tapaworker publish` checks it:
+  `skill_sections_missing`).
 - The platform runs them with a Worker that has the resource (for a skill: its instructions) on a sample business,
   with a real model, before review; a version whose evals fail is not approved. Write evals that test what the
   resource is for, and that a good Worker passes reliably.

@@ -63,6 +63,9 @@ function readMembers(tgz: Buffer): Member[] {
 }
 
 /** Inspect an artifact and run the local publish checks. Never throws for a bad artifact: failures are checks. */
+/** The sections every published skill's instructions have (the platform's skill format). */
+export const SKILL_SECTIONS = ["## When to use", "## Method", "## Hard rules", "## Output format", "## Examples"];
+
 export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
   const checks: PublishCheck[] = [];
   const add = (name: string, ok: boolean, message: string, code?: string) => checks.push({ name, ok, message, ...(code ? { code } : {}) });
@@ -155,6 +158,12 @@ export function checkArtifact(file: string, bytes: Buffer): ArtifactInfo {
   const runtime = manifest.runtime as { language?: string; version?: string } | undefined;
   const contentSkill = !runtime && manifest.type === "skill" && !((manifest.actions as unknown[] | undefined) ?? []).length;
   const evalCount = ((manifest.evals as unknown[] | undefined) ?? []).length;
+  if (contentSkill) {
+    const inst = String(manifest.instructions ?? "SKILL.md").split("/").pop() ?? "SKILL.md";
+    const text = files.get(`docs/${inst}`)?.toString("utf8") ?? "";
+    const missing = SKILL_SECTIONS.filter((h) => !text.includes(h));
+    add("skill sections", missing.length === 0, missing.length ? `${inst} is missing ${missing.join(", ")}` : `${inst} has every section`, missing.length ? "skill_sections_missing" : undefined);
+  }
   if (contentSkill) add("evals", evalCount >= 3, evalCount >= 3 ? `${evalCount} quality tests (the platform runs them before review)` : `a content-only skill needs at least 3 evals (it has ${evalCount})`, evalCount >= 3 ? undefined : "evals_required");
   else if (!runtime) add("runtime", false, "only content-only skills can be published without a runtime", "runtime_not_supported");
   else {
