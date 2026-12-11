@@ -1,0 +1,21 @@
+# A voice (spec 1.7): an ElevenLabs default or Voice Library voice tuned for phone calls, with samples the platform
+# reads aloud before review. No evals: the platform's voice checks replace them.
+schema_version: "1.7"
+id: warm-receptionist-voice
+name: Warm receptionist voice
+description: A calm, warm voice for clinics and salons taking calls in English and Hindi.
+version: 1.0.0
+type: voice
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+metadata: {categories: [voice], tags: [warm, receptionist, hindi]}
+voice:
+  provider: elevenlabs
+  voice_id: EXAVITQu4vr4xnSDxMaL
+  model: eleven_flash_v2_5
+  languages: [en, hi]
+  settings: {stability: 0.6, similarity_boost: 0.8, style: 0.05, speed: 0.98, use_speaker_boost: true}
+  samples:
+    - "Hello! You've reached Brightside Dental. How can I help you today?"
+    - "I have Saturday at ten in the morning. Shall I book that for you?"

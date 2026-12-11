@@ -134,3 +134,40 @@ def test_policies_need_schema_1_5_restrict_only_and_want_three_evals():
     assert validate_manifest(regex).errors
     assert "evals_missing" in {w.code for w in validate_manifest({**pol, "evals": [case]}).warnings}
     assert validate_manifest({**pol, "runtime": {"language": "python", "version": "3.12", "entry": "src/r.py"}}).errors
+
+
+def test_roles_need_schema_1_6_a_base_and_duties():
+    case = {"name": "offers a visit", "messages": ["hi"], "expect": {"reply_contains_any": ["visit"]}}
+    role = base_manifest(schema_version="1.6", type="role", evals=[case, case, case],
+                         role={"base": "email_followup_assistant", "title": "clinic follow-up assistant",
+                               "duties": ["Follow up with patients", "Offer a consultation"],
+                               "skills": ["polite-follow-up"], "policies": ["no_refund_promises"]})
+    for k in ("runtime", "actions", "network"):
+        role.pop(k, None)
+    role["permissions"] = []
+    r = validate_manifest(role)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}, r.errors
+    assert "schema_version_too_low" in {e.code for e in validate_manifest({**role, "schema_version": "1.5"}).errors}
+    assert validate_manifest({**role, "role": {**role["role"], "duties": ["one duty only"]}}).errors
+    assert validate_manifest({**role, "role": {**role["role"], "skills": ["Bad Id"]}}).errors
+    no_block = dict(role)
+    no_block.pop("role")
+    assert validate_manifest(no_block).errors
+    assert "evals_missing" in {w.code for w in validate_manifest({**role, "evals": [case]}).warnings}
+
+
+def test_voices_need_schema_1_7_and_a_live_call_model():
+    voice = base_manifest(schema_version="1.7", type="voice",
+                          voice={"provider": "elevenlabs", "voice_id": "EXAVITQu4vr4xnSDxMaL", "languages": ["en", "hi"],
+                                 "model": "eleven_flash_v2_5", "settings": {"speed": 1.0},
+                                 "samples": ["Hello! How can I help you today?"]})
+    for k in ("runtime", "actions", "network"):
+        voice.pop(k, None)
+    voice["permissions"] = []
+    r = validate_manifest(voice)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}, r.errors
+    assert "schema_version_too_low" in {e.code for e in validate_manifest({**voice, "schema_version": "1.6"}).errors}
+    slow = {**voice, "voice": {**voice["voice"], "model": "eleven_multilingual_v2"}}
+    assert validate_manifest(slow).errors
+    fast = {**voice, "voice": {**voice["voice"], "settings": {"speed": 1.5}}}
+    assert validate_manifest(fast).errors

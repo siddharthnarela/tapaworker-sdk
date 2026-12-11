@@ -127,6 +127,14 @@ describe("registry client and spec/registry-api.yaml", () => {
     expect(checkArtifact(pol, readFileSync(pol)).checks.filter((c) => !c.ok)).toEqual([]);
     const polThin = makeArtifact(dir, { id: "few-refunds", version: "1.0.0", runtime: null, permissions: [], extra: { type: "policy", policy, evals: evals.slice(0, 1) } });
     expect(checkArtifact(polThin, readFileSync(polThin)).checks.find((c) => !c.ok)?.code).toBe("evals_required");
+    // Roles (spec 1.6): no runtime, at least 3 evals.
+    const roleBlock = { base: "email_followup_assistant", title: "clinic follow-up assistant", duties: ["Follow up with patients", "Offer a consultation"] };
+    const role = makeArtifact(dir, { id: "clinic-role", version: "1.0.0", runtime: null, permissions: [], extra: { type: "role", role: roleBlock, evals } });
+    expect(checkArtifact(role, readFileSync(role)).checks.filter((c) => !c.ok)).toEqual([]);
+    // Voices (spec 1.7): no runtime, no evals needed.
+    const voiceBlock = { provider: "elevenlabs", voice_id: "EXAVITQu4vr4xnSDxMaL", languages: ["en"] };
+    const voice = makeArtifact(dir, { id: "warm-voice", version: "1.0.0", runtime: null, permissions: [], extra: { type: "voice", voice: voiceBlock } });
+    expect(checkArtifact(voice, readFileSync(voice)).checks.filter((c) => !c.ok)).toEqual([]);
     const bare = makeArtifact(dir, { id: "bare-tool", version: "1.0.0", runtime: null });
     expect(checkArtifact(bare, readFileSync(bare)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });
