@@ -42,7 +42,7 @@ const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex")
 /** A minimal artifact laid out as spec/artifact.md describes (checksums, content digest, test report). */
 function makeArtifact(
   dir: string,
-  o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string; extra?: Record<string, unknown>; skillDoc?: string },
+  o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string; extra?: Record<string, unknown>; skillDoc?: string; docs?: Record<string, string> },
 ): string {
   const files: Record<string, Buffer> = {
     "tapaworker.resource.yaml": Buffer.from(`id: ${o.id}\nversion: ${o.version}\n`),
@@ -50,6 +50,7 @@ function makeArtifact(
     "test-results.json": Buffer.from(JSON.stringify({ format: "tapaworker.test-report/1", result: o.result ?? "READY_FOR_REVIEW" })),
     "sbom.json": Buffer.from("{}"),
     ...(o.skillDoc !== undefined ? { "docs/SKILL.md": Buffer.from(o.skillDoc) } : {}),
+    ...Object.fromEntries(Object.entries(o.docs ?? {}).map(([k, v]) => [`docs/${k}`, Buffer.from(v)])),
   };
   const lines = (names: string[]) => names.sort().map((p) => `${sha(files[p]!)}  ${p}`);
   const digest = "sha256:" + sha(lines(Object.keys(files)).join("\n") + "\n");
@@ -135,6 +136,13 @@ describe("registry client and spec/registry-api.yaml", () => {
     const voiceBlock = { provider: "elevenlabs", voice_id: "EXAVITQu4vr4xnSDxMaL", languages: ["en"] };
     const voice = makeArtifact(dir, { id: "warm-voice", version: "1.0.0", runtime: null, permissions: [], extra: { type: "voice", voice: voiceBlock } });
     expect(checkArtifact(voice, readFileSync(voice)).checks.filter((c) => !c.ok)).toEqual([]);
+    // Packaged Workers (spec 1.8): no runtime, 3 evals, every bundled skill file with the sections.
+    const workerBlock = { pitch: "Follows up with every patient and books consultations.", role: roleBlock,
+      skills: [{ id: "treatment_follow_up", name: "Treatment follow-up", description: "How to follow up after a question.", instructions: "TREATMENT.md" }] };
+    const pkg = makeArtifact(dir, { id: "clinic-helper", version: "1.0.0", runtime: null, permissions: [], docs: { "TREATMENT.md": doc }, extra: { type: "worker", worker: workerBlock, evals } });
+    expect(checkArtifact(pkg, readFileSync(pkg)).checks.filter((c) => !c.ok)).toEqual([]);
+    const pkgBad = makeArtifact(dir, { id: "clinic-helper2", version: "1.0.0", runtime: null, permissions: [], docs: { "TREATMENT.md": "# loose" }, extra: { type: "worker", worker: workerBlock, evals } });
+    expect(checkArtifact(pkgBad, readFileSync(pkgBad)).checks.find((c) => !c.ok)?.code).toBe("skill_sections_missing");
     const bare = makeArtifact(dir, { id: "bare-tool", version: "1.0.0", runtime: null });
     expect(checkArtifact(bare, readFileSync(bare)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });

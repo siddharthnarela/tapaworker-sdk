@@ -4,8 +4,8 @@ These things carry versions, and each changes independently.
 
 | What | Where | Current |
 |---|---|---|
-| This specification | `spec/VERSION` | `1.7.0` |
-| Manifest format | `schema_version` in every manifest | `"1.7"` (`"1.0"` to `"1.6"` still accepted) |
+| This specification | `spec/VERSION` | `1.8.0` |
+| Manifest format | `schema_version` in every manifest | `"1.8"` (`"1.0"` to `"1.7"` still accepted) |
 | Invocation protocol | `protocol` in requests and responses | `tapaworker.invoke/1` |
 | Describe protocol | `protocol` | `tapaworker.describe/1` |
 | Platform gateway | path prefix `/v1` ([`platform-gateway.schema.json`](platform-gateway.schema.json)) | `v1` |
@@ -50,6 +50,7 @@ Resource versions follow semver, and the registry enforces it. See the "Semver o
 - `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
 - Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
 - Spec 1.1 adds no manifest fields: `"1.1"` marks a resource that relies on the platform gateway capabilities (`ctx.crm`, `ctx.email`, `ctx.calendar`, knowledge writes, dependency calls). SDK 0.3.0 and later implement spec 1.1 and accept both values.
+- Spec 1.8 adds the `worker` type (a packaged Worker: a role with the skills, policies and voice it brings along; SPEC.md 2.3f). SDK 0.4.0 implements it too.
 - Spec 1.7 adds the `voice` type (an ElevenLabs default or Voice Library voice for phone Workers; SPEC.md 2.3e) and `role.voice`. Voices need no evals: the platform runs voice checks. SDK 0.4.0 implements it too.
 - Spec 1.6 adds the `role` type (a job built on a platform base role; SPEC.md 2.3d), publishable with at least 3 evals. SDK 0.4.0 implements it too.
 - Spec 1.5 adds the `policy` type (a rule a Worker follows; it only restricts; SPEC.md 2.3c), publishable with at least 3 evals. SDK 0.4.0 implements it too.

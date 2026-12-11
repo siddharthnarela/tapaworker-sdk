@@ -5,15 +5,15 @@
  */
 
 /**
- * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor, policy, role or voice) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
+ * Describes one TapAworker resource: a capability (tool, integration, skill, workflow, data connector, knowledge processor, policy, role, voice or packaged Worker) that Workers use. This schema covers the structural rules. Cross-field rules (permission union, network allowlist, workflow step references, ...) are listed in SPEC.md under 'Semantic rules' and are checked by every validator after this schema passes.
  */
 export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.7 validators accept "1.0" to "1.7" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role and "1.7" for a voice (or a role that names one).
+   * Version of the manifest format. Spec 1.8 validators accept "1.0" to "1.8" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role, "1.7" for a voice (or a role that names one) and "1.8" for a packaged Worker.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7" | "1.8";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -42,7 +42,8 @@ export type ResourceManifest = {
     | "knowledge_processor"
     | "policy"
     | "role"
-    | "voice";
+    | "voice"
+    | "worker";
   /**
    * Who maintains the resource.
    */
@@ -216,7 +217,7 @@ export type ResourceManifest = {
    */
   steps?: [WorkflowStep, ...WorkflowStep[]];
   /**
-   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill, a policy or a role needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
+   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill, a policy, a role or a packaged Worker needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
    *
    * @maxItems 20
    */
@@ -229,50 +230,9 @@ export type ResourceManifest = {
      * What the Worker reads: the rule in plain words (added to the Worker's instructions).
      */
     summary: string;
-    /**
-     * Checks on the Worker's tool calls. The most restrictive verdict of all the Worker's policies wins.
-     *
-     * @maxItems 20
-     */
-    rules?: PolicyRule[];
+    rules?: Rules;
   };
-  /**
-   * Spec 1.6: a job a Worker does, built on one of the platform's base roles. It keeps the base's channels, safety tools and required policies, and sets its own title, duties and direction, adding skills, policies and low-risk tools.
-   */
-  role?: {
-    /**
-     * The platform role it builds on (the platform lists the bases it accepts, for example email_followup_assistant).
-     */
-    base: string;
-    /**
-     * The job title the Worker introduces itself with, for example "dental clinic receptionist".
-     */
-    title: string;
-    /**
-     * Who starts the conversation; it must fit the base (default: the base's).
-     */
-    direction?: "outbound" | "inbound" | "both";
-    /**
-     * What the Worker does, one duty per item. The platform matches jobs to roles on these.
-     *
-     * @minItems 2
-     * @maxItems 15
-     */
-    duties: [string, string, ...string[]];
-    skills?: RoleRefs;
-    policies?: RoleRefs1;
-    tools?: RoleRefs2;
-    /**
-     * How success is measured.
-     *
-     * @maxItems 10
-     */
-    kpis?: string[];
-    /**
-     * Spec 1.7: the voice the role's phone Workers use (a built-in or published voice id). Default: the base's.
-     */
-    voice?: string;
-  };
+  role?: Role;
   /**
    * Spec 1.7: a voice for phone Workers. Only ElevenLabs default voices and Voice Library voices are accepted, never a voice cloned for this resource; the platform checks it and reads the samples aloud before review.
    */
@@ -286,27 +246,66 @@ export type ResourceManifest = {
      * A model fast enough for live calls (default eleven_flash_v2_5).
      */
     model?: "eleven_flash_v2_5" | "eleven_turbo_v2_5";
+    languages: Languages;
+    settings?: Settings;
+    samples?: Samples;
+  };
+  /**
+   * Spec 1.8: a packaged Worker: a role plus the skills, policies and voice it brings along, published and reviewed as one. Bundled parts become resources named <worker>__<part> that follow the Worker's state (publish, deprecate, yank).
+   */
+  worker?: {
     /**
-     * ISO 639-1 codes the voice is meant for; the first is the default.
-     *
-     * @minItems 1
-     * @maxItems 10
+     * One or two sentences for the catalogue: what this Worker does for a business.
      */
-    languages: [string, ...string[]];
-    settings?: {
-      stability?: number;
-      similarity_boost?: number;
-      style?: number;
-      speed?: number;
-      use_speaker_boost?: boolean;
-    };
+    pitch: string;
+    role: Role;
     /**
-     * Lines the platform reads aloud with this voice for the reviewer (1-5).
+     * Skills bundled with the Worker (each instructions file is in docs/, in the platform's skill format).
      *
-     * @minItems 1
      * @maxItems 5
      */
-    samples?: [string, ...string[]];
+    skills?: {
+      id: PartId;
+      name: string;
+      description: string;
+      /**
+       * A file in docs/, e.g. QUOTE_FOLLOW_UP.md.
+       */
+      instructions: string;
+    }[];
+    /**
+     * Policies bundled with the Worker (they only restrict).
+     *
+     * @maxItems 5
+     */
+    policies?: {
+      id: PartId;
+      name: string;
+      /**
+       * What the Worker reads: the rule in plain words (added to the Worker's instructions).
+       */
+      summary: string;
+      rules?: Rules;
+    }[];
+    /**
+     * A voice bundled with the Worker (ElevenLabs default or Voice Library voices only). It becomes the role's voice; then role.voice is not allowed.
+     */
+    voice?: {
+      id: PartId;
+      name: string;
+      provider: "elevenlabs";
+      /**
+       * The ElevenLabs voice id.
+       */
+      voice_id: string;
+      /**
+       * A model fast enough for live calls (default eleven_flash_v2_5).
+       */
+      model?: "eleven_flash_v2_5" | "eleven_turbo_v2_5";
+      languages: Languages;
+      settings?: Settings;
+      samples?: Samples;
+    };
   };
   /**
    * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
@@ -412,6 +411,12 @@ export type PolicyCondition =
       value?: unknown;
     };
 /**
+ * Checks on the Worker's tool calls. The most restrictive verdict of all the Worker's policies wins.
+ *
+ * @maxItems 20
+ */
+export type Rules = PolicyRule[];
+/**
  * Skills added to the base's (built-in or published ids).
  *
  * @maxItems 10
@@ -429,6 +434,27 @@ export type RoleRefs1 = string[];
  * @maxItems 10
  */
 export type RoleRefs2 = string[];
+/**
+ * ISO 639-1 codes the voice is meant for; the first is the default.
+ *
+ * @minItems 1
+ * @maxItems 10
+ */
+export type Languages = [string, ...string[]];
+/**
+ * Lines the platform reads aloud with this voice for the reviewer (1-5).
+ *
+ * @minItems 1
+ * @maxItems 5
+ */
+export type Samples = [string, ...string[]];
+/**
+ * A bundled part's id inside the Worker (the platform names it <worker>__<part>).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "partId".
+ */
+export type PartId = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "semver".
@@ -666,6 +692,50 @@ export interface PolicyRule {
    * What the Worker is told when the rule applies.
    */
   reason: string;
+}
+/**
+ * Spec 1.6: a job a Worker does, built on one of the platform's base roles. It keeps the base's channels, safety tools and required policies, and sets its own title, duties and direction, adding skills, policies and low-risk tools.
+ */
+export interface Role {
+  /**
+   * The platform role it builds on (the platform lists the bases it accepts, for example email_followup_assistant).
+   */
+  base: string;
+  /**
+   * The job title the Worker introduces itself with, for example "dental clinic receptionist".
+   */
+  title: string;
+  /**
+   * Who starts the conversation; it must fit the base (default: the base's).
+   */
+  direction?: "outbound" | "inbound" | "both";
+  /**
+   * What the Worker does, one duty per item. The platform matches jobs to roles on these.
+   *
+   * @minItems 2
+   * @maxItems 15
+   */
+  duties: [string, string, ...string[]];
+  skills?: RoleRefs;
+  policies?: RoleRefs1;
+  tools?: RoleRefs2;
+  /**
+   * How success is measured.
+   *
+   * @maxItems 10
+   */
+  kpis?: string[];
+  /**
+   * Spec 1.7: the voice the role's phone Workers use (a built-in or published voice id). Default: the base's.
+   */
+  voice?: string;
+}
+export interface Settings {
+  stability?: number;
+  similarity_boost?: number;
+  style?: number;
+  speed?: number;
+  use_speaker_boost?: boolean;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

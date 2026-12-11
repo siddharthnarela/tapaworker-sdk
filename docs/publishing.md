@@ -17,7 +17,9 @@ TapAworker reviewer. Once approved and published, workspaces can install it.
   are refused with `permission_not_supported_yet` for now. Content-only skills (spec 1.4), policies (spec 1.5) and roles
   (spec 1.6) need no runtime but at least 3 `evals`, which the platform runs before review (`evals_required`); a skill's
   `SKILL.md` needs the five platform sections (`skill_sections_missing`). Voices (spec 1.7) need no evals: the platform
-  checks the voice with ElevenLabs (default and Voice Library voices only, no clones) and reads its samples aloud. Workflows may not use `when` or
+  checks the voice with ElevenLabs (default and Voice Library voices only, no clones) and reads its samples aloud.
+  A packaged Worker (spec 1.8) bundles a role with up to 5 skills, 5 policies and a voice; it is reviewed as one, and
+  each bundled skill's `docs/` file needs the five sections too. Workflows may not use `when` or
   `on_error: retry` (`workflow_branch_not_supported`, `workflow_retry_not_supported`). Each action becomes a platform
   tool named `<id with - as _>__<action>`, which must fit in 64 characters. `tapaworker publish` checks all of this
   locally before uploading (and warns about `when` / `retry`).

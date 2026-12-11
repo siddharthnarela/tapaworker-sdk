@@ -434,7 +434,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // results (spec 1.3): result types this resource defines
   const results = asArr(m.results).map(asObj);
-  if (results.length && !["1.3", "1.4", "1.5", "1.6", "1.7"].includes(m.schema_version as string)) {
+  if (results.length && !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
     issues.push({
       code: "schema_version_too_low",
       message: 'results needs schema_version "1.3"',
@@ -484,19 +484,32 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // evals (spec 1.4): quality tests the platform runs
   const evals = asArr(m.evals);
-  if (evals.length && !["1.4", "1.5", "1.6", "1.7"].includes(m.schema_version as string)) {
+  if (evals.length && !["1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'evals needs schema_version "1.4"', path: ["schema_version"], hint: 'Set schema_version: "1.4".' });
   }
-  if (type === "policy" && !["1.5", "1.6", "1.7"].includes(m.schema_version as string)) {
+  if (type === "policy" && !["1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'a policy needs schema_version "1.5"', path: ["schema_version"], hint: 'Set schema_version: "1.5".' });
   }
-  if (type === "role" && !["1.6", "1.7"].includes(m.schema_version as string)) {
+  if (type === "role" && !["1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'a role needs schema_version "1.6"', path: ["schema_version"], hint: 'Set schema_version: "1.6".' });
   }
-  if ((type === "voice" || asObj(m.role).voice !== undefined) && m.schema_version !== "1.7") {
+  if ((type === "voice" || asObj(m.role).voice !== undefined) && !["1.7", "1.8"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: type === "voice" ? 'a voice needs schema_version "1.7"' : 'role.voice needs schema_version "1.7"', path: ["schema_version"], hint: 'Set schema_version: "1.7".' });
   }
-  if ((type === "skill" || type === "policy" || type === "role") && actions.length === 0 && evals.length < 3) {
+  // packaged Workers (spec 1.8)
+  if (type === "worker") {
+    const w = asObj(m.worker);
+    if (m.schema_version !== "1.8") {
+      issues.push({ code: "schema_version_too_low", message: 'a packaged Worker needs schema_version "1.8"', path: ["schema_version"], hint: 'Set schema_version: "1.8".' });
+    }
+    const ids = [...asArr(w.skills), ...asArr(w.policies), ...(w.voice ? [w.voice] : [])].map((x) => String(asObj(x).id));
+    const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+    if (dup.length) issues.push({ code: "duplicate_part_id", message: `Bundled part ids must be unique: ${[...new Set(dup)].join(", ")}`, path: ["worker"] });
+    if (w.voice && asObj(w.role).voice !== undefined) {
+      issues.push({ code: "worker_voice_conflict", message: "A Worker with a bundled voice uses it: remove role.voice", path: ["worker", "role", "voice"] });
+    }
+  }
+  if ((type === "skill" || type === "policy" || type === "role" || type === "worker") && actions.length === 0 && evals.length < 3) {
     issues.push({
       severity: "warning",
       code: "evals_missing",
@@ -621,7 +634,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
-    if (a.background === true && !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7"].includes(m.schema_version as string)) {
+    if (a.background === true && !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
       issues.push({
         code: "schema_version_too_low",
         message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,
