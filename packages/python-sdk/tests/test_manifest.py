@@ -99,3 +99,16 @@ def test_result_types_need_schema_1_3_an_object_schema_and_matching_examples():
     assert r.errors == [] and [w.path for w in r.warnings if w.code == "example_invalid"] == ["/results/0/examples/1"]
     low = validate_manifest(base_manifest(schema_version="1.2", results=[res]))
     assert "schema_version_too_low" in {e.code for e in low.errors}
+
+
+def test_evals_need_schema_1_4_and_content_skills_want_three():
+    case = {"name": "asks budget", "messages": ["hi"], "expect": {"reply_contains_any": ["budget"]}}
+    skill = base_manifest(schema_version="1.4", actions=[], runtime=None, instructions="SKILL.md", type="skill",
+                          evals=[case, case, case])
+    skill.pop("runtime")
+    r = validate_manifest(skill)
+    assert r.errors == [] and "evals_missing" not in {w.code for w in r.warnings}
+    few = validate_manifest({**skill, "evals": [case]})
+    assert "evals_missing" in {w.code for w in few.warnings}
+    low = validate_manifest({**skill, "schema_version": "1.3"})
+    assert "schema_version_too_low" in {e.code for e in low.errors}

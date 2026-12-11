@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.3"`, `"1.2"`, `"1.1"` or `"1.0"` (a string). Use `"1.2"` or later when an action sets `background`, and `"1.3"` when the manifest has `results`; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.4"` (a string). Use `"1.2"` or later when an action sets `background`, `"1.3"` or later for `results` and `"1.4"` for `evals`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -88,6 +88,30 @@ actions:
 - `background: true` (spec 1.2) marks a long job: a report, a large import, a batch of lookups. The platform runs it as a background job in tasks only (it is never offered to a Worker during a live call or chat) and allows up to `timeout_seconds` (platform limit 300 s; other actions get at most 30 s). A background action cannot be a workflow step or a workflow's `run`. If the platform restarts while a job runs, an `idempotent` background action is run again; any other one is reported as interrupted, so make long jobs idempotent where you can.
 - `examples[].input` MUST validate against `input_schema`, and `examples[].output` (when given) against `output_schema`. The test harness executes the examples of actions whose `side_effects` is `none` and compares the outputs.
 
+### 2.3b Evals (spec 1.4)
+
+```yaml
+evals:                               # at most 20; a content-only skill needs at least 3 to be published
+  - name: Restates the quote
+    messages: ["Hi, I got your quote last week but haven't decided yet."]
+    expect:
+      reply_contains_any: ["quote", "price"]
+      reply_not_contains: ["guarantee"]
+  - name: One question at a time
+    messages: ["What happens next?"]
+    expect: {reply_contains: ["?"]}
+```
+
+- An eval is a short conversation (1-6 customer messages) and what the Worker's replies, all turns together, must show:
+  `reply_contains` (every phrase), `reply_contains_any` (at least one), `reply_not_contains` (none). Matching is
+  case-insensitive. At least one check per eval.
+- A published skill's instructions (`SKILL.md`) have these sections, in the platform's skill format: `## When to use`,
+  `## Method`, `## Hard rules`, `## Output format`, `## Examples` (`tapaworker publish` checks it:
+  `skill_sections_missing`).
+- The platform runs them with a Worker that has the resource (for a skill: its instructions) on a sample business,
+  with a real model, before review; a version whose evals fail is not approved. Write evals that test what the
+  resource is for, and that a good Worker passes reliably.
+
 ### 2.3a Result types (spec 1.3)
 
 ```yaml
@@ -129,7 +153,7 @@ network:
 - Connections other than HTTP(S), such as database drivers, are not mediated by the SDK. The platform enforces egress for them at the network layer. For `database.*`, the platform allows the host of the connection string the workspace configured.
 - **On the platform**, code runs in an isolated function with no direct internet access and no DNS. Its only way out is the platform's egress proxy, which the runtime sets per invocation through the standard proxy variables (`HTTPS_PROXY`; in Node.js a global proxy dispatcher, so `fetch` uses it). The proxy allows `CONNECT` to port 443 only, only to the hosts in `network.allow` (same wildcard rules), and never to private, loopback, link-local or cloud-metadata addresses; it resolves names itself and connects to the address it resolved. Plain HTTP, other ports and raw sockets fail. `ctx.fetch` in both SDKs honours the proxy; other HTTP clients work only if they honour `HTTPS_PROXY`.
 - **Platform-mediated permissions.** `knowledge.*`, `crm.*`, `email.send` and `calendar.*` are not network permissions: the action uses them through `ctx.knowledge`, `ctx.crm`, `ctx.email` and `ctx.calendar`, which call the platform gateway (section 3.4). They need no `network.allow` entry. The workspace's own connections (its CRM, its calendar, TapAworker's mail sender) do the work; the resource never sees their credentials.
-- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only resources are not published through the registry yet.
+- **Supported permissions in this registry release.** Code resources published through the registry may declare `internet.read`, `internet.write`, `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write` (`registry: supported` in [`permissions.yaml`](permissions.yaml)). The others (`files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`) are valid in the manifest and work in local tests, but the registry refuses them with `permission_not_supported_yet` until the platform mediates them. `dependencies.resources` is supported (section 2.6). Content-only skills are published through the registry from spec 1.4: they need at least 3 `evals` (section 2.3b), which the platform runs before review. Other content-only resources are not published through the registry yet.
 - **Limits.** Counted permissions have default per-install limits:
 
   | Permission | Counted | Per call | Per day |
@@ -271,6 +295,7 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `action_timeout_exceeds_execution` | An action's `timeout_seconds` exceeds `execution.timeout_seconds` (default 30) |
 | `schema_version_too_low` | The manifest uses a field newer than its `schema_version` (for example `background` needs `"1.2"`) |
 | `background_not_allowed` | A workflow's action sets `background: true` |
+| `evals_missing` (warning) | A content-only skill has fewer than 3 `evals` (the registry needs 3 to publish it) |
 | `duplicate_result_id` | Two result types share an `id` |
 | `result_schema_not_object` | A result type's `schema` does not have `type: object` |
 | `input_schema_not_object` | An inline `input_schema` does not have `type: object` |

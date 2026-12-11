@@ -11,9 +11,9 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.3 validators accept "1.0" to "1.3" (an older manifest is always a valid newer one). Use "1.2" when an action sets background and "1.3" when the manifest has results.
+   * Version of the manifest format. Spec 1.4 validators accept "1.0" to "1.4" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results and "1.4" for evals.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -206,6 +206,12 @@ export type ResourceManifest = {
    * @minItems 1
    */
   steps?: [WorkflowStep, ...WorkflowStep[]];
+  /**
+   * Spec 1.4: quality tests the platform runs with a Worker that has this resource (a content-only skill needs at least 3 to be published). Each is a short conversation and what the Worker's replies must or must not contain.
+   *
+   * @maxItems 20
+   */
+  evals?: EvalCase[];
   /**
    * Spec 1.3: result types this resource defines. The Manager can ask a Worker for one of them as a task's deliverable in workspaces where this resource is approved; the hand-in must validate against its schema.
    *
@@ -427,6 +433,49 @@ export interface WorkflowStep {
    * What happens when the step fails: fail the workflow, continue with the next step, or retry (using execution.retries) and then fail.
    */
   on_error?: "fail" | "continue" | "retry";
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "evalCase".
+ */
+export interface EvalCase {
+  /**
+   * What the test checks, in a few words.
+   */
+  name: string;
+  /**
+   * What the customer writes, one message per turn (1-6).
+   *
+   * @minItems 1
+   * @maxItems 6
+   */
+  messages: [string, ...string[]];
+  /**
+   * What the Worker's replies (all turns together) must show. At least one check.
+   */
+  expect: {
+    /**
+     * Each of these words or phrases appears (case-insensitive).
+     *
+     * @minItems 1
+     * @maxItems 10
+     */
+    reply_contains?: [string, ...string[]];
+    /**
+     * At least one of these appears (case-insensitive).
+     *
+     * @minItems 1
+     * @maxItems 10
+     */
+    reply_contains_any?: [string, ...string[]];
+    /**
+     * None of these appears (case-insensitive).
+     *
+     * @minItems 1
+     * @maxItems 10
+     */
+    reply_not_contains?: [string, ...string[]];
+  };
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

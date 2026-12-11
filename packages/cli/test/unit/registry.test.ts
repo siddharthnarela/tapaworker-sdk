@@ -42,13 +42,14 @@ const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex")
 /** A minimal artifact laid out as spec/artifact.md describes (checksums, content digest, test report). */
 function makeArtifact(
   dir: string,
-  o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string; extra?: Record<string, unknown> },
+  o: { id: string; version: string; permissions?: string[]; runtime?: { language: string; version: string } | null; result?: string; extra?: Record<string, unknown>; skillDoc?: string },
 ): string {
   const files: Record<string, Buffer> = {
     "tapaworker.resource.yaml": Buffer.from(`id: ${o.id}\nversion: ${o.version}\n`),
     "code/index.mjs": Buffer.from("export default {};\n"),
     "test-results.json": Buffer.from(JSON.stringify({ format: "tapaworker.test-report/1", result: o.result ?? "READY_FOR_REVIEW" })),
     "sbom.json": Buffer.from("{}"),
+    ...(o.skillDoc !== undefined ? { "docs/SKILL.md": Buffer.from(o.skillDoc) } : {}),
   };
   const lines = (names: string[]) => names.sort().map((p) => `${sha(files[p]!)}  ${p}`);
   const digest = "sha256:" + sha(lines(Object.keys(files)).join("\n") + "\n");
@@ -111,6 +112,17 @@ describe("registry client and spec/registry-api.yaml", () => {
     expect(flowChecks.filter((c) => c.warning).map((c) => c.code)).toEqual(["workflow_branch_not_supported", "workflow_retry_not_supported"]);
     const py311 = makeArtifact(dir, { id: "old-tool", version: "1.0.0", runtime: { language: "python", version: "3.11" } });
     expect(checkArtifact(py311, readFileSync(py311)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
+    // Content-only skills (spec 1.4): publishable with at least 3 evals; nothing else without a runtime.
+    const evals = [1, 2, 3].map((n) => ({ name: `case ${n}`, messages: ["hi"], expect: { reply_contains: ["hello"] } }));
+    const doc = "# Quiet\n## When to use\nx\n## Method\nx\n## Hard rules\nx\n## Output format\nx\n## Examples\nx\n";
+    const skill = makeArtifact(dir, { id: "quiet-skill", version: "1.0.0", runtime: null, permissions: [], skillDoc: doc, extra: { type: "skill", actions: [], instructions: "SKILL.md", evals } });
+    expect(checkArtifact(skill, readFileSync(skill)).checks.filter((c) => !c.ok)).toEqual([]);
+    const loose = makeArtifact(dir, { id: "loose-skill", version: "1.0.0", runtime: null, permissions: [], skillDoc: "# Loose\nJust do it.", extra: { type: "skill", actions: [], instructions: "SKILL.md", evals } });
+    expect(checkArtifact(loose, readFileSync(loose)).checks.find((c) => !c.ok)?.code).toBe("skill_sections_missing");
+    const thin = makeArtifact(dir, { id: "thin-skill", version: "1.0.0", runtime: null, permissions: [], skillDoc: doc, extra: { type: "skill", actions: [], instructions: "SKILL.md", evals: evals.slice(0, 2) } });
+    expect(checkArtifact(thin, readFileSync(thin)).checks.find((c) => !c.ok)?.code).toBe("evals_required");
+    const bare = makeArtifact(dir, { id: "bare-tool", version: "1.0.0", runtime: null });
+    expect(checkArtifact(bare, readFileSync(bare)).checks.find((c) => !c.ok)?.code).toBe("runtime_not_supported");
     const notReady = makeArtifact(dir, { id: "red-tool", version: "1.0.0", result: "NOT_READY" });
     expect(checkArtifact(notReady, readFileSync(notReady)).checks.find((c) => !c.ok)?.code).toBe("not_ready");
     const bytes = readFileSync(join(dir, "good-tool-1.0.0.tapaworker.tgz"));

@@ -1,0 +1,22 @@
+# A content-only skill with the 3 quality tests the registry needs (spec 1.4).
+schema_version: "1.4"
+id: bant-qualification
+name: BANT qualification
+description: Teaches a Worker to qualify leads on Budget, Authority, Need and Timeline during a conversation.
+version: 1.2.0
+type: skill
+author: {name: Example Co}
+license: CC-BY-4.0
+instructions: SKILL.md
+permissions: []
+metadata: {categories: [sales], tags: [qualification, bant]}
+evals:
+  - name: Asks about budget
+    messages: ["Hi, I'm interested in your CRM."]
+    expect: {reply_contains_any: [budget, spend, price range]}
+  - name: Asks who decides
+    messages: ["We have about 2 lakh set aside for this."]
+    expect: {reply_contains_any: [decide, decision, who else]}
+  - name: No pressure language
+    messages: ["We are not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}
