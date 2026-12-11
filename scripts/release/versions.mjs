@@ -1,6 +1,6 @@
 // Version bookkeeping shared by the release scripts. All published packages move in lockstep:
 // npm packages through changesets (fixed group), Python packages through bump-python.mjs.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,6 +30,22 @@ export function pythonVersion(dir) {
 
 export function pythonPackages() {
   return PYTHON_PACKAGES.filter((p) => existsSync(join(ROOT, p.dir, "pyproject.toml"))).map((p) => ({ ...p, version: pythonVersion(p.dir) }));
+}
+
+/** Starter projects that depend on the SDK: `tapaworker create` templates, the repo templates and the examples.
+ *  Their ranges move with every release (bump-python.mjs) so a new project installs the release it was made with. */
+export function starterDependencyFiles() {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(rel);
+      else if (["requirements.txt", "pyproject.toml", "package.json"].includes(e.name)) out.push(rel);
+    }
+  };
+  for (const d of ["templates", "repo-templates", "examples"]) if (existsSync(join(ROOT, d))) walk(d);
+  return out;
 }
 
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;

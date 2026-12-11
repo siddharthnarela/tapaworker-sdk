@@ -1,9 +1,9 @@
 // Set the version of every Python package (pyproject.toml, version modules, and the testing package's
-// pin on the SDK) and the resource action's default CLI version. Usage: node scripts/release/bump-python.mjs <version>   (e.g. 0.2.0 or 0.2.0-rc.1)
+// pin on the SDK), the starter projects' SDK ranges and the resource action's default CLI version. Usage: node scripts/release/bump-python.mjs <version>   (e.g. 0.2.0 or 0.2.0-rc.1)
 // With no argument it uses the version of the npm packages, so after `npx changeset version` you can run it bare.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, PYTHON_PACKAGES, npmPackages, toPep440, SEMVER } from "./versions.mjs";
+import { ROOT, PYTHON_PACKAGES, npmPackages, starterDependencyFiles, toPep440, SEMVER } from "./versions.mjs";
 
 const arg = process.argv[2] ?? npmPackages()[0]?.version;
 if (!arg || !SEMVER.test(arg)) {
@@ -31,6 +31,13 @@ for (const p of PYTHON_PACKAGES) {
     t.replace(/^version\s*=\s*"[^"]+"/m, `version = "${pep}"`)
       .replace(/"tapaworker-resource-sdk\s*[<>=~!][^"]*"/, `"tapaworker-resource-sdk${range}"`));
   for (const f of p.versionFiles) edit(`${p.dir}/${f}`, (t) => t.replace(/__version__\s*=\s*"[^"]+"/, `__version__ = "${pep}"`));
+}
+// Starter projects (templates, repo templates, examples) depend on this release: pip ranges for the Python packages,
+// ^version for the npm ones (check-versions.mjs enforces it).
+for (const f of starterDependencyFiles()) {
+  edit(f, (t) => f.endsWith("package.json")
+    ? t.replace(/("@tapaworker\/(?:resource-sdk|testing)"\s*:\s*")[^"]+(")/g, `$1^${arg}$2`)
+    : t.replace(/(tapaworker-(?:resource-sdk|testing))\s*[<>=~!][^"\n]*/g, `$1${range}`));
 }
 // The resource action's default CLI version moves with every release (check-versions.mjs enforces it).
 edit("actions/resource-action/action.yml", (t) => t.replace(/(cli-version:[\s\S]*?default:\s*")[^"]+(")/, `$1${arg}$2`));
