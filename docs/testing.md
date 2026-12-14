@@ -129,3 +129,23 @@ Real network calls are blocked in tests. Mark a test with `@pytest.mark.tapawork
 ## Conformance
 
 `spec/conformance/` holds the fixtures every SDK must pass. `tapaworker test` runs the generic ones against your resource (malformed JSON, unknown actions, missing context, permission checks...). This repository's CI also runs the full suite against both SDKs with one harness (`npm run test:conformance`), so a TypeScript resource and a Python resource behave identically on the wire: that includes the platform gateway fixtures (`spec/conformance/platform/`, the exact request each capability sends and how each gateway error maps) and the workflow template cases (`spec/conformance/workflow/templates.json`). The registry runs the same suite against your deployed function; `customRunnerTarget` in `@tapaworker/testing` lets you point it at any runner reached through an async function (see the package README).
+
+## Try it in the portal
+
+Open **Test area** in the [developer portal](https://developers.tapaworker.in/test) to try a version yourself before customers get it. It doesn't replace `tapaworker test` or the review.
+
+| You published | You can | From |
+|---|---|---|
+| A skill, policy, role or Worker | Chat with a test Worker that has it, and see which tools it used and which rules stopped it | When the automated checks have passed (`in_review`) |
+| A tool or other code | Run one action with your own input and keys, and see exactly what it answers | When a reviewer has approved the version (`approved`). Until then, use `tapaworker test` |
+| A voice | Hear it read a sentence | When the automated checks have passed (`in_review`) |
+
+What to know about a code run:
+
+- It reaches only the hosts in your `network.allow`.
+- There is no customer behind it, so `ctx.crm`, `ctx.email`, `ctx.calendar`, `ctx.knowledge` and `ctx.resources` answer with an error. Test those with the [platform fakes](#typescript-unit-tests).
+- An action that writes really writes. Use a test account of the service.
+- Your keys are used for that run only. TapAworker doesn't keep them and blanks them out of the answer.
+- A workflow's `run` needs a customer's workspace. Run its other actions one by one.
+
+Each account has 20 chats, 100 runs and 30 spoken sentences per 24 hours, shared by the team. Chats close after 15 minutes without a message, and what you type isn't kept.
