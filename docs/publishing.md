@@ -148,6 +148,8 @@ tapaworker deprecate weather-tool@1.0.0 --replacement 1.1.0 --message "Use 1.1.0
 tapaworker yank weather-tool@1.0.1 --reason "Sends the API key in the URL" --yes
 ```
 
+You can also do this in the portal: **My resources**, then **Versions** on the resource's page. There, yanking is called *Withdraw*.
+
 - **Deprecate**: existing installs keep working; the version leaves search and automatic picking.
 - **Yank**: every install stops at once and the deployment is removed. It cannot be undone. Use it for security
   problems and data-corrupting bugs.

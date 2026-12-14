@@ -8,11 +8,14 @@ Developer accounts are by invitation for now. TapAworker sends the invite to you
 
 | Page | What you do there |
 |---|---|
-| Overview | See what is in review and what needs you |
+| Overview | See what is in review, what needs you and how your code did this week |
+| Start building | Get the files and commands for a tool, skill, rule, role, voice or Worker |
 | Submissions | Follow a version through checks and review, see its quality tests with the conversations, and read the reviewer's notes |
-| My resources | See versions, how many workspaces use them, calls and errors, and choose who can use each resource |
+| Test area | [Try a version](testing.md#try-it-in-the-portal) before customers get it |
+| My resources | Choose who can use each resource, see what customers are asked to approve, its usage, and deprecate or withdraw a version |
+| Logs | See each call of your code: whether it worked, how long it took and [why it failed](troubleshooting.md#when-it-fails-for-a-customer) |
 | Requests | Find and claim [capabilities TapAworker needs](missing-resources.md) |
-| Team | Invite people and switch between teams |
+| Team | Invite people, switch between teams, and see who did what |
 | CLI tokens | Make and revoke tokens |
 | Profile | Your name, email settings, and signing out everywhere |
 

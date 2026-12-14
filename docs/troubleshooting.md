@@ -41,6 +41,15 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `INTERNAL` | An unhandled exception. Run `tapaworker dev --verbose` to see the stack trace locally. In production the message is redacted. |
 | `UPSTREAM_ERROR` / `UNAUTHORIZED` / `RATE_LIMITED` | Mapped from the upstream HTTP status by `ctx.fetch`. Check your credentials and the provider's status. |
 
+## When it fails for a customer
+
+Open **Logs** in the [developer portal](https://developers.tapaworker.in/logs). It lists every call of your code resources in the last 30 days: when, which action and version, how long it took, and the error code with its likely cause.
+
+- **You don't see** which workspace it was, which Worker called it, or what went in and came out. That belongs to the customer.
+- **You do see** which platform services and resources your code called, and which of those failed.
+- To find the cause, open the call and choose **Run it in the test area**. There you run the same action with your own input and see what your code wrote with `ctx.logger`.
+- Your own runs in the test area aren't in the logs.
+
 ## Tests
 
 | Symptom | Fix |
