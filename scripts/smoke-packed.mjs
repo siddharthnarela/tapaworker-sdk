@@ -67,6 +67,12 @@ try {
   const demo = join(app, "demo");
   const demoPkgPath = join(demo, "package.json");
   const demoPkg = JSON.parse(readFileSync(demoPkgPath, "utf8"));
+  // The tarballs replace these ranges below, so first check that they would install this release from npm.
+  for (const field of ["dependencies", "devDependencies"]) {
+    for (const [dep, range] of Object.entries(demoPkg[field] ?? {})) {
+      if (tarballs[dep] && range !== `^${expected}`) throw new Error(`the starter project asks for ${dep} ${range}, expected ^${expected}: a new project could not be installed`);
+    }
+  }
   demoPkg.overrides = overrides;
   for (const field of ["dependencies", "devDependencies"]) {
     for (const dep of Object.keys(demoPkg[field] ?? {})) if (tarballs[dep]) demoPkg[field][dep] = `file:${tarballs[dep]}`;

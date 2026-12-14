@@ -5,7 +5,7 @@ import { join, relative, resolve } from "node:path";
 import type { Command } from "commander";
 import { cancel, confirm, intro, isCancel, outro, select, text } from "@clack/prompts";
 import { validateManifestFile } from "@tapaworker/manifest";
-import { localPythonSdk, repoRoot, templatesDir } from "../lib/paths.js";
+import { localPythonSdk, templatesDir } from "../lib/paths.js";
 import { CliError, EXIT, c, interactive, out, printJson, renderIssues, sym, type GlobalOptions } from "../lib/ui.js";
 
 export type ResourceType = "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor";
@@ -124,7 +124,13 @@ function installPython(dir: string, g: GlobalOptions): void {
   const step = (args: string[], what: string, cmd = python) => {
     if (!g.json) out(g, c.dim(`  ${what}`));
     const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8", windowsHide: true });
-    if (r.status !== 0) throw new CliError(`${what} failed: ${(r.stderr || r.stdout || r.error?.message || "").trim().split("\n").slice(-3).join(" ")}`);
+    if (r.status !== 0) {
+      const lines = (r.stderr || r.stdout || r.error?.message || "").trim().split("\n").filter((l) => l.trim() && !l.startsWith("[notice]"));
+      const noSdk = lines.some((l) => /No matching distribution found for tapaworker-/.test(l));
+      throw new CliError(`${what} failed: ${lines.slice(-3).join(" ")}`, {
+        ...(noSdk ? { hint: "pip could not find the TapAworker Python packages. See https://developers.tapaworker.in/docs/quickstart#python-packages" } : {}),
+      });
+    }
   };
   step(["-m", "venv", ".venv"], "Creating .venv");
   const venvPython = process.platform === "win32" ? join(dir, ".venv", "Scripts", "python.exe") : join(dir, ".venv", "bin", "python");
@@ -279,6 +285,7 @@ Examples:
       const next = [
         relDir !== "." ? `cd ${relDir}` : undefined,
         language === "python" && !f.install ? `python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   ${c.dim("# SDK + pytest")}` : undefined,
+        language === "typescript" ? `npm install           ${c.dim("# SDK, types and test helpers")}` : undefined,
         `tapaworker dev        ${c.dim("# playground at http://localhost:4799")}`,
         `tapaworker test       ${c.dim("# standard test report")}`,
         `tapaworker package    ${c.dim("# dist/<id>-<version>.tapaworker.tgz")}`,
@@ -289,6 +296,5 @@ Examples:
       out(g, "");
       out(g, "Next steps:");
       for (const n of next) out(g, `  ${n}`);
-      if (language === "typescript" && repoRoot()) out(g, c.dim("\n  The CLI provides the SDK packages, so `npm install` is optional until they are published."));
     });
 }

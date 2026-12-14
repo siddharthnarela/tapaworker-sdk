@@ -32,6 +32,42 @@ def test_project_mode_reports_missing_files(tmp_path):
     assert paths == {"/runtime/entry", "/actions/0/output_schema"}
 
 
+def test_bundled_skill_files_must_be_in_docs(tmp_path):
+    m = {
+        "schema_version": "1.8",
+        "id": "clinic-helper",
+        "name": "Clinic helper",
+        "description": "Follows up with patients of a dental clinic and offers visits.",
+        "version": "1.0.0",
+        "type": "worker",
+        "author": {"name": "Example Co"},
+        "license": "CC-BY-4.0",
+        "permissions": [],
+        "worker": {
+            "pitch": "Follows up with every patient who asked about a treatment.",
+            "role": {
+                "base": "email_followup_assistant",
+                "title": "clinic follow-up assistant",
+                "duties": ["Follow up with patients", "Offer to book a consultation"],
+            },
+            "skills": [
+                {
+                    "id": "follow_up",
+                    "name": "Follow-up",
+                    "description": "How to follow up after a patient asked about a treatment.",
+                    "instructions": "FOLLOW_UP.md",
+                }
+            ],
+        },
+    }
+    result = validate_manifest(m, project_dir=tmp_path)
+    assert [(e.code, e.path) for e in result.errors] == [("file_not_found", "/worker/skills/0/instructions")]
+    assert "tests_missing" not in {w.code for w in result.warnings}  # content has no code to test
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/FOLLOW_UP.md").write_text("# Follow-up\n")
+    assert validate_manifest(m, project_dir=tmp_path).errors == []
+
+
 def test_path_schema_must_describe_an_object(tmp_path):
     write_project(tmp_path, base_manifest(), "")
     (tmp_path / "schemas").mkdir()

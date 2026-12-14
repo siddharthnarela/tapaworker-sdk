@@ -1,16 +1,22 @@
-# What's coming
+# What's available and what's coming
 
-The registry is open for invited developers ([Publishing](publishing.md)). Here is what exists today and what does not yet.
+What you can use today, and what does not exist yet. TapAworker's registry is open to invited developers ([Publishing](publishing.md)).
 
-| Area | Today | Coming |
+| Area | Available today | Not available yet |
 |---|---|---|
-| **Spec** | Spec 1.1: manifest 1.0/1.1, `tapaworker.invoke/1`, `tapaworker.describe/1`, the platform gateway (`platform-gateway.schema.json`), permissions, error reasons, artifact format, conformance fixtures (invoke, platform, workflow templates), the registry API (`spec/registry-api.yaml`) | Minor additions announced through `spec/VERSION` (see [versioning](../spec/versioning.md)) |
-| **SDKs** | TypeScript and Python SDKs with the same context, local runner, testing packages; conformance against any runner (`customRunnerTarget`) | `tapaworker migrate` for future manifest versions |
-| **CLI** | Build, test and package; `login`, `whoami`, `publish`, `status`, `versions`, `info`, `search`, `deprecate`, `yank`, `requests` | Developer-side `deploy` / `rollback` are not planned: TapAworker deploys, and workspace Owners approve |
-| **Registry** | Invite-only; staff-created, scoped, expiring tokens; checksum-verified uploads; server-side validation in a sandbox; conformance against the deployed function; one reviewer who ticks every permission, no self-approval; KMS-signed approvals checked before every deploy | Self-service developer sign-up and a web portal |
-| **Permissions** | Code resources on Python 3.12 and Node.js 22 with `internet.*`, `knowledge.*`, `crm.*`, `email.send` and `calendar.*` (limits, Owner approval over a limit, safe mode before publishing), `dependencies.resources`, workflows without `when` / `retry`; content-only skills (spec 1.4), policies (spec 1.5) and roles on a base role (spec 1.6) with evals; voices (spec 1.7), ElevenLabs default and Voice Library voices; packaged Workers (spec 1.8) the platform runs before review | `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*`; workflow branches and retries; task-worker base roles; cloned voices |
-| **Distribution** | Published versions are picked automatically or installed by staff; workspace Owners approve one permissions card per resource and its dependencies; deprecate and yank | Release channels inside one registry |
-| **Runtime** | One AWS Lambda per resource version, no internet except through an egress proxy limited to `network.allow`, KMS-encrypted secrets per call, timeouts, concurrency limits, retries only for idempotent actions | More runtimes and memory sizes |
-| **Missing resources** | Requests routed to developers through the CLI, linked to submissions, closing the gap on approval ([flow](missing-resources.md)) | Payouts are not planned |
+| **Packages** | CLI, manifest, security, TypeScript SDK and testing on [npm](https://www.npmjs.com/org/tapaworker) | The Python packages on PyPI ([how to install them now](quickstart.md#python-packages)) |
+| **Code resources** | Tools, integrations, skills with actions, workflows, data connectors and knowledge processors, on Python 3.12 and Node.js 22 | Other runtimes, more than 512 MB of memory |
+| **Content** | [Skills, policies, roles, voices and complete Workers](content.md), without code | Templates in `tapaworker create`; roles for task Workers; cloned voices |
+| **Permissions** | `internet.*`, `knowledge.*`, `crm.*`, `email.send`, `calendar.*`, and calling other resources | `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*` |
+| **Sign-in to other services** | API keys. OAuth with Google, Microsoft, HubSpot, Salesforce and Slack can be published; workspaces can connect each one once TapAworker has switched it on (ask before you build on one) | Other OAuth providers |
+| **Long jobs** | [Background actions](concepts.md#background-actions) up to 5 minutes, where TapAworker's Manager is switched on | Longer jobs |
+| **Workflows** | Steps one after another, calling your actions and other resources | `when` branches and `on_error: retry` |
+| **Deliverables** | [Result types](concepts.md#result-types) you define, where TapAworker's Manager is switched on | |
+| **Review** | Checks in a sandbox, conformance on the deployed function, quality tests with a real model, one reviewer, signed approvals | |
+| **Access** | [Private, shared with a code, or public](teams-and-access.md#who-can-use-a-resource) | Release channels |
+| **Portal** | Tokens, submissions, usage, requests, teams | Sign-up without an invitation, a test workspace, logs of your resource's calls |
+| **Money** | | Paid resources |
 
-The manifest, the invocation protocol and the artifact format are versioned contracts. A resource that passes `tapaworker test` and packages cleanly is what the registry accepts.
+Deploying and rolling back stay with TapAworker: there is no developer `deploy` command.
+
+The manifest, the invocation protocol and the package format are versioned contracts, so what you publish today keeps working. See [versioning](../spec/versioning.md).

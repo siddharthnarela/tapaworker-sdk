@@ -8,6 +8,8 @@ There are three layers of tests. `tapaworker test` runs all of them and writes o
 | Action examples | You, in the manifest (`examples:`) | Example inputs validate. For actions with `side_effects: none`, the outputs match exactly. |
 | Unit tests | You (`tests/`) | Your logic, error handling and upstream edge cases, against fakes |
 
+Skills, policies, roles and Workers without code are tested differently: the platform runs their [quality tests](content.md#quality-tests-evals) with a real Worker before review.
+
 ## `tapaworker test`
 
 ```bash
@@ -17,7 +19,7 @@ tapaworker test --offline       # skip dependency audits (reported as skipped, n
 tapaworker test --report out.json
 ```
 
-The report follows `tapaworker.test-report/1` ([`spec/artifact.md`](../spec/artifact.md)). It has seven sections (Manifest Validation, Action Registration, Input Validation, Output Validation, Permission Validation, Security Checks, Execution Tests), a summary, and a result: `READY_FOR_REVIEW` or `NOT_READY`. The same report goes into your artifact as `test-results.json`, and the registry will require `READY_FOR_REVIEW`.
+The report follows `tapaworker.test-report/1` ([`spec/artifact.md`](../spec/artifact.md)). It has seven sections (Manifest Validation, Action Registration, Input Validation, Output Validation, Permission Validation, Security Checks, Execution Tests), a summary, and a result: `READY_FOR_REVIEW` or `NOT_READY`. The same report goes into your artifact as `test-results.json`, and the registry requires `READY_FOR_REVIEW`.
 
 Python projects can produce the same report from pytest's side with `python -m tapaworker_testing report --run-tests --json report.json`.
 

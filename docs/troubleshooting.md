@@ -6,9 +6,10 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 
 | Symptom | Cause and fix |
 |---|---|
-| `npm error 404 '@tapaworker/...' is not in this registry` | The packages are not published yet. Use a clone of this repository and `npm link` ([quickstart](quickstart.md)). |
-| `pip: No matching distribution found for tapaworker-resource-sdk` | Same cause for Python: `pip install -e <clone>/packages/python-sdk -e <clone>/packages/python-testing`, or `tapaworker create --install` from the clone. |
-| `ModuleNotFoundError: No module named 'tapaworker'` when the CLI runs a Python resource | The CLI uses `.venv/bin/python` in the project, then `venv/`, then `python3`. Create `.venv` and install the SDK there, or set `TAPAWORKER_PYTHON=/path/to/python`. |
+| `npm error notarget No matching version found for @tapaworker/cli@^0.1.0` | Your project was made with CLI 0.4.0, whose TypeScript starters asked for a version that does not exist. In `package.json`, set `@tapaworker/cli` to `^0.4.1` and run `npm install` again. New projects: `npm install --global @tapaworker/cli@latest`. |
+| `No matching distribution found for tapaworker-resource-sdk` (or `tapaworker-testing`) | The Python packages are not on PyPI yet. Build them once and set `PIP_FIND_LINKS`: [Python packages](quickstart.md#python-packages). |
+| `tapaworker-testing is not installed for /some/other/python` | Another virtual environment is active in your shell, and the CLI uses it. Run `deactivate`, or activate the project's `.venv`. |
+| `ModuleNotFoundError: No module named 'tapaworker'` when the CLI runs a Python resource | The CLI uses the active virtual environment, then `.venv/bin/python` in the project, then `venv/`, then `python3`. Create `.venv` and install the SDK there, or set `TAPAWORKER_PYTHON=/path/to/python`. |
 | `No module named pip` during `tapaworker build` / `package` (Python) | Vendoring needs pip in that interpreter. Use `python -m venv .venv` (which includes pip), or run `python -m ensurepip`. |
 | `TypeScript entries need a build` | The TypeScript runner needs the bundle the CLI makes. Run through `tapaworker dev` / `test`, not by starting the runner by hand. |
 
@@ -23,8 +24,10 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `side_effects_understated` | For example, `internet.write` implies `side_effects: external`. Raise the action's `side_effects`. |
 | `approval_required` | An action with `risk: high` must set `requires_approval: true`. |
 | `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
-| `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root. |
-| `unsupported_schema_version` | Use `schema_version: "1.0"`, as a string in quotes. |
+| `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root; a Worker's bundled skills are in `docs/`. |
+| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.8"`, as a string in quotes. |
+| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, and the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`. |
+| `evals_missing` (warning) | A skill, policy, role or Worker without code needs at least 3 [quality tests](content.md#quality-tests-evals) to be published. |
 
 ## Invocation errors (in `dev`, tests or the report)
 

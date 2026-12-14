@@ -48,6 +48,23 @@ export function starterDependencyFiles() {
   return out;
 }
 
+/** Files that tell people which release to use: the action's tag and CLI version in workflows, and the Python packages'
+ *  git tag in the docs. bump-python.mjs moves them, check-versions.mjs checks them. */
+export const RELEASE_REF_FILES = [
+  "docs/quickstart.md",
+  "actions/resource-action/README.md",
+  "repo-templates/_overlay/typescript/.github/workflows/tapaworker.yml",
+  "repo-templates/_overlay/python/.github/workflows/tapaworker.yml",
+  "repo-templates/typescript/.github/workflows/tapaworker.yml",
+  "repo-templates/python/.github/workflows/tapaworker.yml",
+];
+/** Each pattern captures (before)(version): resource-action@vX, cli-version: "X", tapaworker-sdk@vX#subdirectory. */
+export const RELEASE_REFS = [
+  /(resource-action@v)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g,
+  /(cli-version: ")(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g,
+  /(tapaworker-sdk@v)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g,
+];
+
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
 
 /** npm "1.2.3-rc.1" -> PEP 440 "1.2.3rc1"; plain versions are unchanged. */

@@ -28,7 +28,7 @@ Each gap has a status:
 
 ## 3. The gap becomes a resource request
 
-Someone with the `gaps.manage` permission opens the gap and assigns it. That turns it into a resource request, which goes to an internal engineer or, as the developer program opens, to a partner. The detail view shows exactly what to build: the builder's description, the suggested type, the example duties, and the client requests that are waiting.
+Someone with the `gaps.manage` permission opens the gap and assigns it. That turns it into a resource request, which goes to a TapAworker engineer or to developers. The detail view shows exactly what to build: the builder's description, the suggested type, the example duties, and the client requests that are waiting.
 
 Before you write code, turn the gap into a manifest sketch:
 
@@ -38,6 +38,7 @@ Before you write code, turn the gap into a manifest sketch:
 | "look up today's exchange rate" | `type: tool`, action `convert`, `internet.read`, `network.allow: [api.frankfurter.app]` |
 | "never promise refunds" | `type: policy` (spec 1.5): a `summary` plus rules that block or need approval, 3 evals |
 | "how to handle a refund request" | `type: skill`, content-only `SKILL.md`, no runtime, 3 evals |
+| "a Worker that does clinic follow-up from start to finish" | `type: worker` (spec 1.8): a role with the skills and policies it needs, 3 evals |
 | "no role template for clinic follow-up" | `type: role` (spec 1.6) on a base role: title, duties, added skills / policies, 3 evals |
 
 Pick the narrowest permissions and the exact hosts. Ask for `requires_approval: true` on anything that writes or acts in the outside world with high risk.
@@ -56,18 +57,18 @@ See the [quickstart](quickstart.md) and the [SDK guides](sdk-typescript.md) for 
 
 ## 5. Fill the gap
 
-Today, staff add the new resource to Silo and enter it in the gap's **Filled by** field as `id@version`, for example `zoho-deals@1.0.0`. Then they press **Recheck**, which rebuilds every client request and Lab build that reported the gap:
+When a resource that answers a request is approved, it is entered in the gap's **Filled by** field as `id@version`, for example `zoho-deals@1.0.0` (staff can also enter one by hand). **Recheck** then rebuilds every client request and Lab build that reported the gap:
 
 - If no rebuild reports the gap any more, it resolves itself, and the blocked client requests move on to staffing.
 - If some still report it, the gap stays open, and the detail view shows which requests still see it and why. Usually the new resource covers only part of the duty, so the next version needs another action.
 
 ## 6. Requests for developers
 
-Staff can turn a gap into a **resource request** in Admin (**Turn into request**): a specification, acceptance criteria and a suggested resource type. Invited developers then see it in the CLI:
+Staff can turn a gap into a **resource request** in Admin (**Turn into request**): a specification, acceptance criteria and a suggested resource type. Developers then see it in the CLI and in the portal under **Requests**, where they can also watch a request someone else claimed:
 
 1. `tapaworker requests list` and `tapaworker requests show <req_id>` show open requests.
 2. `tapaworker requests claim <req_id>` reserves it for 14 days (`release` gives it back).
 3. `tapaworker publish --request <req_id> --wait` links the submission to the request (status `submitted`).
-4. The registry validates it, and a reviewer approves it. Approval closes the request and fills the gap with `id@version`, the same as a staff fill in step 5.
+4. The registry validates it, and a reviewer approves it. A resource that answers a request starts public, so the customer who needed it can use it. Approval closes the request and fills the gap with `id@version`, the same as a staff fill in step 5.
 
 See [Publishing](publishing.md) for the whole flow.

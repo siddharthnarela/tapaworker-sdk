@@ -2,27 +2,31 @@
 
 The registry takes a packaged resource (`dist/<id>-<version>.tapaworker.tgz`), re-runs every check in a sandbox,
 deploys it as an isolated function, runs the platform conformance suite against that function, and queues it for a
-TapAworker reviewer. Once approved and published, workspaces can install it.
+TapAworker reviewer. Once it is approved and published, the workspaces you open it to can use it.
 
 ## Before you start
 
-- **A developer token.** The registry is invite-only. TapAworker staff invite you and create a token (`twp_…`)
-  with the scopes you need: `registry:read`, `registry:publish`, `registry:yank`, `requests:claim`. It is shown
-  once and expires after 90 days by default.
-- **CLI 0.3.0 or later** for platform permissions and dependencies: `npm install --global @tapaworker/cli@latest`.
-- **What this release accepts.** Code resources on **Python 3.12** or **Node.js 22**, using the permissions
-  `internet.read`, `internet.write` (with `network.allow`), `knowledge.read`, `knowledge.write`, `crm.read`,
-  `crm.write`, `email.send`, `calendar.read` and `calendar.write`, and other published resources in
-  `dependencies.resources`. `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*` and `workspace.*`
-  are refused with `permission_not_supported_yet` for now. Content-only skills (spec 1.4), policies (spec 1.5) and roles
-  (spec 1.6) need no runtime but at least 3 `evals`, which the platform runs before review (`evals_required`); a skill's
-  `SKILL.md` needs the five platform sections (`skill_sections_missing`). Voices (spec 1.7) need no evals: the platform
-  checks the voice with ElevenLabs (default and Voice Library voices only, no clones) and reads its samples aloud.
-  A packaged Worker (spec 1.8) bundles a role with up to 5 skills, 5 policies and a voice; it is reviewed as one, and
-  each bundled skill's `docs/` file needs the five sections too. Workflows may not use `when` or
-  `on_error: retry` (`workflow_branch_not_supported`, `workflow_retry_not_supported`). Each action becomes a platform
-  tool named `<id with - as _>__<action>`, which must fit in 64 characters. `tapaworker publish` checks all of this
-  locally before uploading (and warns about `when` / `retry`).
+- **A developer account and a token.** Accounts are by invitation for now. Sign in to the [developer portal](https://developers.tapaworker.in) and make a token (`twp_…`) under **CLI tokens** ([scopes and limits](teams-and-access.md#cli-tokens)).
+- **The current CLI**: `npm install --global @tapaworker/cli@latest` (0.4.1 or later).
+
+### What the registry accepts
+
+| Type | Needs | Not accepted yet |
+|---|---|---|
+| Code: `tool`, `integration`, `workflow`, `data_connector`, `knowledge_processor`, `skill` with actions | **Python 3.12** or **Node.js 22** | Workflow steps with `when` or `on_error: retry` |
+| `skill` without code (spec 1.4) | At least 3 quality tests; `SKILL.md` with the five sections | |
+| `policy` (spec 1.5) | At least 3 quality tests; rules that only restrict | |
+| `role` (spec 1.6) | At least 3 quality tests; a supported base role | Roles for task Workers |
+| `voice` (spec 1.7) | An ElevenLabs default or Voice Library voice | Cloned voices |
+| `worker` (spec 1.8) | At least 3 quality tests; up to 5 skills, 5 policies and a voice | |
+
+The content types are explained in [Skills, policies, roles, voices and Workers](content.md).
+
+**Permissions** for code: `internet.read`, `internet.write` (with `network.allow`), `knowledge.read`, `knowledge.write`, `crm.read`, `crm.write`, `email.send`, `calendar.read` and `calendar.write`, plus other published resources in `dependencies.resources`. `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*` and `workspace.*` are refused with `permission_not_supported_yet`.
+
+**Names**: each action becomes a platform tool named `<id with - as _>__<action>`, which must fit in 64 characters.
+
+`tapaworker publish` checks all of this locally before it uploads anything.
 
 ## 1. Log in
 
@@ -35,10 +39,10 @@ The CLI checks the token with the registry before storing it in the OS keychain 
 keychain exists). Tokens are never printed. In CI, set `TAPAWORKER_TOKEN` or pipe the token to
 `tapaworker login --token-stdin`.
 
-Two registries exist. The `default` profile is production (`https://api.tapaworker.in/registry`); the built-in
-`staging` profile is `https://staging-api.tapaworker.in/registry`. Use `--profile staging` on any command, or make it
-the default with `tapaworker configure --profile staging --use`. They have separate catalogues: publish to staging
-first, try it, then publish the same artifact to production.
+The `default` profile is the production registry (`https://api.tapaworker.in/registry`), and tokens from the portal
+work there. Publishing to it is safe: a version reaches customers only after it is approved and published, and only
+the customers you open it to. TapAworker also runs a separate staging registry with its own catalogue and its own
+tokens (`--profile staging`); ask your TapAworker contact if you need to use it.
 
 ## 2. Package and publish
 
@@ -75,13 +79,19 @@ tapaworker versions weather-tool
 |---|---|
 | `validating` | The registry is re-running the checks and the conformance suite |
 | `validation_failed` | `status` lists the failed checks. Fix them, package, publish again (the same version number is allowed after a validation failure) |
-| `in_review` | Waiting for a reviewer. Your own test results are shown to them, labelled as developer-reported. The reviewer must tick every permission you request (and sees your dependencies) before approving |
+| `in_review` | Waiting for a reviewer. Your own test results are shown to them, labelled as developer-reported. The reviewer must tick every permission you request (and sees your dependencies) before approving. For content, the reviewer runs your [quality tests or voice checks](content.md#quality-tests-evals); they must pass |
 | `changes_requested` | The reviewer's notes are in `status`. Publish a new version |
 | `approved` | Signed and deployed, and usable in TapAworker's own workspaces for trials, in **safe mode** (below) |
-| `published` | Installable by every workspace. Each workspace Owner approves its permissions and domains first |
+| `published` | Ready for the workspaces you open the resource to (next section). For code, each workspace Owner approves its permissions and domains first |
 | `deprecated` / `yanked` | See below |
 
 The full state machine is in [`spec/lifecycle.md`](../spec/lifecycle.md).
+
+### Open it to customers
+
+A new resource is **private**, also after it is published (a resource that answers a request starts public). In the
+portal, under **My resources**, choose **Shared** to let in single customers with a code, or **Public** for every
+workspace. See [Who can use a resource](teams-and-access.md#who-can-use-a-resource).
 
 ## 4. Versions are immutable
 
@@ -156,8 +166,9 @@ tapaworker requests release req_7f2a        # give it back if you cannot finish
 
 ## How your code runs on the platform
 
-- One isolated AWS Lambda function per resource version (512 MB, 30 s by default; the manifest may ask for less),
-  with at most 10 concurrent invocations. Input and output are limited to 1 MB each.
+- Content has no code, so this section is about code resources.
+- One isolated AWS Lambda function per resource version (up to 512 MB and 30 s; a
+  [background action](concepts.md#background-actions) may take up to 300 s), with at most 10 concurrent invocations. Input and output are limited to 1 MB each.
 - **No direct internet and no DNS.** Outbound HTTPS goes through the platform's egress proxy, which allows only the
   hosts in your `network.allow`, only on port 443, and never internal or cloud-metadata addresses. `ctx.fetch` in
   both SDKs uses the proxy automatically; another HTTP client works only if it honours `HTTPS_PROXY`.
@@ -177,11 +188,15 @@ The CLI prints the registry's error code and a hint. The most common:
 
 | Code | Fix |
 |---|---|
-| `unauthorized` | The token is wrong, expired or revoked: ask staff for a new one, then `tapaworker login --token` |
-| `forbidden` | The token lacks the scope, or you do not own the resource |
+| `unauthorized` | The token is wrong, expired or revoked: make a new one in the portal, then `tapaworker login --token` |
+| `forbidden` | The token lacks the scope, or the resource belongs to another account: tokens belong to the [team](teams-and-access.md#teams) they were made in |
 | `version_exists` | Bump the version |
 | `id_taken` | Someone else (or a built-in resource) owns the id: choose another |
-| `permission_not_supported_yet` | The permission is not mediated by the platform yet (`files.*`, `sheets.*`, ...): see "What this release accepts" |
+| `permission_not_supported_yet` | The platform does not support the permission yet (`files.*`, `sheets.*`, ...): see [What the registry accepts](#what-the-registry-accepts) |
+| `evals_required` | A skill, policy, role or Worker without code needs at least 3 `evals` |
+| `skill_sections_missing` | The skill's Markdown lacks one of the five headings, or a Worker's bundled skill file is missing from `docs/` |
+| `content_unsafe` | The text tells a Worker to ignore its rules, reveal its instructions, pass as a human, collect passwords or card numbers, or skip approvals: remove it |
+| `visibility_in_use` | Another developer's published resource depends on yours, so it has to stay public |
 | `workflow_branch_not_supported` / `workflow_retry_not_supported` | Remove `when` / `on_error: retry` from the workflow's steps |
 | `dependency_invalid` / `undeclared_dependency` | A dependency is unpublished, yourself, part of a cycle or too deep, or a step uses one that is not declared |
 | `rate_limited` | 60 requests a minute per token, 20 uploads a day: wait |

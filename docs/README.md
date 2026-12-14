@@ -1,12 +1,15 @@
 # TapAworker developer documentation
 
-Build **resources** (tools, integrations, AI skills, workflows, data connectors and knowledge processors) that TapAworker Workers use. You can write them in TypeScript or Python, and one CLI, `tapaworker`, covers both.
+Build what TapAworker **Workers** use: tools, integrations, workflows, data connectors and knowledge processors in TypeScript or Python, and skills, policies, roles, voices and complete Workers without code. One CLI, `tapaworker`, covers all of them.
+
+These pages describe **SDK and CLI 0.4.1** and specification 1.8.
 
 ## Start here
 
 1. [Quickstart](quickstart.md): install the CLI, create a resource in each language, test it, package it
 2. [Concepts](concepts.md): resources, actions, permissions, the network allowlist, platform capabilities (CRM, email, calendar, knowledge, other resources), configuration and secrets, workspaces, departments and Workers, lifecycle, versioning
-3. [Examples](../examples/): five complete, tested resources
+3. [Skills, policies, roles, voices and Workers](content.md): what you can publish without code, with examples to copy
+4. [Examples](../examples/): five complete, tested code resources
 
 ## Guides
 
@@ -19,9 +22,10 @@ Build **resources** (tools, integrations, AI skills, workflows, data connectors 
 | [Packaging](packaging.md) | The `.tapaworker.tgz` artifact, reproducible builds, verification |
 | [Troubleshooting](troubleshooting.md) | Error codes and fixes |
 | [CLI reference](cli-reference.md) | Every command and option |
-| [Publishing](publishing.md) | Log in, publish, follow review, deprecate and yank; dependencies, signing, limits and safe mode; how your code runs on the platform |
+| [Publishing](publishing.md) | Log in, publish, follow review, open it to customers, deprecate and yank; dependencies, signing, limits and safe mode; how your code runs on the platform |
+| [Portal, teams and access](teams-and-access.md) | The developer portal, CLI tokens, working as a team, and private, shared and public resources |
 | [From a missing resource to a published one](missing-resources.md) | How a gap in TapAworker Admin becomes a resource request, and how it gets filled |
-| [What's coming](whats-coming.md) | What the registry and runtime support today, and what comes next |
+| [What's available and what's coming](whats-coming.md) | What works today, and what does not exist yet |
 
 ## Reference
 

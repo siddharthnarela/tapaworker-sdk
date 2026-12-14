@@ -1,5 +1,18 @@
 # @tapaworker/cli
 
+## 0.4.1
+
+### Patch Changes
+
+- `tapaworker create`: new TypeScript projects install again (they asked for a `@tapaworker/cli` version that was never
+  published). `tapaworker package` now includes the instructions of the skills bundled in a packaged Worker, so such a
+  Worker can be published. `tapaworker create --install` shows pip's real error.
+- Updated dependencies
+  - @tapaworker/manifest@0.4.1
+  - @tapaworker/resource-sdk@0.4.1
+  - @tapaworker/testing@0.4.1
+  - @tapaworker/security@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes

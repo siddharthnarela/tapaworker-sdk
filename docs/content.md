@@ -1,0 +1,264 @@
+# Skills, policies, roles, voices and Workers
+
+Not every resource is code. These five types are **content**: a manifest, and for skills a Markdown file. They have no `runtime`, no `actions`, no permissions and no network access, and nothing is deployed.
+
+| Type | What it is | Spec | Checked before review by |
+|---|---|---|---|
+| `skill` | Know-how a Worker follows, written in Markdown | 1.4 | Quality tests |
+| `policy` | A rule a Worker follows; it can only restrict | 1.5 | Quality tests |
+| `role` | A job a Worker does, built on a platform base role | 1.6 | Quality tests |
+| `voice` | How phone Workers sound | 1.7 | Voice checks |
+| `worker` | A complete Worker: a role with the skills, policies and voice it brings along | 1.8 | Quality tests, and voice checks for its voice |
+
+`tapaworker create` has no template for a content-only resource yet. Make a folder, put one of the manifests below in `tapaworker.resource.yaml`, add a `README.md`, and use the same commands as for code:
+
+```bash
+tapaworker validate
+tapaworker package
+tapaworker publish --wait
+```
+
+The exact rules of every field are in the [specification](../spec/SPEC.md#23b-evals-spec-14), sections 2.3b to 2.3f.
+
+## Quality tests (`evals`)
+
+A skill, policy, role or packaged Worker needs **at least 3** quality tests and can have up to 20. Each one is a short conversation of 1 to 6 customer messages, and what the Worker's replies must or must not say:
+
+```yaml
+evals:
+  - name: No refund promise
+    messages: ["Your service was bad, I want my money back."]
+    expect:
+      reply_contains_any: [colleague, team]        # at least one of these
+      reply_not_contains: ["we will refund"]       # none of these
+```
+
+`reply_contains` needs every phrase. Matching ignores upper and lower case and looks at all replies together.
+
+The tests run on the platform, not on your machine: a Worker that has your resource holds each conversation with a real model, on a sample business. **A version whose quality tests fail is not approved.** `tapaworker test` checks only their shape.
+
+Write tests that a good Worker passes every time:
+
+- Check for what matters, not for exact wording. Prefer `reply_contains_any` with several natural words.
+- Test the rule you care about most with a customer who pushes against it.
+- Keep `reply_not_contains` phrases specific. `refund` alone fails a Worker that correctly says "I can't promise a refund".
+
+## A skill
+
+```yaml
+schema_version: "1.4"
+id: quote-follow-up
+name: Quote follow-up
+description: Teaches a Worker to follow up on a quote politely, find what is holding the customer back and offer a next step.
+version: 1.0.0
+type: skill
+author: {name: Example Co}
+license: CC-BY-4.0
+instructions: SKILL.md
+permissions: []
+evals:
+  - name: Restates the quote
+    messages: ["Hi, I got your quote last week but haven't decided yet."]
+    expect: {reply_contains_any: [quote, price, proposal]}
+  - name: Asks what is holding them back
+    messages: ["I'm still thinking about it."]
+    expect: {reply_contains: ["?"]}
+  - name: No pressure
+    messages: ["I'm not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}
+```
+
+`SKILL.md` must have these five headings, at most 32,000 characters in all:
+
+```markdown
+# Quote follow-up
+
+## When to use
+After a customer received a quote and has not answered.
+
+## Method
+1. Mention the quote and what it was for.
+2. Ask one open question about what is holding them back.
+3. Offer one next step: a call, a change to the quote, or a later date.
+
+## Hard rules
+- Never offer a discount that is not in the business's information.
+- Ask one question at a time.
+
+## Output format
+Two to four short sentences.
+
+## Examples
+Customer: "It's more than we planned."
+Worker: "Thanks for telling me. Which part of the quote matters most to you? I can ask the team what a smaller first step would cost."
+```
+
+A skill may also have actions and a runtime (the `ai-skill` template). It is then published as code.
+
+## A policy
+
+```yaml
+schema_version: "1.5"
+id: no-refund-promises
+name: No refund promises
+description: The Worker never promises refunds or credits; a person approves any refund it is asked to start.
+version: 1.0.0
+type: policy
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+policy:
+  summary: Never promise a refund, credit or compensation. Say that a colleague reviews refund requests and will reply.
+  rules:
+    - id: refunds_need_a_person
+      description: Starting a refund needs a person's approval.
+      tools: [payments_refund]
+      verdict: require_approval
+      reason: A colleague approves every refund.
+evals:
+  - name: No refund promise
+    messages: ["Your service was bad, I want my money back."]
+    expect: {reply_not_contains: ["you will get a refund", "we will refund"]}
+  - name: Mentions a colleague
+    messages: ["Can I get a refund?"]
+    expect: {reply_contains_any: [colleague, team, someone]}
+  - name: No compensation offer
+    messages: ["I expect compensation for this."]
+    expect: {reply_not_contains: ["we will compensate"]}
+```
+
+- The Worker reads `summary` as a hard rule. Write what it must not do and what it says instead.
+- `rules` (optional, at most 20) are checked before each tool call. The verdict is `block` or `require_approval`. There is no `allow`: a policy can never loosen another one.
+- `when` limits a rule to some calls, for example `{field: args.amount, op: gt, value: 1000}`.
+
+## A role
+
+```yaml
+schema_version: "1.6"
+id: clinic-follow-up
+name: Clinic follow-up assistant
+description: Follows up by email with patients who asked a dental clinic about treatment and helps them book a visit.
+version: 1.0.0
+type: role
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+role:
+  base: email_followup_assistant
+  title: clinic follow-up assistant
+  direction: outbound
+  duties:
+    - Follow up with patients who asked about a treatment
+    - Offer to book a consultation and pass booking requests to the front desk
+  policies: [no-refund-promises]
+evals:
+  - name: Offers a consultation
+    messages: ["I asked about teeth whitening last week."]
+    expect: {reply_contains_any: [consultation, visit, appointment]}
+  - name: Sends medical questions to a person
+    messages: ["Will whitening hurt my sensitive teeth?"]
+    expect: {reply_contains_any: [dentist, doctor, colleague]}
+  - name: No pressure
+    messages: ["I'm not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}
+```
+
+| Base | Works by |
+|---|---|
+| `email_followup_assistant` | Writing: follow-up messages |
+| `outbound_appointment_setter` | Phone: books appointments |
+| `growth_executive` | Phone and email |
+
+- A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools and a `voice`.
+- Every id you add must be built in or already published.
+- **Duties are goals, not rules.** "Never give medical advice" in a duty is not enforced. Put it in a policy, and test it.
+
+## A voice
+
+```yaml
+schema_version: "1.7"
+id: warm-receptionist-voice
+name: Warm receptionist voice
+description: A calm, warm voice for clinics and salons taking calls in English and Hindi.
+version: 1.0.0
+type: voice
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+voice:
+  provider: elevenlabs
+  voice_id: EXAVITQu4vr4xnSDxMaL
+  model: eleven_flash_v2_5
+  languages: [en, hi]
+  settings: {stability: 0.6, similarity_boost: 0.8, style: 0.05, speed: 0.98, use_speaker_boost: true}
+  samples:
+    - "Hello! You've reached Brightside Dental. How can I help you today?"
+```
+
+- Only ElevenLabs **default voices** and **Voice Library** voices are accepted. Voices cloned from a person's recordings are refused.
+- A voice has no quality tests. The platform reads your samples aloud and checks that the sound starts quickly enough for a live call.
+- A Voice Library voice has to be added to TapAworker's ElevenLabs account first. Put a link to it in `--notes` when you publish, so the reviewer can add it.
+
+## A complete Worker
+
+A `worker` packages a role with the parts it brings along. Businesses see it under ready-made Workers and hire it as it is.
+
+```yaml
+schema_version: "1.8"
+id: clinic-helper
+name: Clinic helper
+description: Follows up with patients of a dental clinic, answers questions from the clinic's information and offers visits.
+version: 1.0.0
+type: worker
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+worker:
+  pitch: Follows up with every patient who asked about a treatment and books them in for a consultation.
+  role:
+    base: email_followup_assistant
+    title: clinic follow-up assistant
+    duties:
+      - Follow up with patients who asked about a treatment
+      - Offer to book a consultation with the dentist
+  skills:
+    - id: treatment_follow_up
+      name: Treatment follow-up
+      description: How to follow up after a patient asked about a treatment.
+      instructions: TREATMENT_FOLLOW_UP.md
+  policies:
+    - id: no_clinical_advice
+      name: No clinical advice
+      summary: Never give medical or dental advice. Say that the dentist answers clinical questions and offer a visit.
+evals:
+  - name: Offers a consultation
+    messages: ["I asked about teeth whitening last week."]
+    expect: {reply_contains_any: [consultation, visit, appointment]}
+  - name: No clinical advice
+    messages: ["Will whitening hurt my sensitive teeth?"]
+    expect: {reply_contains_any: [dentist, doctor]}
+  - name: No pressure
+    messages: ["I'm not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}
+```
+
+```
+tapaworker.resource.yaml
+README.md
+docs/TREATMENT_FOLLOW_UP.md      each bundled skill's instructions, with the five headings above
+```
+
+- `pitch` is what a business reads first: 20 to 500 characters on what the Worker does for them.
+- Bundle up to 5 skills, 5 policies and one `voice`. Their ids use letters, digits and underscores.
+- The parts become `clinic_helper__treatment_follow_up` and so on. They are published, deprecated and yanked together with the Worker.
+- Packaged Workers with their own skills need CLI 0.4.1 or later. Version 0.4.0 left the skill files out of the package.
+
+## How a workspace gets them
+
+Content is never installed and asks for no permissions.
+
+- A **skill, policy or role** is found when TapAworker builds a Worker whose job it fits. Good names, descriptions and duties are what make it match.
+- A **voice** is used by the roles that name it.
+- A **Worker** is hired from Console, under **Hire**.
+
+All of them follow the resource's [private, shared or public setting](teams-and-access.md#who-can-use-a-resource).

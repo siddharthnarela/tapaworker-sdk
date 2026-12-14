@@ -27,7 +27,8 @@ npm install --global @tapaworker/cli      # or: npx @tapaworker/cli <command>
 
 | Variable | Used for |
 |---|---|
-| `TAPAWORKER_PYTHON` | Python interpreter for Python resources. Default: the project's `.venv`, then `venv`, then `python3`. |
+| `TAPAWORKER_PYTHON` | Python interpreter for Python resources. Default: the virtual environment that is active in your shell, then the project's `.venv`, then `venv`, then `python3`. |
+| `PIP_FIND_LINKS` | pip's own setting: the folder with the TapAworker wheels, until the [Python packages](quickstart.md#python-packages) are on PyPI |
 | `TAPAWORKER_LIVE=1` | Run tests marked `tapaworker_live` (pytest), which make real HTTP requests to `network.allow` hosts |
 | `TAPAWORKER_CREDENTIALS_PASSPHRASE` | Encrypts the token file when no OS keychain is available |
 | `NO_COLOR` | Disable colours |
@@ -43,13 +44,13 @@ Create a project from a template. Without options it asks interactively.
 | Option | Meaning |
 |---|---|
 | `-l, --language <typescript\|python>` | Language |
-| `-t, --type <type>` | `tool`, `integration`, `skill`, `workflow`, `data_connector` or `knowledge_processor` (picks a default template) |
+| `-t, --type <type>` | `tool`, `integration`, `skill`, `workflow`, `data_connector` or `knowledge_processor` (picks a default template). For a policy, role, voice, Worker or skill without code, copy a manifest from [this page](content.md). |
 | `--template <id>` | Template id; `--list` shows them all |
 | `-n, --name <name>` | Human-readable name; the id is derived from it |
 | `--id <id>` | Resource id (kebab-case) |
 | `-d, --dir <dir>` | Target directory (same as `[dir]`) |
 | `--author <name>` | Author (default: `git config user.name`) |
-| `--install` | Python: create `.venv` and install the SDK, dependencies and pytest |
+| `--install` | Python: create `.venv` and install the SDK, dependencies and pytest ([Python packages](quickstart.md#python-packages)) |
 | `-f, --force` | Write into a non-empty directory |
 | `--list` | List templates |
 

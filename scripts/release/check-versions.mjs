@@ -1,7 +1,7 @@
 // Fail unless every published package carries the version in the tag. Used by release.yml before publishing.
 // Usage: node scripts/release/check-versions.mjs v0.2.0     (or GITHUB_REF_NAME=v0.2.0)
 import { readFileSync } from "node:fs";
-import { ROOT, npmPackages, pythonPackages, starterDependencyFiles, toPep440, SEMVER } from "./versions.mjs";
+import { RELEASE_REFS, RELEASE_REF_FILES, ROOT, npmPackages, pythonPackages, starterDependencyFiles, toPep440, SEMVER } from "./versions.mjs";
 import { join } from "node:path";
 
 const tag = process.argv[2] ?? process.env.GITHUB_REF_NAME ?? "";
@@ -18,11 +18,12 @@ for (const p of pythonPackages()) if (p.version !== pep) problems.push(`${p.name
 const action = readFileSync(new URL("../../actions/resource-action/action.yml", import.meta.url), "utf8");
 const cliDefault = /cli-version:[\s\S]*?default:\s*"([^"]+)"/.exec(action)?.[1];
 if (cliDefault !== version) problems.push(`actions/resource-action/action.yml cli-version default is ${cliDefault}, expected ${version}`);
-// Starter projects must install this release (0.3.x templates could not install 0.4.0: found before v0.4.0).
+// Starter projects must install this release. The CLI counts too: 0.4.0's TypeScript starters asked for
+// @tapaworker/cli ^0.1.0, which was never published, so `npm install` failed in every new project.
 const [maj, min] = pep.split(".").map(Number);
 for (const f of starterDependencyFiles()) {
   const text = readFileSync(join(ROOT, f), "utf8");
-  for (const m of text.matchAll(/"@tapaworker\/(?:resource-sdk|testing)"\s*:\s*"([^"]+)"/g)) {
+  for (const m of text.matchAll(/"@tapaworker\/(?:resource-sdk|testing|cli)"\s*:\s*"([^"]+)"/g)) {
     if (m[1] !== `^${version}`) problems.push(`${f} asks for ${m[0]}, expected ^${version}`);
   }
   for (const m of text.matchAll(/tapaworker-(?:resource-sdk|testing)([<>=~!][^"\n]*)/g)) {
@@ -31,6 +32,10 @@ for (const f of starterDependencyFiles()) {
     const ok = lo && hi && lo.startsWith(`${maj}.${min}`) && hi === (maj === 0 ? `${maj}.${min + 1}` : `${maj + 1}`);
     if (!ok) problems.push(`${f} asks for ${m[0]}, which does not install ${pep}`);
   }
+}
+for (const f of RELEASE_REF_FILES) {
+  const text = readFileSync(join(ROOT, f), "utf8");
+  for (const re of RELEASE_REFS) for (const m of text.matchAll(re)) if (m[2] !== version) problems.push(`${f} names ${m[0]}, expected ${version}`);
 }
 if (problems.length) {
   console.error(`Version mismatch for ${tag}:\n  ${problems.join("\n  ")}\nRun \`npx changeset version\` and \`node scripts/release/bump-python.mjs\`, commit, then tag again.`);

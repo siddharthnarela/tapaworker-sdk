@@ -3,7 +3,7 @@
 // With no argument it uses the version of the npm packages, so after `npx changeset version` you can run it bare.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, PYTHON_PACKAGES, npmPackages, starterDependencyFiles, toPep440, SEMVER } from "./versions.mjs";
+import { ROOT, PYTHON_PACKAGES, RELEASE_REFS, RELEASE_REF_FILES, npmPackages, starterDependencyFiles, toPep440, SEMVER } from "./versions.mjs";
 
 const arg = process.argv[2] ?? npmPackages()[0]?.version;
 if (!arg || !SEMVER.test(arg)) {
@@ -36,9 +36,11 @@ for (const p of PYTHON_PACKAGES) {
 // ^version for the npm ones (check-versions.mjs enforces it).
 for (const f of starterDependencyFiles()) {
   edit(f, (t) => f.endsWith("package.json")
-    ? t.replace(/("@tapaworker\/(?:resource-sdk|testing)"\s*:\s*")[^"]+(")/g, `$1^${arg}$2`)
+    ? t.replace(/("@tapaworker\/(?:resource-sdk|testing|cli)"\s*:\s*")[^"]+(")/g, `$1^${arg}$2`)
     : t.replace(/(tapaworker-(?:resource-sdk|testing))\s*[<>=~!][^"\n]*/g, `$1${range}`));
 }
 // The resource action's default CLI version moves with every release (check-versions.mjs enforces it).
 edit("actions/resource-action/action.yml", (t) => t.replace(/(cli-version:[\s\S]*?default:\s*")[^"]+(")/, `$1${arg}$2`));
+// Workflows and docs name the release's tag.
+for (const f of RELEASE_REF_FILES) edit(f, (t) => RELEASE_REFS.reduce((s, re) => s.replace(re, `$1${arg}`), t));
 console.log(`Python packages and the resource action set to ${pep}`);
