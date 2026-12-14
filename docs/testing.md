@@ -137,7 +137,7 @@ Open **Test area** in the [developer portal](https://developers.tapaworker.in/te
 | You published | You can | From |
 |---|---|---|
 | A skill, policy, role or Worker | Chat with a test Worker that has it, and see which tools it used and which rules stopped it | When the automated checks have passed (`in_review`) |
-| A tool or other code | Run one action with your own input and keys, and see exactly what it answers | When a reviewer has approved the version (`approved`). Until then, use `tapaworker test` |
+| A tool or other code | Run one action with your own input and keys, and see exactly what it answers and what it logged | When a reviewer has approved the version (`approved`). Until then, use `tapaworker test` |
 | A voice | Hear it read a sentence | When the automated checks have passed (`in_review`) |
 
 What to know about a code run:

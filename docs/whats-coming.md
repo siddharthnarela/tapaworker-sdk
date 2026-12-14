@@ -14,7 +14,7 @@ What you can use today, and what does not exist yet. TapAworker's registry is op
 | **Deliverables** | [Result types](concepts.md#result-types) you define, where TapAworker's Manager is switched on | |
 | **Review** | Checks in a sandbox, conformance on the deployed function, quality tests with a real model, one reviewer, signed approvals | |
 | **Access** | [Private, shared with a code, or public](teams-and-access.md#who-can-use-a-resource) | Release channels |
-| **Portal** | Tokens, submissions, usage, requests, teams, a [test area](testing.md#try-it-in-the-portal) | Sign-up without an invitation, logs of your resource's calls |
+| **Portal** | Starter files, submissions, a [test area](testing.md#try-it-in-the-portal), usage, [logs](troubleshooting.md#when-it-fails-for-a-customer), requests, teams, tokens | Sign-up without an invitation |
 | **Money** | | Paid resources |
 
 Deploying and rolling back stay with TapAworker: there is no developer `deploy` command.
