@@ -9,7 +9,7 @@ Developer accounts are by invitation for now. TapAworker sends the invite to you
 | Page | What you do there |
 |---|---|
 | Overview | See what is in review and what needs you |
-| Submissions | Follow a version through checks and review, and read the reviewer's notes |
+| Submissions | Follow a version through checks and review, see its quality tests with the conversations, and read the reviewer's notes |
 | My resources | See versions, how many workspaces use them, calls and errors, and choose who can use each resource |
 | Requests | Find and claim [capabilities TapAworker needs](missing-resources.md) |
 | Team | Invite people and switch between teams |
