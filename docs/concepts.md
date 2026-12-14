@@ -24,6 +24,12 @@ A **resource** is a capability that Workers use. You build it with this SDK, and
 | `workflow` | Steps over this resource's actions and other resources | Normalise a lead, look it up, greet it |
 | `data_connector` | Reads or syncs records from a data source | Postgres reader, Sheets sync |
 | `knowledge_processor` | Turns documents into chunks, facts or metadata | PDF chunker, invoice fact extractor |
+| `policy` | A rule a Worker follows; it can only restrict | "Never promise a refund" |
+| `role` | A job a Worker does, on a platform base role | Clinic follow-up assistant |
+| `voice` | How phone Workers sound | Warm receptionist, English and Hindi |
+| `worker` | A complete Worker: a role with its skills, policies and voice | Clinic helper |
+
+The last four, and skills without actions, have no code: see [Skills, policies, roles, voices and Workers](content.md). The rest of this page is mostly about resources with code.
 
 Every resource is a project folder with a manifest, `tapaworker.resource.yaml`, at its root. TypeScript and Python resources are indistinguishable to the platform: both speak the same JSON protocol (`tapaworker.invoke/1`) and package into the same artifact format.
 
@@ -42,6 +48,45 @@ Each action declares what it can do:
 | `requires_approval` | A person approves every call before it runs |
 
 Write action descriptions for the Worker: it reads them to decide which tool to call. "Converts an amount between two currencies using today's ECB rate" works better than "Convert".
+
+### Background actions
+
+An action that takes longer than 30 seconds, such as a large report or an import, sets `background: true` and its own `timeout_seconds`, up to 300:
+
+```yaml
+schema_version: "1.2"
+actions:
+  - id: build_report
+    background: true
+    timeout_seconds: 240
+    # ...
+```
+
+It runs only inside tasks that TapAworker's Manager gives a Worker, never during a live call or chat, and it cannot be a workflow step. Make it `idempotent` if you can: if the platform restarts while it runs, an idempotent job is run again, and any other is reported as interrupted.
+
+### Result types
+
+A resource can define the kind of deliverable it helps to produce, for example a lead list. The Manager may then ask a Worker for it, and what the Worker hands in is checked against your schema:
+
+```yaml
+schema_version: "1.3"
+results:
+  - id: lead_list
+    name: Lead list
+    description: Qualified leads with contact details and why each one fits. Use for prospecting tasks.
+    schema:
+      type: object
+      properties:
+        leads:
+          type: array
+          items:
+            type: object
+            properties: {name: {type: string}, company: {type: string}, why: {type: string}}
+            required: [name, company, why]
+      required: [leads]
+```
+
+Background actions and result types take effect in workspaces where the Manager is switched on. Details: [SPEC section 2.3](../spec/SPEC.md#23-actions).
 
 ## Permissions
 
@@ -127,7 +172,11 @@ uploaded → validating → in_review → approved → published → deprecated
 2. **Publish**: `tapaworker publish` uploads the artifact; `id@version` can never change again.
 3. **Validation**: the registry verifies the artifact, re-runs the manifest rules and the security scan in a sandbox, deploys the code as an isolated function and runs the platform conformance suite against it.
 4. **Review**: one TapAworker reviewer (never the submitter) ticks every requested permission and approves it, or requests changes. The platform then **signs** exactly what was approved (a KMS key only it holds) and checks that signature before every deploy, so an artifact changed after approval never runs. Approved versions can be tried in TapAworker's own workspaces, in safe mode.
-5. **Published**: workspaces can install it; each workspace Owner approves its permissions and domains first.
+5. **Published**: the workspaces you opened it to can use it. For code, each workspace Owner approves its permissions and domains first.
+
+Content (skills, policies, roles, voices, Workers) goes through the same states. Instead of the conformance suite, the platform runs its [quality tests or voice checks](content.md#quality-tests-evals), and nothing is deployed.
+
+**Who can use it** is a separate choice. A new resource is private until you share it with a code or make it public: see [Portal, teams and access](teams-and-access.md#who-can-use-a-resource).
 
 Details are in [`spec/lifecycle.md`](../spec/lifecycle.md) and the [publishing guide](publishing.md).
 

@@ -169,6 +169,18 @@ describe("project mode", () => {
     expect(r.errors.filter((e) => e.code === "file_not_found").map((e) => e.path).sort()).toEqual(["/actions/0/output_schema", "/runtime/entry"]);
   });
 
+  it("a packaged Worker's bundled skill files must be in docs/, and content needs no tests directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-worker-"));
+    writeFileSync(join(dir, "tapaworker.resource.yaml"), readFileSync(join(fixtures, "valid", "worker-clinic-helper.yaml")));
+    let r = loadProject(dir).validation;
+    expect(r.errors.map((e) => [e.code, e.path])).toEqual([["file_not_found", "/worker/skills/0/instructions"]]);
+    expect(r.warnings.map((e) => e.code)).not.toContain("tests_missing");
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "docs", "TREATMENT_FOLLOW_UP.md"), "# Treatment follow-up\n");
+    r = loadProject(dir).validation;
+    expect(r.errors).toEqual([]);
+  });
+
   it("checks schema files: not JSON, not an object schema", () => {
     const dir = project();
     writeFileSync(join(dir, "schemas", "count.input.json"), '{"type": "string"}');

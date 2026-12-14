@@ -265,6 +265,10 @@ export async function buildProject(opts: BuildOptions = {}): Promise<BuildResult
   if (existsSync(join(dir, m.docs.readme))) cpSync(join(dir, m.docs.readme), join(stage, "docs", "README.md"));
   writeFileSync(join(stage, "docs", "ACTIONS.md"), generateDocs(resolved as unknown as ResolvedManifest));
   if (m.instructions) cpSync(join(dir, m.instructions), join(stage, "docs", basename(m.instructions)));
+  // A packaged Worker's bundled skills (spec 1.8): each instructions file lives in the project's docs/ folder.
+  for (const sk of (m as { worker?: { skills?: Array<{ instructions: string }> } }).worker?.skills ?? []) {
+    cpSync(join(dir, "docs", sk.instructions), join(stage, "docs", sk.instructions));
+  }
 
   // SBOM and provenance.
   const epoch = sourceDateEpoch();

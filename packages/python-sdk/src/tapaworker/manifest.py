@@ -411,6 +411,8 @@ def _files(m: dict[str, Any], root: Path, r: ValidationResult) -> None:
         check(m["runtime"]["entry"], "/runtime/entry", "entry")
     if m.get("instructions"):
         check(m["instructions"], "/instructions", "instructions file")
+    for i, sk in enumerate((m.get("worker") or {}).get("skills") or []):  # a packaged Worker's bundled skills
+        check(f"docs/{sk['instructions']}", f"/worker/skills/{i}/instructions", "the bundled skill's instructions file")
     dep_file = (m.get("dependencies") or {}).get("file")
     if dep_file:
         check(dep_file, "/dependencies/file", "dependency file")
@@ -418,7 +420,8 @@ def _files(m: dict[str, Any], root: Path, r: ValidationResult) -> None:
     if not (root / readme).is_file():
         r.warn("readme_missing", "/docs/readme", f"{readme} does not exist")
     tests_dir = (m.get("tests") or {}).get("directory", "tests")
-    if not (root / tests_dir).is_dir():
+    has_code = bool(m.get("runtime") or m.get("actions"))  # content has no code to test: its evals are its tests
+    if has_code and not (root / tests_dir).is_dir():
         r.warn("tests_missing", "/tests/directory", f"tests directory {tests_dir!r} does not exist")
     for ai, a in enumerate(m.get("actions") or []):
         for key in ("input_schema", "output_schema"):

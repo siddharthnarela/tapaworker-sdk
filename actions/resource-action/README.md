@@ -14,8 +14,7 @@ A composite GitHub Action that runs the whole TapAworker resource pipeline for a
 **Publishing submits; it does not release.** Exit 0 means the registry accepted the upload (`published=submitted`, the
 submission id in `submission-id`, a line in the job summary). The registry then validates it and a TapAworker reviewer
 approves it; follow it with `tapaworker status <sub_id>`. The token goes to the CLI as `TAPAWORKER_TOKEN` only (no
-`login`, nothing stored on the runner). Publishing needs `cli-version` 0.2.0 or later: an older CLI reports
-`published=unavailable` without failing the job. Any other publish failure (local checks, a refused token,
+`login`, nothing stored on the runner). Any publish failure (local checks, a refused token,
 `version_exists`, ...) fails the job.
 
 ## Usage
@@ -33,11 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
+      - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.4.1
         with:
           publish: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          cli-version: "0.2.0"
-          channel: staging          # or production
+          cli-version: "0.4.1"
+          channel: production       # or staging (a separate registry with its own tokens)
           registry-token: ${{ secrets.TAPAWORKER_TOKEN }}   # a developer token with registry:publish
 ```
 
@@ -46,7 +45,7 @@ jobs:
 | Input | Default | Meaning |
 |---|---|---|
 | `working-directory` | `.` | Folder with `tapaworker.resource.yaml` (for monorepos) |
-| `cli-version` | `0.1.0` | `@tapaworker/cli` version. The testing and security packages use the same version. |
+| `cli-version` | the release you use | `@tapaworker/cli` version. The testing and security packages use the same version. |
 | `node-version` | `22` | Node for the CLI. A TypeScript resource's `runtime.version` wins when set. |
 | `python-version` | manifest `runtime.version` | Python for Python resources |
 | `install-command` | | Replaces the default install (`npm ci`, or `pip install -r requirements.txt tapaworker-testing pip-audit`) |
@@ -71,7 +70,7 @@ jobs:
 The action lives in this repository, so it is always tested together with the CLI it wraps. Workflows use it by path and tag:
 
 ```yaml
-- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.4.1
 ```
 
 Every SDK release tag (`vX.Y.Z`) therefore also publishes a matching version of the action. Bump `cli-version`'s default together with each SDK release (`scripts/release/check-versions.mjs` checks this). A Marketplace listing needs a repository with `action.yml` at its root. If we want one later, copy `action.yml`, `read-manifest.mjs`, this README and `LICENSE` into a separate repository and tag it in step with the SDK.

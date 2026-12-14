@@ -12,13 +12,13 @@ frequent words. It is pure computation, so it needs no permissions and no networ
 ## Develop
 
 ```bash
+npm install           # the SDK, types and test helpers; commit package-lock.json
 tapaworker dev        # watch + playground at http://localhost:4799
 tapaworker test       # standard test report: READY FOR REVIEW / NOT READY
 tapaworker package    # dist/{{resource_id}}-0.1.0.tapaworker.tgz
 ```
 
-`npm install` is optional while the SDK packages are unpublished: the CLI supplies `@tapaworker/resource-sdk`
-and `@tapaworker/testing` when they are not installed. Install them (and run `npm run typecheck`) for editor types.
+`npm run typecheck` checks the types. The dependency audit in `tapaworker test` needs `package-lock.json`.
 
 ## Files
 

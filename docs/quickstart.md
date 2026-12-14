@@ -1,35 +1,26 @@
 # Quickstart
 
-In about ten minutes you will create a resource in TypeScript and in Python, run it locally, test it, and package it.
+In about ten minutes you will create a resource in TypeScript or Python, run it locally, test it, package it and publish it.
+
+Building a skill, a policy, a role, a voice or a complete Worker? Those have no code: install the CLI, then go to [Skills, policies, roles, voices and Workers](content.md).
 
 ## 1. Install the CLI
 
-You need **Node.js 20 or 22** for the CLI. Python resources also need **Python 3.11, 3.12 or 3.13**.
+You need **Node.js 20 or 22**, also for Python resources.
 
 ```bash
 npm install --global @tapaworker/cli
-tapaworker --version
+tapaworker --version        # 0.4.1 or later
 ```
 
-> **Before the first public release.** The packages are not on npm or PyPI yet. Use them from a clone of this repository instead:
->
-> ```bash
-> git clone https://github.com/siddharthnarela/tapaworker-sdk && cd tapaworker-sdk
-> npm ci && npm run build
-> npm link -w @tapaworker/manifest -w @tapaworker/resource-sdk -w @tapaworker/testing -w @tapaworker/security -w @tapaworker/cli
-> ```
->
-> That puts `tapaworker` on your PATH. Then:
->
-> - **TypeScript projects**: run `npm link @tapaworker/resource-sdk @tapaworker/testing @tapaworker/cli` instead of `npm install`.
-> - **Python projects**: `tapaworker create --install` detects the clone and installs the SDK and testing packages from it. To set up an existing project by hand, run this inside its virtualenv: `pip install -e <clone>/packages/python-sdk -e <clone>/packages/python-testing pytest`. The `tapaworker-resource-sdk` line in the template's `requirements.txt` resolves only after the first PyPI release, so until then the dependency audit for Python reports an error rather than a pass.
+To run it without installing: `npx @tapaworker/cli <command>`.
 
 ## 2. Create a TypeScript resource
 
 ```bash
 tapaworker create --language typescript --template http-api-tool --name "Weather now"
 cd weather-now
-npm install          # before the first release: npm link ... (see above)
+npm install
 ```
 
 You get:
@@ -43,9 +34,28 @@ config.example.yaml        non-secret settings for local runs  (copy to config.y
 .env.example               secrets for local runs              (copy to .env, git-ignored)
 ```
 
+Commit the `package-lock.json` that `npm install` writes: the dependency audit needs it.
+
 Run `tapaworker create --list` to see every template: `basic-tool`, `http-api-tool`, `web-research-tool`, `api-integration`, `oauth-integration`, `ai-skill`, `workflow`, `data-connector`, `database-connector` and `knowledge-processor`.
 
 ## 3. Create a Python resource
+
+You need **Python 3.12**, the version the platform runs. (The SDK itself also supports 3.11 and 3.13.)
+
+### Python packages
+
+The two Python packages are not on PyPI yet. Until they are, build them once from the release and tell pip where they are:
+
+```bash
+python3.12 -m pip wheel --no-deps -w ~/tapaworker-wheels \
+  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.4.1#subdirectory=packages/python-sdk" \
+  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.4.1#subdirectory=packages/python-testing"
+export PIP_FIND_LINKS=~/tapaworker-wheels        # add this line to your shell profile
+```
+
+`create --install`, `tapaworker build` and `pip install -r requirements.txt` all use that folder from then on.
+
+### The project
 
 ```bash
 tapaworker create --language python --template http-api-tool --name "Weather now py" --install
@@ -53,7 +63,7 @@ cd weather-now-py
 source .venv/bin/activate
 ```
 
-`--install` creates `.venv` and installs the SDK, your `requirements.txt` and pytest. The layout matches the TypeScript one: `src/resource.py` holds `resource = Resource()` with `@resource.action("...")` handlers that use Pydantic models, and `tests/` holds pytest tests.
+`--install` creates `.venv` and installs the SDK, your `requirements.txt` and pytest. To use another interpreter than `python3`, set `TAPAWORKER_PYTHON`. The layout matches the TypeScript one: `src/resource.py` holds `resource = Resource()` with `@resource.action("...")` handlers that use Pydantic models, and `tests/` holds pytest tests.
 
 ## 4. Run it locally
 
@@ -99,18 +109,30 @@ tapaworker package
 
 `package` runs the tests again, bundles the code (one ESM file for TypeScript, vendored wheels for Python), and writes the artifact with its manifest, test report, SBOM, provenance and checksums. See [Packaging](packaging.md).
 
-## 7. Put it in CI
+## 7. Publish it
+
+Publishing needs a developer account, which is by invitation for now. Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**, then:
+
+```bash
+tapaworker login --token          # paste the token; input is hidden
+tapaworker publish --wait
+```
+
+The registry runs every check again and a TapAworker reviewer approves the version. New resources are **private**: choose who can use yours in the portal, under **My resources**. See [Publishing](publishing.md) and [Portal, teams and access](teams-and-access.md).
+
+## 8. Put it in CI
 
 Add the GitHub Action to your repository, or start from a [repository template](../repo-templates/):
 
 ```yaml
-- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.1.0
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.4.1
 ```
 
-It runs `validate`, `test`, `build` and `package` on every push. Its publish step submits to the staging registry when you give it a developer token. See [the action's README](../actions/resource-action/README.md).
+It runs `validate`, `test`, `build` and `package` on every push, and can submit the result when you push a version tag. See [the action's README](../actions/resource-action/README.md). For Python resources the action works once the Python packages are on PyPI.
 
 ## Next
 
+- [Skills, policies, roles, voices and Workers](content.md): what you can publish without code
 - [Concepts](concepts.md): resources, actions, permissions, network, configuration, lifecycle
 - [TypeScript SDK](sdk-typescript.md) · [Python SDK](sdk-python.md)
 - [Examples](../examples/): a currency tool, a page summariser, a REST integration and a workflow

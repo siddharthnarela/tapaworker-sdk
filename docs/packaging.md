@@ -16,18 +16,19 @@ tapaworker package
 manifest.json               resolved manifest (defaults applied, schemas inlined) + artifact block with content_digest
 tapaworker.resource.yaml    your manifest, unchanged
 schemas/                    referenced schema files
-docs/                       README.md, generated ACTIONS.md, SKILL.md for skills
+docs/                       README.md, generated ACTIONS.md, SKILL.md for skills, the bundled skills of a Worker
 code/                       TypeScript: index.mjs (+ .map), one ESM bundle
                             Python: src/... plus vendor/ (dependencies for Lambda) or requirements.lock
+                            content (policies, roles, voices, Workers, skills without actions): no code/
 test-results.json           the tapaworker.test-report/1 report
 sbom.json                   CycloneDX 1.5 bill of materials (every bundled dependency)
 provenance.json             builder, build time, git commit and dirty flag, input hashes
 checksums.sha256            sha256 of every other file
 ```
 
-`signature.json` is **reserved**: the platform adds it when it publishes the version. A build never includes it.
+`signature.json` is **reserved**. A build never includes it: the platform keeps its signature of an approved version [next to the artifact](publishing.md#4-versions-are-immutable).
 
-Builds are reproducible. Every file has mode 0644, owner 0:0 and a fixed mtime (`SOURCE_DATE_EPOCH`, or 0), so the same inputs give the same bytes. `content_digest` covers everything except `manifest.json`, `checksums.sha256` and `signature.json`. It identifies the content and is what the platform will sign.
+Builds are reproducible. Every file has mode 0644, owner 0:0 and a fixed mtime (`SOURCE_DATE_EPOCH`, or 0), so the same inputs give the same bytes. `content_digest` covers everything except `manifest.json`, `checksums.sha256` and `signature.json`. It identifies the content and is part of what the platform signs.
 
 ## Rules the packager enforces
 

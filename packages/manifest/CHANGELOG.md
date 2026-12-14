@@ -1,5 +1,12 @@
 # @tapaworker/manifest
 
+## 0.4.1
+
+### Patch Changes
+
+- `validate` reports a packaged Worker's bundled skill file that is missing from `docs/` (`file_not_found`), and no longer
+  warns that skills, policies, roles, voices and packaged Workers have no tests directory.
+
 ## 0.4.0
 
 ### Minor Changes

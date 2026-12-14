@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -6,7 +6,7 @@ import { createTarGz, readTarGz } from "../../src/lib/tar.js";
 import { renderTemplate, slugify } from "../../src/commands/create.js";
 import { parseTap } from "../../src/lib/unit-tests.js";
 import { buildSbom } from "../../src/lib/sbom.js";
-import { tmp, tw } from "../helpers.js";
+import { REPO, tmp, tw } from "../helpers.js";
 
 describe("tar", () => {
   it("is deterministic and round-trips", () => {
@@ -47,6 +47,38 @@ describe("templates", () => {
     expect(y).toContain("{{other}}");
     expect(existsSync(join(dest, ".gitignore"))).toBe(true);
     expect(existsSync(join(dest, ".env.example"))).toBe(true);
+  });
+});
+
+describe("starter projects", () => {
+  it("ask for this release of every @tapaworker package (0.4.0 asked for a CLI that was never published)", () => {
+    const version = (JSON.parse(readFileSync(join(REPO, "packages/cli/package.json"), "utf8")) as { version: string }).version;
+    const dir = join(REPO, "templates", "typescript");
+    for (const name of readdirSync(dir)) {
+      const file = join(dir, name, "package.json");
+      if (!existsSync(file)) continue;
+      const pkg = JSON.parse(readFileSync(file, "utf8")) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+      const ours = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies }).filter(([n]) => n.startsWith("@tapaworker/"));
+      expect(ours.length, name).toBe(3);
+      for (const [n, range] of ours) expect(range, `${name}: ${n}`).toBe(`^${version}`);
+    }
+  });
+});
+
+describe("packaged Workers", () => {
+  it("package puts the bundled skills' instructions into docs/", () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "tapaworker.resource.yaml"), readFileSync(join(REPO, "spec/conformance/manifests/valid/worker-clinic-helper.yaml")));
+    writeFileSync(join(dir, "README.md"), "# Clinic helper\n");
+    expect(tw(["package"], { cwd: dir }).code).toBe(1); // without the file
+    const missing = tw(["validate"], { cwd: dir });
+    expect(missing.stdout + missing.stderr).toContain("docs/TREATMENT_FOLLOW_UP.md");
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "docs", "TREATMENT_FOLLOW_UP.md"), "# Treatment follow-up\n\n## When to use\n");
+    const r = tw(["package"], { cwd: dir });
+    expect(r.code, r.stdout + r.stderr).toBe(0);
+    const files = readTarGz(readFileSync(join(dir, "dist", "clinic-helper-1.0.0.tapaworker.tgz")), gunzipSync);
+    expect(files.find((f) => f.path === "docs/TREATMENT_FOLLOW_UP.md")?.data.toString()).toContain("## When to use");
   });
 });
 

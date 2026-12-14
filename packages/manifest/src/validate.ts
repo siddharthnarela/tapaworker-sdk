@@ -845,11 +845,24 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         });
       }
     }
+    (asArr(asObj(m.worker).skills) as Array<Record<string, unknown>>).forEach((sk, i) => {
+      const file = sk.instructions;
+      if (typeof file === "string" && !existsSync(join(projectDir, "docs", file))) {
+        issues.push({
+          code: "file_not_found",
+          message: `worker.skills[${i}].instructions points to docs/${file}, which does not exist`,
+          path: ["worker", "skills", i, "instructions"],
+          hint: `Create the bundled skill's instructions at docs/${file}.`,
+        });
+      }
+    });
     if (m.docs === undefined && !existsSync(join(projectDir, "README.md"))) {
       issues.push({ severity: "warning", code: "readme_missing", message: "No README.md in the project", path: [], hint: "Add a README.md describing the resource." });
     }
     const testsDir = (asObj(m.tests).directory as string | undefined) ?? "tests";
-    if (!contentOnlySkill && !existsSync(join(projectDir, testsDir))) {
+    // Content (skills, policies, roles, voices, packaged Workers) has no code to test: its evals are its tests.
+    const hasCode = m.runtime !== undefined || actions.length > 0;
+    if (hasCode && !existsSync(join(projectDir, testsDir))) {
       issues.push({
         severity: "warning",
         code: "tests_missing",

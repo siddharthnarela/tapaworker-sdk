@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.1
+# TapAworker Resource Specification 1.8
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -21,7 +21,7 @@ The keywords MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ## 1. Concepts
 
-- A **resource** is a capability that TapAworker **Workers** use: a tool, an integration, an AI skill, a workflow, a data connector or a knowledge processor. Published resources live in **Silo**, TapAworker's global resource library.
+- A **resource** is a capability that TapAworker **Workers** use: a tool, an integration, an AI skill, a workflow, a data connector or a knowledge processor, or content without code: a skill, a policy, a role, a voice or a complete Worker. Published resources live in **Silo**, TapAworker's global resource library.
 - A resource exposes **actions**. An action takes a JSON input and returns a JSON output, both described by JSON Schema.
 - A **workspace** is a client company (the tenant). A **department** sits inside a workspace. A workspace installs a resource, supplies its configuration and grants its permissions.
 - The **runtime** runs resource code in isolation (AWS Lambda in production, a subprocess locally) and talks to it through the invocation protocol.
@@ -36,12 +36,12 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.4"` (a string). Use `"1.2"` or later when an action sets `background`, `"1.3"` or later for `results` and `"1.4"` for `evals`; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.8"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice and `"1.8"` for a packaged Worker; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
 | `version` | yes | Semver 2.0.0 (`1.4.0`, `2.0.0-beta.1`). Published versions are immutable. |
-| `type` | yes | `tool`, `integration`, `skill`, `workflow`, `data_connector` or `knowledge_processor`. |
+| `type` | yes | `tool`, `integration`, `skill`, `workflow`, `data_connector`, `knowledge_processor`, `policy`, `role`, `voice` or `worker` (section 2.7). |
 | `author` | yes | `{name, email?, url?}`. |
 | `license` | yes | SPDX expression (`Apache-2.0`, `MIT`) or `proprietary`. |
 
@@ -55,7 +55,7 @@ runtime:
   export: resource        # optional; default "resource" (python) / "default" (typescript)
 ```
 
-The entry module exports a Resource object built with the SDK. Required for every resource except a content-only skill, which has no code and MUST NOT declare a runtime.
+The entry module exports a Resource object built with the SDK. Required for every resource except content (a content-only skill, a policy, a role, a voice, a packaged Worker), which has no code and MUST NOT declare a runtime.
 
 ### 2.3 Actions
 
