@@ -51,11 +51,11 @@ Resource code is treated as untrusted. A resource reaches the network only throu
 
 ## Status
 
-The current release is 0.4 (specification 1.8). It builds, tests, packages and publishes code resources in TypeScript and Python, and content without code: skills, policies, roles, voices and complete Workers. The registry is open to invited developers. See [What's available and what's coming](docs/whats-coming.md).
+The current release is 0.4 (specification 1.8). It builds, tests, packages and publishes code resources in TypeScript and Python, and content without code: skills, policies, roles, voices and complete Workers. Publishing needs a [developer account](docs/teams-and-access.md#get-an-account). See [What's available and what's coming](docs/whats-coming.md).
 
 ## Publishing
 
-Accounts are by invitation for now. Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**. Then:
+Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**. Then:
 
 ```bash
 tapaworker login --token                      # verified with the registry, stored in the OS keychain

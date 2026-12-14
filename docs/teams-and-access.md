@@ -4,7 +4,30 @@ The [developer portal](https://developers.tapaworker.in) is where you make token
 
 ## Sign in
 
-Developer accounts are by invitation for now. TapAworker sends the invite to your email address. Sign in with a link sent to that address, or with a GitHub account that uses it.
+Sign in to the [developer portal](https://developers.tapaworker.in/login) with a link sent to your email address, or with a GitHub account that uses it.
+
+### Get an account
+
+The sign-in page says which of these applies today:
+
+- **By invitation:** TapAworker, or the owner of a team, invites your email address. Sign in with that address.
+- **Open sign-up:** signing in for the first time makes your account. If somebody invited you to their team, use the address they invited and you join the team instead.
+
+### New accounts
+
+An account you made yourself has lower limits until its first version is approved. Your overview in the portal shows them:
+
+| | New account | After the first approval |
+|---|---|---|
+| Uploads a day | 5 | 20 |
+| Test chats a day | 5 | 20 |
+| Voice samples a day | 5 | 30 |
+| People invited to the team | 3 in all | 20 at a time |
+| Requests claimed at once | 1 | No limit |
+
+Accounts TapAworker invited have the usual limits from the start. Add your name under **Profile** before you publish, because customers see who made a resource.
+
+### Pages
 
 | Page | What you do there |
 |---|---|
