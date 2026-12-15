@@ -14,7 +14,7 @@ import { callRunner, loadLocalSettings, type RunnerResult, type RunnerTarget } f
 import { PLAYGROUND_HTML } from "../lib/playground.js";
 import { locateProject, openProject } from "../lib/project.js";
 import { prepareTarget } from "../lib/runtime.js";
-import { CliError, c, duration, out, renderIssues, sym, table, type GlobalOptions } from "../lib/ui.js";
+import { CliError, c, header, duration, out, renderIssues, sym, table, type GlobalOptions } from "../lib/ui.js";
 
 interface DevState {
   projectDir: string;
@@ -326,7 +326,7 @@ The playground never receives secret values. Prompt commands: <action> [json], l
         }
       }
 
-      out(g, `${c.bold(c.cyan("tapaworker"))} ${c.bold("dev")} ${c.dim(relative(process.cwd(), dir) || ".")}`);
+      header(g, "dev", relative(process.cwd(), dir) || ".");
       report(state);
       if (state.manifest?.actions?.length) out(g, table(state.manifest.actions.map((a) => [c.cyan(a.id), c.dim(a.name)])));
       if (url) out(g, `\n  Playground: ${c.bold(c.cyan(url))}`);

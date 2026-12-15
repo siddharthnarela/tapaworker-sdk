@@ -20,7 +20,7 @@ import {
   type SubmissionState,
 } from "../lib/registry-client.js";
 import { locateProject } from "../lib/project.js";
-import { CliError, EXIT, c, duration, interactive, note, out, printJson, sym, table, type GlobalOptions } from "../lib/ui.js";
+import { CliError, EXIT, c, details, duration, header, interactive, nextSteps, note, out, printJson, result as resultLine, rich, steps, sym, table, type GlobalOptions } from "../lib/ui.js";
 
 const TOKEN_PATTERN = /^twp_[A-Za-z0-9]{8}_[A-Za-z0-9_-]{20,}$/;
 const PENDING: SubmissionState[] = ["uploaded", "validating"];
@@ -209,12 +209,20 @@ Examples:
         printJson({ ok: true, profile, base_url: p.base_url, store, fingerprint: fp, verified: identity !== null, identity });
         return;
       }
-      out(g, `${sym.ok} ${identity ? `Logged in as ${c.bold(identity.email)}` : "Token stored (not verified)"} ${c.dim(`profile ${profile}, ${p.base_url}`)}`);
-      out(g, c.dim(`  stored in ${describeStore(store)} (${fp})`));
-      if (identity) out(g, c.dim(`  scopes ${identity.scopes.join(", ")}; expires ${identity.expires_at}`));
+      resultLine(g, identity ? true : "warn", identity ? `Logged in as ${c.bold(identity.email)}` : "Token stored (not verified)", `profile ${profile}`);
+      details(g, [
+        ["registry", p.base_url],
+        ["stored in", `${describeStore(store)} ${c.dim(`(${fp})`)}`],
+        ["scopes", identity?.scopes.join(", ")],
+        ["expires", identity?.expires_at],
+      ]);
       if (store === "encrypted-file") {
         out(g, c.dim("  No OS keychain was available, so an encrypted file was used. Set TAPAWORKER_CREDENTIALS_PASSPHRASE for stronger protection."));
       }
+      nextSteps(g, [
+        ...(identity ? [] : ([["tapaworker whoami", "check the token with the registry"]] as Array<[string, string]>)),
+        ["tapaworker package && tapaworker publish --wait", "send a resource for review"],
+      ]);
     });
 
   program
@@ -315,17 +323,48 @@ Examples:
       if (!info.id || !info.version) throw new CliError("Cannot read the resource id and version from the artifact", { hint: "Build it with `tapaworker package`." });
       const { client, profile, baseUrl } = await clientFor(o);
       const started = Date.now();
-      note(g, `${sym.arrow} Publishing ${c.bold(`${info.id}@${info.version}`)} to ${baseUrl} ${c.dim(`(profile ${profile}, ${(info.size / 1024).toFixed(1)} KiB)`)}`);
-      const upload = await client
-        .createUpload({ resource_id: info.id, version: info.version, size: info.size, sha256: info.sha256, ...(o.request ? { request_id: o.request } : {}) })
-        .catch(apiError);
-      await client.putUpload(upload, bytes).catch(apiError);
-      note(g, `${sym.ok} Uploaded ${c.dim(`(${upload.upload_id})`)}`);
-      let sub = await client.createSubmission({ upload_id: upload.upload_id, ...(o.notes ? { notes: o.notes } : {}), ...(o.request ? { request_id: o.request } : {}) }).catch(apiError);
-      note(g, `${sym.ok} Submitted ${c.bold(sub.id)} ${c.dim(`(${sub.state})`)}`);
-      if (o.wait && PENDING.includes(sub.state)) {
-        note(g, c.dim(`  waiting for validation (up to ${timeoutMin} min)...`));
-        sub = await poll(client, sub.id, timeoutMin * 60_000, (s) => note(g, c.dim(`  ${s.state}`)));
+      const kib = `${(info.size / 1024).toFixed(1)} KiB`;
+      // Rich terminals get live steps; pipes, CI and --json keep the plain status lines (stderr under --json).
+      const fancy = rich(g);
+      const say = (line: string) => {
+        if (!fancy) note(g, line);
+      };
+      const s = steps(fancy ? g : { ...g, verbose: false }); // plain mode already prints the status lines below
+      if (fancy) header(g, "publish", `${info.id}@${info.version} · profile ${profile}`);
+      say(`${sym.arrow} Publishing ${c.bold(`${info.id}@${info.version}`)} to ${baseUrl} ${c.dim(`(profile ${profile}, ${kib})`)}`);
+      let upload;
+      let sub: Submission;
+      try {
+        s.step(`Uploading ${kib} to ${baseUrl}`);
+        upload = await client
+          .createUpload({ resource_id: info.id, version: info.version, size: info.size, sha256: info.sha256, ...(o.request ? { request_id: o.request } : {}) })
+          .catch(apiError);
+        await client.putUpload(upload, bytes).catch(apiError);
+        s.done(`Uploaded ${kib} ${c.dim(`(${upload.upload_id})`)}`);
+        say(`${sym.ok} Uploaded ${c.dim(`(${upload.upload_id})`)}`);
+        s.step("Submitting for review");
+        sub = await client.createSubmission({ upload_id: upload.upload_id, ...(o.notes ? { notes: o.notes } : {}), ...(o.request ? { request_id: o.request } : {}) }).catch(apiError);
+        s.done(`Submitted ${c.bold(sub.id)}`);
+        say(`${sym.ok} Submitted ${c.bold(sub.id)} ${c.dim(`(${sub.state})`)}`);
+        if (o.wait && PENDING.includes(sub.state)) {
+          const validating = (state: string) => `Validating in the registry's sandbox ${c.dim(`(${state}, up to ${timeoutMin} min)`)}`;
+          s.step(validating(sub.state));
+          say(c.dim(`  waiting for validation (up to ${timeoutMin} min)...`));
+          sub = await poll(client, sub.id, timeoutMin * 60_000, (x) => {
+            s.update(validating(x.state));
+            say(c.dim(`  ${x.state}`));
+          });
+          if (PENDING.includes(sub.state)) {
+            s.stop();
+            if (fancy) resultLine(g, "warn", `Still ${sub.state} after ${timeoutMin} min; validation carries on without you`);
+          } else if (sub.state === "validation_failed") s.fail("Validation failed");
+          else s.done("Validation passed");
+        }
+      } catch (err) {
+        s.fail();
+        throw err;
+      } finally {
+        s.stop();
       }
       const ok = sub.state !== "validation_failed";
       if (g.json) {
@@ -333,9 +372,22 @@ Examples:
       } else {
         out(g, "");
         printSubmission(g, sub);
-        out(g, "");
-        if (PENDING.includes(sub.state)) out(g, c.dim(`Follow it with: tapaworker status ${sub.id}`));
-        else if (sub.state === "in_review") out(g, `${sym.ok} Validation passed in ${duration(Date.now() - started)}. A TapAworker reviewer will look at it next; \`tapaworker status ${sub.id}\` shows the decision.`);
+        if (sub.state === "in_review" && !fancy) {
+          // (In a terminal the live "Validation passed" step already said this.)
+          out(g, "");
+          resultLine(g, true, `Validation passed in ${duration(Date.now() - started)}. A TapAworker reviewer looks at it next.`);
+        }
+        nextSteps(
+          g,
+          PENDING.includes(sub.state)
+            ? [[`tapaworker status ${sub.id} --wait`, "follow validation"]]
+            : sub.state === "validation_failed"
+              ? [
+                  ["tapaworker test", "reproduce the failed checks locally"],
+                  ["tapaworker package && tapaworker publish", "after the fix, with a new version number"],
+                ]
+              : [[`tapaworker status ${sub.id}`, "see the reviewer's decision"]],
+        );
       }
       process.exitCode = ok ? EXIT.OK : EXIT.FAILURE;
     });
@@ -481,7 +533,11 @@ Examples:
     const { client } = await clientFor(o);
     const r = await client.claimRequest(id).catch(apiError);
     if (g.json) return printJson({ ok: true, request: r });
-    out(g, `${sym.ok} Claimed ${r.id}${r.claim_expires_at ? c.dim(` until ${r.claim_expires_at}`) : ""}. Publish with \`tapaworker publish --request ${r.id}\`.`);
+    out(g, `${sym.ok} Claimed ${r.id}${r.claim_expires_at ? c.dim(` until ${r.claim_expires_at}`) : ""}.`);
+    nextSteps(g, [
+      [`tapaworker requests show ${r.id}`, "the specification and acceptance criteria"],
+      [`tapaworker publish --request ${r.id}`, "when it is built and packaged"],
+    ]);
   });
   withProfile(requests.command("release <id>").description("Give a claimed request back")).action(async (id: string, o: ProfileOpt, cmd: Command) => {
     const g = globals(cmd);
@@ -494,7 +550,8 @@ Examples:
   // ---- not developer commands in this release ---------------------------------------------------------------
   for (const name of ["deploy", "deployment-status", "rollback"]) {
     const cmd = program
-      .command(`${name} [args...]`)
+      // Hidden from --help (they only explain that TapAworker deploys); they still answer and exit 2.
+      .command(`${name} [args...]`, { hidden: true })
       .description("Not available: TapAworker deploys published resources (exits 2)")
       .allowUnknownOption(true);
     cmd.addHelpText("after", `\n${NOT_A_DEVELOPER_COMMAND}\nIt exits with code 2.\n`);

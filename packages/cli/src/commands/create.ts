@@ -3,10 +3,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import type { Command } from "commander";
-import { cancel, confirm, intro, isCancel, outro, select, text } from "@clack/prompts";
+import { cancel, confirm, intro, isCancel, note as boxNote, outro, select, text } from "@clack/prompts";
 import { validateManifestFile } from "@tapaworker/manifest";
-import { localPythonSdk, templatesDir } from "../lib/paths.js";
-import { CliError, EXIT, c, interactive, out, printJson, renderIssues, sym, type GlobalOptions } from "../lib/ui.js";
+import { cliVersion, localPythonSdk, templatesDir } from "../lib/paths.js";
+import { CliError, EXIT, c, gap, header, interactive, nextSteps, out, printJson, renderIssues, result as resultLine, steps, type GlobalOptions, type NextStep, type Steps } from "../lib/ui.js";
 
 export type ResourceType = "tool" | "integration" | "skill" | "workflow" | "data_connector" | "knowledge_processor";
 export type TemplateLanguage = "typescript" | "python";
@@ -38,6 +38,16 @@ const DEFAULT_FOR_TYPE: Record<ResourceType, string> = {
   workflow: "workflow",
   data_connector: "data-connector",
   knowledge_processor: "knowledge-processor",
+};
+
+/** What each type is for, in the words a newcomer would use (the guided create shows these). */
+const TYPE_INFO: Record<ResourceType, { label: string; hint: string }> = {
+  tool: { label: "Tool", hint: "does one job for a Worker: calculate, look something up, call an API" },
+  integration: { label: "Integration", hint: "connects Workers to a third-party service (API key or OAuth)" },
+  skill: { label: "Skill", hint: "instructions and know-how that Workers follow" },
+  workflow: { label: "Workflow", hint: "steps that combine actions, with conditions" },
+  data_connector: { label: "Data connector", hint: "lists, searches and syncs records from a data source" },
+  knowledge_processor: { label: "Knowledge processor", hint: "turns documents into chunks and facts for the knowledge base" },
 };
 
 const SKIP = new Set(["node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", "dist", ".tapaworker", ".DS_Store"]);
@@ -119,10 +129,10 @@ export function renderTemplate(src: string, dest: string, values: Record<(typeof
   return written;
 }
 
-function installPython(dir: string, g: GlobalOptions): void {
+function installPython(dir: string, s: Steps): void {
   const python = process.env.TAPAWORKER_PYTHON ?? (process.platform === "win32" ? "python" : "python3");
   const step = (args: string[], what: string, cmd = python) => {
-    if (!g.json) out(g, c.dim(`  ${what}`));
+    s.step(what);
     const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8", windowsHide: true });
     if (r.status !== 0) {
       const lines = (r.stderr || r.stdout || r.error?.message || "").trim().split("\n").filter((l) => l.trim() && !l.startsWith("[notice]"));
@@ -141,6 +151,17 @@ function installPython(dir: string, g: GlobalOptions): void {
   }
   const reqs = existsSync(join(dir, "requirements.txt")) ? ["-r", "requirements.txt"] : [];
   step(["-m", "pip", "install", "--quiet", ...reqs, "pytest>=8", ...(sdk ? [] : ["tapaworker-testing"])], "Installing dependencies and pytest", venvPython);
+}
+
+/** `npm install` in a new TypeScript project (quiet; npm's own error is shown when it fails). */
+function installNode(dir: string, s: Steps): void {
+  s.step("Installing dependencies (npm install)");
+  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const r = spawnSync(npm, ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, encoding: "utf8", windowsHide: true, shell: process.platform === "win32" });
+  if (r.status !== 0) {
+    const lines = (r.stderr || r.stdout || r.error?.message || "").trim().split("\n").filter((l) => l.trim());
+    throw new CliError(`npm install failed: ${lines.slice(-3).join(" ")}`, { hint: "The project was created. Fix the problem above, then run npm install in it." });
+  }
 }
 
 interface CreateFlags {
@@ -168,14 +189,14 @@ export function registerCreate(program: Command, globals: (cmd: Command) => Glob
     .option("--id <id>", "resource id (kebab-case; default: from the name)")
     .option("-d, --dir <dir>", "directory to create (same as the [dir] argument)")
     .option("--author <name>", "author name (default: git user.name)")
-    .option("--install", "Python: create .venv and install the SDK, dependencies and pytest")
+    .option("--install", "install dependencies now (TypeScript: npm install; Python: .venv with the SDK, dependencies and pytest)")
     .option("-f, --force", "write into a non-empty directory")
     .option("--list", "list templates")
     .addHelpText(
       "after",
       `
 Examples:
-  $ tapaworker create                                   # interactive
+  $ tapaworker create                                   # guided: asks what you are building
   $ tapaworker create --name "Weather forecast" --template http-api-tool
   $ tapaworker create --language python --type integration --name "CRM sync" --dir crm-sync
   $ tapaworker create --list
@@ -196,40 +217,59 @@ Examples:
         return;
       }
       const ask = interactive(g) && !(f.name || f.id);
-      if (ask) intro(`${c.bold(c.cyan("tapaworker"))} create`);
-      const bail = (v: unknown) => {
+      if (ask) intro(`${c.cyan("◆")} ${c.bold("tapaworker")} ${c.dim(cliVersion())}  ${c.bold("create")}  ${c.dim("a new resource project")}`);
+      const bail = <T>(v: T): Exclude<T, symbol> => {
         if (isCancel(v)) {
-          cancel("Cancelled");
+          cancel("Cancelled; nothing was created.");
           process.exit(EXIT.FAILURE);
         }
-        return v;
+        return v as Exclude<T, symbol>;
       };
 
-      // Language
       let language = f.language as TemplateLanguage | undefined;
       if (language && language !== "typescript" && language !== "python") {
         throw new CliError(`Unknown language "${language}"`, { hint: "Use --language typescript or --language python." });
       }
-      if (!language && ask) {
-        language = bail(await select({ message: "Language", options: [{ value: "typescript", label: "TypeScript" }, { value: "python", label: "Python" }] })) as TemplateLanguage;
-      }
-      language ??= "typescript";
-
-      // Template
-      let template = f.template;
       if (f.type && !DEFAULT_FOR_TYPE[f.type as ResourceType]) {
         throw new CliError(`Unknown type "${f.type}"`, { hint: `Use one of: ${Object.keys(DEFAULT_FOR_TYPE).join(", ")}` });
       }
-      const candidates = availableTemplates(language).filter((t) => !f.type || t.type === f.type);
-      if (!template && ask && candidates.length > 1) {
-        template = bail(
-          await select({ message: "Template", options: candidates.map((t) => ({ value: t.id, label: t.title, hint: t.description })), initialValue: f.type ? DEFAULT_FOR_TYPE[f.type as ResourceType] : "basic-tool" }),
-        ) as string;
+
+      // What are you building? (type, then template), then the language that template exists in.
+      let type = f.type as ResourceType | undefined;
+      let template = f.template;
+      if (ask && !template && !type) {
+        type = bail(
+          await select({
+            message: "What are you building?",
+            options: (Object.keys(TYPE_INFO) as ResourceType[]).map((t) => ({ value: t, label: TYPE_INFO[t].label, hint: TYPE_INFO[t].hint })),
+            initialValue: "tool" as ResourceType,
+          }),
+        );
       }
-      template ??= f.type ? DEFAULT_FOR_TYPE[f.type as ResourceType] : "basic-tool";
+      if (ask && !template) {
+        const forType = TEMPLATES.filter((t) => (!type || t.type === type) && (!language || existsSync(templatePath(language, t.id))));
+        if (forType.length > 1) {
+          template = bail(
+            await select({
+              message: "Start from",
+              options: forType.map((t) => ({ value: t.id, label: t.title, hint: t.description })),
+              initialValue: type ? DEFAULT_FOR_TYPE[type] : "basic-tool",
+            }),
+          );
+        } else if (forType.length === 1) template = forType[0]!.id;
+      }
+      template ??= type ? DEFAULT_FOR_TYPE[type] : "basic-tool";
       const info = TEMPLATES.find((t) => t.id === template);
       if (!info) throw new CliError(`Unknown template "${template}"`, { hint: `Templates: ${TEMPLATES.map((t) => t.id).join(", ")}` });
       if (f.type && info.type !== f.type) throw new CliError(`Template ${template} creates a ${info.type}, not a ${f.type}`);
+      if (!language && ask) {
+        const langs = (["typescript", "python"] as const).filter((l) => existsSync(templatePath(l, info.id)));
+        language =
+          langs.length > 1
+            ? bail(await select({ message: "Language", options: [{ value: "typescript" as TemplateLanguage, label: "TypeScript", hint: "Node 20+" }, { value: "python" as TemplateLanguage, label: "Python", hint: "3.11+" }] }))
+            : langs[0];
+      }
+      language ??= "typescript";
       const src = templatePath(language, template);
       if (!existsSync(src)) {
         throw new CliError(`There is no ${language} ${template} template yet`, {
@@ -240,12 +280,12 @@ Examples:
       // Name and id
       let name = f.name;
       if (!name && ask) {
-        name = bail(await text({ message: "Resource name", placeholder: "Weather forecast", validate: (v) => (v && v.trim().length > 0 ? undefined : "A name is required") })) as string;
+        name = bail(await text({ message: "Name", placeholder: "Weather forecast", validate: (v) => (v && v.trim().length > 0 ? undefined : "A name is required") })).trim();
       }
-      if (!name && !f.id) throw new CliError("A name or id is required", { hint: 'Pass --name "My resource" (or run interactively in a terminal).' });
+      if (!name && !f.id) throw new CliError("A name or id is required", { hint: 'Pass --name "My resource" (or run it in a terminal to be asked).' });
       let id = f.id ?? slugify(name ?? "");
       if (!f.id && ask) {
-        id = bail(await text({ message: "Resource id", initialValue: id, validate: (v) => validateId(v ?? "") })) as string;
+        id = bail(await text({ message: "Id (used in the registry; it cannot change later)", initialValue: id, validate: (v) => validateId(v ?? "") }));
       }
       const idProblem = validateId(id);
       if (idProblem) throw new CliError(`Invalid id "${id}": ${idProblem}`);
@@ -253,48 +293,83 @@ Examples:
 
       // Directory
       let dir = f.dir ?? dirArg;
-      if (!dir && ask) dir = bail(await text({ message: "Directory", initialValue: `./${id}` })) as string;
+      if (!dir && ask) dir = bail(await text({ message: "Folder", initialValue: `./${id}` }));
       const target = resolve(dir ?? id);
       if (existsSync(target) && readdirSync(target).length > 0 && !f.force) {
         if (ask) {
           const ok = bail(await confirm({ message: `${relative(process.cwd(), target) || target} is not empty. Write into it anyway?`, initialValue: false }));
-          if (!ok) process.exit(EXIT.FAILURE);
+          if (!ok) {
+            cancel("Cancelled; nothing was created.");
+            process.exit(EXIT.FAILURE);
+          }
         } else throw new CliError(`${target} exists and is not empty`, { hint: "Choose another --dir, or pass --force." });
       }
       if (existsSync(join(target, "tapaworker.resource.yaml")) && !f.force) {
         throw new CliError(`${target} already contains a resource`, { hint: "Pass --force to overwrite it." });
       }
 
-      const author = f.author ?? gitAuthor();
-      mkdirSync(target, { recursive: true });
-      const files = renderTemplate(src, target, { resource_id: id, resource_name: name, author_name: author });
-
-      if (f.install && language === "python") installPython(target, g);
-
-      // The result must be valid out of the box.
-      const check = validateManifestFile(join(target, "tapaworker.resource.yaml"), { project: true });
-      if (!check.valid) {
-        if (!g.json) out(g, renderIssues(check.errors, check.source?.text));
-        throw new CliError(`The ${template} template produced an invalid manifest`, { hint: "This is a bug in the template; please report it." });
+      // Install now?
+      let install = f.install ?? false;
+      if (ask && f.install === undefined) {
+        install = bail(
+          await confirm({
+            message: language === "python" ? "Create .venv and install the SDK and pytest now?" : "Install dependencies now (npm install)?",
+            initialValue: true,
+          }),
+        );
       }
 
       const relDir = relative(process.cwd(), target) || ".";
+      if (ask) boxNote([`${c.dim("type")}      ${TYPE_INFO[info.type].label} · ${info.title}`, `${c.dim("language")}  ${language === "python" ? "Python" : "TypeScript"}`, `${c.dim("id")}        ${id}`, `${c.dim("folder")}    ${relDir}`].join("\n"), name);
+      else if (!g.json) header(g, "create", `${id} · ${language} ${template}`);
+
+      const author = f.author ?? gitAuthor();
+      const s = steps(g);
+      let files: string[];
+      try {
+        s.step(`Copying the ${info.title.toLowerCase()} template`);
+        mkdirSync(target, { recursive: true });
+        files = renderTemplate(src, target, { resource_id: id, resource_name: name, author_name: author });
+        s.done(`Copied the ${info.title.toLowerCase()} template ${c.dim(`(${files.length} files)`)}`);
+
+        // The result must be valid out of the box.
+        s.step("Checking tapaworker.resource.yaml");
+        const check = validateManifestFile(join(target, "tapaworker.resource.yaml"), { project: true });
+        if (!check.valid) {
+          s.fail();
+          if (!g.json) out(g, renderIssues(check.errors, check.source?.text));
+          throw new CliError(`The ${template} template produced an invalid manifest`, { hint: "This is a bug in the template; please report it." });
+        }
+        s.done("Manifest is valid");
+
+        if (install) {
+          if (language === "python") installPython(target, s);
+          else installNode(target, s);
+          s.done();
+        }
+      } catch (err) {
+        s.fail();
+        throw err;
+      } finally {
+        s.stop();
+      }
+
       if (g.json) {
         return printJson({ ok: true, dir: target, id, name, language, template, type: info.type, files: files.sort() });
       }
-      const next = [
-        relDir !== "." ? `cd ${relDir}` : undefined,
-        language === "python" && !f.install ? `python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   ${c.dim("# SDK + pytest")}` : undefined,
-        language === "typescript" ? `npm install           ${c.dim("# SDK, types and test helpers")}` : undefined,
-        `tapaworker dev        ${c.dim("# playground at http://localhost:4799")}`,
-        `tapaworker test       ${c.dim("# standard test report")}`,
-        `tapaworker package    ${c.dim("# dist/<id>-<version>.tapaworker.tgz")}`,
-      ].filter(Boolean) as string[];
-      const summary = `${sym.ok} Created ${c.bold(id)} ${c.dim(`(${language} ${template}, ${files.length} files)`)} in ${c.cyan(relDir)}`;
+      const next: NextStep[] = [
+        ...(relDir !== "." ? ([[`cd ${relDir}`]] as NextStep[]) : []),
+        ...(language === "python" && !install ? ([[`python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"`, "SDK + pytest"]] as NextStep[]) : []),
+        ...(language === "typescript" && !install ? ([["npm install", "SDK, types and test helpers"]] as NextStep[]) : []),
+        ["tapaworker dev", "try it in the playground at http://localhost:4799"],
+        ["tapaworker test", "the standard test report"],
+      ];
+      const summary = `Created ${c.bold(id)} ${c.dim(`(${language} ${template}, ${files.length} files)`)} in ${c.cyan(relDir)}`;
       if (ask) outro(summary);
-      else out(g, summary);
-      out(g, "");
-      out(g, "Next steps:");
-      for (const n of next) out(g, `  ${n}`);
+      else {
+        gap(g);
+        resultLine(g, true, summary);
+      }
+      nextSteps(g, next);
     });
 }
