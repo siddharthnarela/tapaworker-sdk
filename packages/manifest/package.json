@@ -1,6 +1,6 @@
 {
   "name": "@tapaworker/manifest",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Load, parse and validate TapAworker resource manifests (tapaworker.resource.yaml)",
   "license": "Apache-2.0",
   "repository": {
