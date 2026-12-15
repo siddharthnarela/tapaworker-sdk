@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import type { Command } from "commander";
 import { generateDocs, permissionVocabulary, validateManifestFile } from "@tapaworker/manifest";
 import { requireValidProject, locateProject } from "../lib/project.js";
-import { CliError, EXIT, c, heading, out, printJson, renderIssues, sym, table, type GlobalOptions } from "../lib/ui.js";
+import { CliError, EXIT, c, header, nextSteps, out, printJson, renderIssues, result as resultLine, sym, table, type GlobalOptions } from "../lib/ui.js";
 
 export function registerInspectCommands(program: Command, globals: (cmd: Command) => GlobalOptions): void {
   program
@@ -27,14 +27,23 @@ export function registerInspectCommands(program: Command, globals: (cmd: Command
       if (g.json) {
         printJson({ valid: !failed, file: relative(process.cwd(), path) || path, errors: result.errors, warnings: result.warnings });
       } else {
-        heading(g, "validate", relative(process.cwd(), path) || path);
-        out(g);
+        header(g, "validate", relative(process.cwd(), path) || path);
         const text = result.source?.text;
         if (result.errors.length) out(g, renderIssues(result.errors, text) + "\n");
         if (result.warnings.length) out(g, renderIssues(result.warnings, text, { frames: g.verbose ?? false }) + "\n");
         const m = result.manifest as { id?: string; version?: string; actions?: unknown[] } | undefined;
         const counts = `${result.errors.length} error${result.errors.length === 1 ? "" : "s"}, ${result.warnings.length} warning${result.warnings.length === 1 ? "" : "s"}`;
-        out(g, failed ? `${sym.fail} ${c.red("Invalid")} ${c.dim(`(${counts})`)}` : `${sym.ok} ${c.green("Valid")} ${m?.id ?? ""}@${m?.version ?? ""} ${c.dim(`(${m?.actions?.length ?? 0} actions, ${counts})`)}`);
+        if (failed) resultLine(g, false, c.red("Invalid"), counts);
+        else resultLine(g, result.warnings.length ? "warn" : true, `${c.green("Valid")} ${c.bold(`${m?.id ?? ""}@${m?.version ?? ""}`)}`, `${m?.actions?.length ?? 0} action${m?.actions?.length === 1 ? "" : "s"} · ${counts}`);
+        nextSteps(
+          g,
+          failed
+            ? [["tapaworker validate", "again after fixing the lines above"]]
+            : [
+                ["tapaworker dev", "try the actions in the playground"],
+                ["tapaworker test", "the standard test report"],
+              ],
+        );
       }
       process.exitCode = failed ? EXIT.FAILURE : EXIT.OK;
     });
@@ -49,8 +58,7 @@ export function registerInspectCommands(program: Command, globals: (cmd: Command
       const m = p.resolved;
       if (g.json || o.resolved) return printJson(m);
       const vocab = permissionVocabulary();
-      heading(g, "inspect", `${m.id}@${m.version}`);
-      out(g);
+      header(g, "inspect", `${m.id}@${m.version}`);
       out(g, `${c.bold(m.name)}  ${c.dim(m.type)}`);
       out(g, c.dim(m.description));
       out(g);
@@ -104,7 +112,7 @@ export function registerInspectCommands(program: Command, globals: (cmd: Command
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, md);
       if (g.json) return printJson({ ok: true, file: target });
-      out(g, `${sym.ok} Wrote ${relative(process.cwd(), target) || target}`);
+      resultLine(g, true, `Wrote ${c.cyan(relative(process.cwd(), target) || target)}`, `${(p.resolved.actions ?? []).length} actions documented`);
     });
 
 }

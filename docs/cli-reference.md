@@ -23,6 +23,18 @@ npm install --global @tapaworker/cli      # or: npx @tapaworker/cli <command>
 | `2` | Not available: `deploy`, `deployment-status`, `rollback` (deployment is done by TapAworker) |
 | `64` | Bad usage: unknown option or missing argument |
 
+## Output
+
+In a terminal, commands show a header with the CLI version, one line per step with a spinner while it runs and its
+time when it ends, a ✓ or ✗ summary, and a **Next** box with the commands that usually come next. Errors start with
+✗ and, when there is one, a `fix:` line that says what to do.
+
+When the output is not a terminal (a pipe, a file, or `CI` is set) there are no spinners and no boxes: the same summary
+lines and a plain `Next:` list. `--json` prints JSON only on stdout, with progress on stderr. Its shape and the exit
+codes do not depend on any of this. `--verbose` adds each step as a line on stderr in plain mode.
+
+`tapaworker --help` lists the commands in four groups: Start, Build, Publish and Account.
+
 ## Environment variables
 
 | Variable | Used for |
@@ -39,7 +51,9 @@ npm install --global @tapaworker/cli      # or: npx @tapaworker/cli <command>
 
 ### `tapaworker create [dir]`
 
-Create a project from a template. Without options it asks interactively.
+Create a project from a template. In a terminal, without `--name` or `--id`, it asks: what you are building (tool,
+integration, skill, workflow, data connector or knowledge processor), which template to start from, the language, the
+name, the id, the folder, and whether to install dependencies now. Options you pass are not asked again.
 
 | Option | Meaning |
 |---|---|
@@ -50,7 +64,7 @@ Create a project from a template. Without options it asks interactively.
 | `--id <id>` | Resource id (kebab-case) |
 | `-d, --dir <dir>` | Target directory (same as `[dir]`) |
 | `--author <name>` | Author (default: `git config user.name`) |
-| `--install` | Python: create `.venv` and install the SDK, dependencies and pytest ([Python packages](quickstart.md#python-packages)) |
+| `--install` | Install dependencies now. TypeScript: `npm install`. Python: create `.venv` and install the SDK, dependencies and pytest ([Python packages](quickstart.md#python-packages)) |
 | `-f, --force` | Write into a non-empty directory |
 | `--list` | List templates |
 

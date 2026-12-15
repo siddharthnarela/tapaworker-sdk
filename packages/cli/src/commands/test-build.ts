@@ -2,36 +2,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { Command } from "commander";
-import { spinner } from "@clack/prompts";
 import { formatReport } from "@tapaworker/testing";
 import { buildProject, packageProject } from "../lib/artifact.js";
 import { WORK_DIR } from "../lib/runtime.js";
 import { runTestSuite } from "../lib/test-suite.js";
-import { EXIT, c, duration, heading, interactive, out, printJson, sym, type GlobalOptions } from "../lib/ui.js";
-
-function progressReporter(g: GlobalOptions): { update(msg: string): void; stop(): void } {
-  if (!interactive(g)) {
-    return {
-      update: (msg) => {
-        if (g.verbose && !g.json) process.stderr.write(c.dim(`  ${msg}\n`));
-      },
-      stop: () => undefined,
-    };
-  }
-  const s = spinner();
-  let started = false;
-  return {
-    update(msg) {
-      if (!started) {
-        s.start(msg);
-        started = true;
-      } else s.message(msg);
-    },
-    stop() {
-      if (started) s.clear();
-    },
-  };
-}
+import { EXIT, c, details, duration, gap, header, nextSteps, out, printJson, result as resultLine, steps, type GlobalOptions } from "../lib/ui.js";
 
 const rel = (p: string) => relative(process.cwd(), p) || p;
 
@@ -55,7 +30,8 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
     .action(async (o: { action?: string; offline?: boolean; skipUnit?: boolean; report: string }, cmd: Command) => {
       const g = globals(cmd);
       const started = Date.now();
-      const p = progressReporter(g);
+      header(g, "test");
+      const p = steps(g);
       let result;
       try {
         result = await runTestSuite({
@@ -63,8 +39,12 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
           ...(o.action ? { action: o.action } : {}),
           offline: o.offline ?? false,
           skipUnit: o.skipUnit ?? false,
-          onProgress: (m) => p.update(m),
+          onProgress: (m) => p.step(m),
         });
+        p.done();
+      } catch (err) {
+        p.fail();
+        throw err;
       } finally {
         p.stop();
       }
@@ -73,14 +53,24 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
       writeFileSync(reportPath, JSON.stringify(result.report, null, 2) + "\n");
       if (g.json) printJson(result.report);
       else {
-        heading(g, "test", `${result.report.resource.id}@${result.report.resource.version}`);
-        out(g);
+        const ready = result.report.result === "READY_FOR_REVIEW";
+        const ref = `${result.report.resource.id}@${result.report.resource.version}`;
+        gap(g);
         if (g.verbose && result.unit?.output) {
           out(g, c.dim(result.unit.output.trim()));
           out(g);
         }
         out(g, formatReport(result.report, { colors: c, ...(g.verbose ? { verbose: true } : {}) }));
-        out(g, c.dim(`\nReport: ${rel(reportPath)} · ${duration(Date.now() - started)}`));
+        out(g, c.dim(`\n${ref} · report ${rel(reportPath)} · ${duration(Date.now() - started)}`));
+        nextSteps(
+          g,
+          ready
+            ? [["tapaworker package", `test and build the upload for ${ref}`]]
+            : [
+                ["tapaworker test --verbose", "every check, with test output"],
+                ["tapaworker validate", "manifest problems with line numbers and fixes"],
+              ],
+        );
       }
       process.exitCode = result.report.result === "READY_FOR_REVIEW" ? EXIT.OK : EXIT.FAILURE;
     });
@@ -94,17 +84,23 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
     .action(async (o: { hostPlatform?: boolean; arch: "x86_64" | "arm64" }, cmd: Command) => {
       const g = globals(cmd);
       const started = Date.now();
-      const p = progressReporter(g);
+      header(g, "build");
+      const p = steps(g);
       let built;
       try {
-        built = await buildProject({ ...(g.project ? { project: g.project } : {}), hostPlatform: o.hostPlatform ?? false, arch: o.arch, onProgress: (m) => p.update(m) });
+        built = await buildProject({ ...(g.project ? { project: g.project } : {}), hostPlatform: o.hostPlatform ?? false, arch: o.arch, onProgress: (m) => p.step(m) });
+        p.done();
+      } catch (err) {
+        p.fail();
+        throw err;
       } finally {
         p.stop();
       }
       if (g.json) return printJson({ ok: true, staging_dir: built.stagingDir, id: built.manifest.id, version: built.manifest.version, language: built.language });
-      out(g, `${sym.ok} Built ${c.bold(`${built.manifest.id}@${built.manifest.version}`)} ${c.dim(`(${built.language}, ${duration(Date.now() - started)})`)}`);
-      out(g, c.dim(`  ${rel(built.stagingDir)}`));
-      out(g, `  Next: ${c.bold("tapaworker package")}`);
+      gap(g);
+      resultLine(g, true, `Built ${c.bold(`${built.manifest.id}@${built.manifest.version}`)}`, `${built.language} · ${duration(Date.now() - started)}`);
+      details(g, [["output", rel(built.stagingDir)]]);
+      nextSteps(g, [["tapaworker package", "run the tests and create the upload file"]]);
     });
 
   program
@@ -120,7 +116,8 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
     .action(async (o: { skipTests?: boolean; allowNotReady?: boolean; offline?: boolean; outDir?: string; hostPlatform?: boolean; arch: "x86_64" | "arm64" }, cmd: Command) => {
       const g = globals(cmd);
       const started = Date.now();
-      const p = progressReporter(g);
+      header(g, "package");
+      const p = steps(g);
       let res;
       try {
         res = await packageProject({
@@ -131,8 +128,12 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
           hostPlatform: o.hostPlatform ?? false,
           arch: o.arch,
           ...(o.outDir ? { outDir: o.outDir } : {}),
-          onProgress: (m) => p.update(m),
+          onProgress: (m) => p.step(m),
         });
+        p.done();
+      } catch (err) {
+        p.fail();
+        throw err;
       } finally {
         p.stop();
       }
@@ -140,11 +141,21 @@ TypeScript tests (tests/**/*.test.ts) run with node:test; Python tests run with 
         return printJson({ ok: true, artifact: res.artifactPath, content_digest: res.contentDigest, result: res.report.result, files: res.files });
       }
       const size = res.files.reduce((n, f) => n + f.size, 0);
-      out(g, `${sym.ok} Packaged ${c.bold(`${res.manifest.id}@${res.manifest.version}`)} ${c.dim(`(${duration(Date.now() - started)})`)}`);
-      out(g, `  ${c.cyan(rel(res.artifactPath))}`);
-      out(g, c.dim(`  ${res.files.length} files, ${(size / 1024).toFixed(1)} KiB uncompressed`));
-      out(g, c.dim(`  content digest ${res.contentDigest}`));
-      out(g, `  Tests: ${res.report.result === "READY_FOR_REVIEW" ? c.green("READY FOR REVIEW") : c.red("NOT READY")}`);
-      if (res.report.result !== "READY_FOR_REVIEW") process.exitCode = EXIT.FAILURE;
+      const ready = res.report.result === "READY_FOR_REVIEW";
+      gap(g);
+      resultLine(g, ready ? true : "warn", `Packaged ${c.bold(`${res.manifest.id}@${res.manifest.version}`)}`, duration(Date.now() - started));
+      details(g, [
+        ["artifact", c.cyan(rel(res.artifactPath))],
+        ["contents", `${res.files.length} files, ${size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MiB` : `${(size / 1024).toFixed(1)} KiB`} uncompressed`],
+        ["digest", c.dim(res.contentDigest)],
+        ["tests", ready ? c.green("READY FOR REVIEW") : c.red("NOT READY")],
+      ]);
+      nextSteps(
+        g,
+        ready
+          ? [["tapaworker publish --wait", "upload it for validation and review"]]
+          : [["tapaworker test", "see what failed; the registry rejects a NOT READY artifact"]],
+      );
+      if (!ready) process.exitCode = EXIT.FAILURE;
     });
 }

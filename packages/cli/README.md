@@ -4,7 +4,7 @@ The `tapaworker` command for building TapAworker resources in TypeScript or Pyth
 
 | Command | What it does |
 |---|---|
-| `create` | Scaffold from a template (interactive, or `--language --type --template --name --id --dir`) |
+| `create` | Scaffold from a template: guided in a terminal (what you are building, template, language, name, folder, install now?), or `--language --type --template --name --id --dir --install` |
 | `dev` | Watch, re-validate, rebuild; interactive prompt and web playground at http://localhost:4799 |
 | `validate` | Schema + semantic rules + referenced files, with file:line and fix hints |
 | `inspect` | Resolved manifest: actions, permissions, network, configuration |
@@ -21,6 +21,8 @@ The `tapaworker` command for building TapAworker resources in TypeScript or Pyth
 | `deploy` `deployment-status` `rollback` | Exit 2: deployment is done by TapAworker, not by developers |
 
 Global options: `--json` (machine output), `-C/--project <dir>`, `--verbose`, `--no-color`.
+In a terminal: a header with the version, step spinners with timings, ✓/✗ summaries, a **Next** box and `fix:` hints on
+errors. In pipes and CI: the same lines without spinners or boxes. `--json` output and exit codes are unaffected.
 Exit codes: 0 ok, 1 failure, 2 not available, 64 usage. Registry API: `spec/registry-api.yaml` (typed client in `src/lib/registry-client.ts`).
 
 Environment: `TAPAWORKER_PYTHON` (interpreter for Python projects; default `.venv` then `python3`),
