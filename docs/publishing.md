@@ -6,7 +6,7 @@ TapAworker reviewer. Once it is approved and published, the workspaces you open 
 
 ## Before you start
 
-- **A developer account and a token.** Accounts are by invitation for now. Sign in to the [developer portal](https://developers.tapaworker.in) and make a token (`twp_…`) under **CLI tokens** ([scopes and limits](teams-and-access.md#cli-tokens)).
+- **A developer account and a token.** [Get an account](teams-and-access.md#get-an-account), sign in to the [developer portal](https://developers.tapaworker.in) and make a token (`twp_…`) under **CLI tokens** ([scopes and limits](teams-and-access.md#cli-tokens)).
 - **The current CLI**: `npm install --global @tapaworker/cli@latest` (0.4.1 or later).
 
 ### What the registry accepts
@@ -201,7 +201,9 @@ The CLI prints the registry's error code and a hint. The most common:
 | `visibility_in_use` | Another developer's published resource depends on yours, so it has to stay public |
 | `workflow_branch_not_supported` / `workflow_retry_not_supported` | Remove `when` / `on_error: retry` from the workflow's steps |
 | `dependency_invalid` / `undeclared_dependency` | A dependency is unpublished, yourself, part of a cycle or too deep, or a step uses one that is not declared |
-| `rate_limited` | 60 requests a minute per token, 20 uploads a day: wait |
+| `rate_limited` | 60 requests a minute per token, 20 uploads a day ([fewer for a new account](teams-and-access.md#new-accounts)): wait |
+| `new_account_limit` | A [new account](teams-and-access.md#new-accounts) can claim one request at a time |
+| `name_required` | Your account has no name yet. Add it under **Profile** in the portal: customers see who made a resource |
 | `api_version_unsupported` | Upgrade the CLI |
 
 The API itself is documented in [`spec/registry-api.yaml`](../spec/registry-api.yaml) (OpenAPI 3.1).

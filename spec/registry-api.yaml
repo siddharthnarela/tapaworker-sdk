@@ -36,10 +36,12 @@ info:
     | 409 | `invalid_state` | the operation is not allowed in the current state (e.g. yanking a yanked version) |
     | 409 | `upload_incomplete` | submitting an upload whose object is missing or whose size/checksum differs |
     | 409 | `request_unavailable` | claiming a request that is not open, or releasing one you have not claimed |
+    | 409 | `name_required` | uploading from an account that has no name yet (it is set in the developer portal) |
+    | 409 | `new_account_limit` | an account that signed up by itself claims a second request before its first version is approved |
     | 413 | `too_large` | declared artifact size over the limit (50 MB), or a JSON body over 1 MB |
     | 422 | `validation_error` | the body is well-formed JSON but a field is invalid (`hint` names the field) |
     | 426 | `api_version_unsupported` | unsupported `X-Tapaworker-Api` |
-    | 429 | `rate_limited` | over 60 requests/minute per token, or over 20 uploads/day per developer (`Retry-After` set) |
+    | 429 | `rate_limited` | over 60 requests/minute per token, or over the developer's uploads/day (20; fewer for a new account, see `whoami`) (`Retry-After` set) |
     | 500 | `internal` | unexpected server error |
     | 503 | `unavailable` | the registry is temporarily unavailable (`Retry-After` may be set) |
 
@@ -560,7 +562,7 @@ components:
       description: Not found or not visible (`not_found`).
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Conflict:
-      description: "`version_exists`, `id_taken`, `invalid_state`, `upload_incomplete` or `request_unavailable`."
+      description: "`version_exists`, `id_taken`, `invalid_state`, `upload_incomplete`, `request_unavailable`, `name_required` or `new_account_limit`."
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     TooLarge:
       description: Over a size limit (`too_large`).

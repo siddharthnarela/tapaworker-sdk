@@ -111,7 +111,7 @@ tapaworker package
 
 ## 7. Publish it
 
-Publishing needs a developer account, which is by invitation for now. Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**, then:
+Publishing needs a [developer account](teams-and-access.md#get-an-account). Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**, then:
 
 ```bash
 tapaworker login --token          # paste the token; input is hidden
