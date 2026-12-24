@@ -39,6 +39,7 @@ _PERMISSION_CODES = {
     "network_allow_required",
     "side_effects_understated",
     "approval_required",
+    "effect_mismatch",
 }
 _SECRET_PATTERNS = {
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),

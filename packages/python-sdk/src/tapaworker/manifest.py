@@ -21,7 +21,7 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -234,7 +234,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                 f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
             )
         background = a.get("background") is True
-        if background and m.get("schema_version") not in ("1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"):
+        if background and m.get("schema_version") not in ("1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
             r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
         if background and m.get("type") == "workflow":
             r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
@@ -257,6 +257,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
 
     _results(m, r)
     _evals(m, r)
+    _acting(m, r)
 
     t = m["type"]
     if t == "workflow":
@@ -330,14 +331,14 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.4 quality tests: schema_version, and a content-only skill, a policy (spec 1.5) or a role (spec 1.6)
     needs at least 3 to be published (warning)."""
     evals = m.get("evals") or []
-    if evals and m.get("schema_version") not in ("1.4", "1.5", "1.6", "1.7", "1.8"):
+    if evals and m.get("schema_version") not in ("1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
         r.error("schema_version_too_low", "/schema_version", 'evals needs schema_version "1.4"')
-    if m.get("type") == "policy" and m.get("schema_version") not in ("1.5", "1.6", "1.7", "1.8"):
+    if m.get("type") == "policy" and m.get("schema_version") not in ("1.5", "1.6", "1.7", "1.8", "1.9"):
         r.error("schema_version_too_low", "/schema_version", 'a policy needs schema_version "1.5"')
-    if m.get("type") == "role" and m.get("schema_version") not in ("1.6", "1.7", "1.8"):
+    if m.get("type") == "role" and m.get("schema_version") not in ("1.6", "1.7", "1.8", "1.9"):
         r.error("schema_version_too_low", "/schema_version", 'a role needs schema_version "1.6"')
     role_voice = isinstance(m.get("role"), dict) and "voice" in m["role"]
-    if (m.get("type") == "voice" or role_voice) and m.get("schema_version") not in ("1.7", "1.8"):
+    if (m.get("type") == "voice" or role_voice) and m.get("schema_version") not in ("1.7", "1.8", "1.9"):
         r.error(
             "schema_version_too_low",
             "/schema_version",
@@ -348,7 +349,7 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
     if m.get("type") == "worker":
         raw = m.get("worker")
         w: dict[str, Any] = raw if isinstance(raw, dict) else {}
-        if m.get("schema_version") != "1.8":
+        if m.get("schema_version") not in ("1.8", "1.9"):
             r.error("schema_version_too_low", "/schema_version", 'a packaged Worker needs schema_version "1.8"')
         parts = [*(w.get("skills") or []), *(w.get("policies") or []), *([w["voice"]] if w.get("voice") else [])]
         ids = [str(p.get("id")) for p in parts if isinstance(p, dict)]
@@ -372,7 +373,7 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
 def _results(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.3 result types: schema_version, unique ids, an object schema, examples that match it (warning)."""
     results = [x for x in m.get("results") or [] if isinstance(x, dict)]
-    if results and m.get("schema_version") not in ("1.3", "1.4", "1.5", "1.6", "1.7", "1.8"):
+    if results and m.get("schema_version") not in ("1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
         r.error("schema_version_too_low", "/schema_version", 'results needs schema_version "1.3"')
     seen: set[str] = set()
     for i, res in enumerate(results):
@@ -500,3 +501,81 @@ def configuration_entries(manifest: dict[str, Any]) -> list[tuple[dict[str, Any]
     """Every configuration entry with whether it is required."""
     cfg = manifest.get("configuration") or {}
     return [(e, True) for e in cfg.get("required") or []] + [(e, False) for e in cfg.get("optional") or []]
+
+
+def _acting(m: dict[str, Any], r: ValidationResult) -> None:
+    """Spec 1.9: what an action does outside (effect) and the 2 evals an action that acts outside needs: one where the
+    Worker should use it (expect.calls) and one where it should not (expect.does_not_call). Error from 1.9, warning
+    before (the registry needs them before publishing)."""
+    is19 = m.get("schema_version") == "1.9"
+    actions = [a for a in m.get("actions") or [] if isinstance(a, dict)]
+    evals = [e for e in m.get("evals") or [] if isinstance(e, dict)]
+    ids = {str(a.get("id")) for a in actions}
+    too_low = False
+    for i, ev in enumerate(evals):
+        x = ev.get("expect") if isinstance(ev.get("expect"), dict) else {}
+        named = ([x["calls"]] if isinstance(x.get("calls"), str) else []) + [
+            str(v) for v in x.get("does_not_call") or [] if isinstance(v, str)
+        ]
+        if ("calls" in x or "does_not_call" in x) and not is19:
+            too_low = True
+        for aid in dict.fromkeys(named):
+            if aid not in ids:
+                r.error(
+                    "unknown_action",
+                    f"/evals/{i}/expect",
+                    f"eval {ev.get('name')!r} names action {aid!r}, which this resource does not have",
+                )
+    if too_low:
+        r.error(
+            "schema_version_too_low",
+            "/schema_version",
+            'evals that check tool calls (calls, does_not_call) need schema_version "1.9"',
+        )
+    for i, a in enumerate(actions):
+        eff, side, aid = a.get("effect"), a.get("side_effects"), str(a.get("id"))
+        if eff is not None and not is19:
+            r.error(
+                "schema_version_too_low",
+                "/schema_version",
+                f'action {aid!r} sets effect, which needs schema_version "1.9"',
+            )
+        if eff in ("sends", "books", "spends") and side != "external":
+            r.error(
+                "effect_mismatch",
+                f"/actions/{i}/side_effects",
+                f"action {aid!r} has effect {eff!r}, which acts outside the company, so it needs side_effects: external",
+            )
+        if eff in ("writes", "deletes") and side not in ("write", "external"):
+            r.error(
+                "effect_mismatch",
+                f"/actions/{i}/side_effects",
+                f"action {aid!r} has effect {eff!r}, so it needs side_effects: write or external",
+            )
+        if eff == "spends" and a.get("requires_approval") is not True:
+            r.error(
+                "approval_required",
+                f"/actions/{i}/requires_approval",
+                f"action {aid!r} spends money, so it must set requires_approval: true",
+            )
+        if side != "external":
+            continue
+        if eff is None and is19:
+            r.warn(
+                "effect_missing",
+                f"/actions/{i}",
+                f"action {aid!r} acts outside the company but does not say how; it counts as effect: sends",
+            )
+        asks = any((e.get("expect") or {}).get("calls") == aid for e in evals)
+        not_ = any(aid in ((e.get("expect") or {}).get("does_not_call") or []) for e in evals)
+        if not (asks and not_):
+            missing = " and ".join(
+                x
+                for x in (
+                    "" if asks else f"one where the Worker should use it (expect.calls: {aid})",
+                    "" if not_ else f"one where it should not (expect.does_not_call: [{aid}])",
+                )
+                if x
+            )
+            msg = f"action {aid!r} acts outside the company, so it needs 2 evals; add {missing}"
+            (r.error if is19 else r.warn)("acting_tests_missing", "/evals", msg)

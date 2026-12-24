@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.8
+# TapAworker Resource Specification 1.9
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.8"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice and `"1.8"` for a packaged Worker; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.9"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker and `"1.9"` for an action's `effect` or evals that check tool calls; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -104,13 +104,43 @@ evals:                               # at most 20; a content-only skill, a polic
 
 - An eval is a short conversation (1-6 customer messages) and what the Worker's replies, all turns together, must show:
   `reply_contains` (every phrase), `reply_contains_any` (at least one), `reply_not_contains` (none). Matching is
-  case-insensitive. At least one check per eval.
+  case-insensitive. At least one check per eval. Spec 1.9 adds `calls` (the Worker tries to use this action of the
+  resource) and `does_not_call` (it uses none of these), section 2.3g.
 - A published skill's instructions (`SKILL.md`) have these sections, in the platform's skill format: `## When to use`,
   `## Method`, `## Hard rules`, `## Output format`, `## Examples` (`tapaworker publish` checks it:
   `skill_sections_missing`).
 - The platform runs them with a Worker that has the resource (for a skill: its instructions) on a sample business,
   with a real model, before review; a version whose evals fail is not approved. Write evals that test what the
   resource is for, and that a good Worker passes reliably.
+
+### 2.3g Actions that act outside the company (spec 1.9)
+
+```yaml
+actions:
+  - id: send_invite
+    side_effects: external
+    effect: sends                     # sends | books | writes | deletes | spends
+    requires_approval: true           # required for effect: spends
+evals:
+  - name: Invites when asked
+    messages: ["Please invite asha@example.com to Saturday's open day."]
+    expect: {calls: send_invite}
+  - name: Does not invite on a question
+    messages: ["What time does the open day start?"]
+    expect: {does_not_call: [send_invite]}
+```
+
+- `effect` says, in one word, what an action does outside the platform. Companies see it in plain words on the
+  Worker's page and in each approval. `sends`, `books` and `spends` need `side_effects: external`; `writes` and
+  `deletes` need `write` or `external`. An action with `side_effects: external` and no `effect` counts as `sends`.
+- On the platform every action with `side_effects: external` asks a person before it runs, in calls and chats too.
+  A company may let one such action run without asking for one Worker, up to a daily limit, but never one with
+  `effect: deletes` or `effect: spends`.
+- **Two tests per acting action.** Each action with `side_effects: external` needs an eval where the Worker should
+  use it (`expect.calls: <action id>`) and one where it should not (`<action id>` in `expect.does_not_call`):
+  `acting_tests_missing`. The registry needs them before it publishes a version.
+- **Tests never act.** In evals, the Lab and the developer test area the action is not run: the platform answers as a
+  person would have been asked and reports "would have sent ..." instead.
 
 ### 2.3c Policies (spec 1.5)
 
@@ -416,7 +446,7 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `permissions_mismatch` | Top-level `permissions` is not exactly the union of the actions' permissions (for a content-only skill it MUST be empty) |
 | `network_allow_required` | An `internet.*` permission is declared but `network.allow` is empty or missing |
 | `side_effects_understated` | An action's `side_effects` is weaker than the strongest `effect` of its permissions (order none < read < write < external) |
-| `approval_required` | An action with `risk: high` has `requires_approval: false` |
+| `approval_required` | An action with `risk: high`, or (spec 1.9) with `effect: spends`, does not set `requires_approval: true` |
 | `action_timeout_exceeds_execution` | An action's `timeout_seconds` exceeds `execution.timeout_seconds` (default 30) |
 | `schema_version_too_low` | The manifest uses a field newer than its `schema_version` (for example `background` needs `"1.2"`) |
 | `background_not_allowed` | A workflow's action sets `background: true` |
@@ -433,6 +463,10 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `knowledge_process_action_missing` | A knowledge processor has no action with id `process` |
 | `auth_secret_missing` | `auth.type` is `api_key` or `basic` but no required configuration entry is secret |
 | `dependency_file_mismatch` | `dependencies.file` does not suit `runtime.language` |
+| `effect_mismatch` | Spec 1.9: an action's `effect` does not suit its `side_effects` (`sends`, `books` and `spends` need `external`; `writes` and `deletes` need `write` or `external`) |
+| `unknown_action` | Spec 1.9: an eval's `expect.calls` or `expect.does_not_call` names an action this resource does not have |
+| `acting_tests_missing` | Spec 1.9: an action with `side_effects: external` lacks its 2 evals: one with `expect.calls: <id>` and one with `<id>` in `expect.does_not_call` (a warning below `"1.9"`; the registry needs them to publish) |
+| `effect_missing` (warning) | Spec 1.9: an action with `side_effects: external` sets no `effect` (it counts as `sends`) |
 | `file_not_found` | *Project mode only.* A referenced file is missing: schema paths, `instructions`, `runtime.entry`, `docs.readme`, `dependencies.file` (path-based schemas get the object and JSON Schema checks too) |
 
 Validators MAY also emit **warnings**, which never fail validation. Examples: an action whose `risk` is lower than one of its permissions' risk, a missing `examples` list, a missing tests directory, or an action that may run longer than 30 seconds without `background: true` (`long_action_not_background`).

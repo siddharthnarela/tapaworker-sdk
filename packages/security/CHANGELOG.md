@@ -1,5 +1,9 @@
 # @tapaworker/security
 
+## 0.6.0
+
+No changes in this release apart from the spec 1.9 schema it carries.
+
 ## 0.5.0
 
 No changes in this release.

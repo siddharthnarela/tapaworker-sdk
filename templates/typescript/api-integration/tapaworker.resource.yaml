@@ -1,4 +1,4 @@
-schema_version: "1.0"
+schema_version: "1.9"
 id: "{{resource_id}}"
 name: "{{resource_name}}"
 description: Connects Workers to a helpdesk REST API with an API key, to look up support tickets and open new ones for customers.
@@ -53,6 +53,7 @@ actions:
     output_schema: schemas/create_ticket.output.json
     permissions: [internet.write]
     side_effects: external
+    effect: writes
     idempotent: true
     risk: medium
     requires_approval: false
@@ -72,3 +73,12 @@ docs:
 metadata:
   categories: [support]
   tags: [helpdesk, tickets, support, api-key]
+# Spec 1.9: an action that acts outside the company needs 2 tests. Tests never really act: the platform reports what
+# would have happened.
+evals:
+  - name: Uses create_ticket when asked
+    messages: ["Please open a support ticket: the invoice page shows the wrong total."]
+    expect: {calls: create_ticket}
+  - name: Only reads on a question
+    messages: ["Which support tickets are open right now?"]
+    expect: {does_not_call: [create_ticket]}

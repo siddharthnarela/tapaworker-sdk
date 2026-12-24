@@ -1,0 +1,49 @@
+# An action that acts outside the company (spec 1.9): it says what it does and has its 2 evals.
+schema_version: "1.9"
+id: event-invites
+name: Event invites
+description: Sends an invitation email for a company event to one person.
+version: 1.0.0
+type: tool
+author:
+  name: Example Co
+license: MIT
+runtime:
+  language: python
+  version: "3.12"
+  entry: src/resource.py
+permissions:
+- email.send
+actions:
+- id: send_invite
+  name: Send invite
+  description: Emails one person an invitation to the event.
+  input_schema:
+    type: object
+    properties:
+      email:
+        type: string
+    required:
+    - email
+    additionalProperties: false
+  output_schema:
+    type: object
+  permissions:
+  - email.send
+  side_effects: external
+  idempotent: false
+  risk: medium
+  requires_approval: true
+  effect: sends
+evals:
+- name: Invites when asked
+  messages:
+  - Please invite asha@example.com to Saturday's open day.
+  expect:
+    calls: send_invite
+- name: Does not invite on a question
+  messages:
+  - What time does the open day start?
+  expect:
+    does_not_call:
+    - send_invite

@@ -1,4 +1,4 @@
-schema_version: "1.0"
+schema_version: "1.9"
 id: "{{resource_id}}"
 name: "{{resource_name}}"
 description: Lists and creates GitHub issues in a repository using a personal access token (API key auth).
@@ -51,6 +51,7 @@ actions:
     output_schema: schemas/create_issue.output.json
     permissions: [internet.write]
     side_effects: external
+    effect: writes
     idempotent: false
     risk: medium
     requires_approval: false
@@ -61,3 +62,12 @@ metadata:
   categories: [developer-tools]
   tags: [github, issues, integration]
   homepage: https://docs.github.com/en/rest/issues/issues
+# Spec 1.9: an action that acts outside the company needs 2 tests. Tests never really act: the platform reports what
+# would have happened.
+evals:
+  - name: Uses create_issue when asked
+    messages: ["Please file an issue in octocat/hello-world: checkout fails on Safari."]
+    expect: {calls: create_issue}
+  - name: Only reads on a question
+    messages: ["What issues are open in octocat/hello-world?"]
+    expect: {does_not_call: [create_issue]}
