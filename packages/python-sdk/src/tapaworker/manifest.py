@@ -513,7 +513,8 @@ def _acting(m: dict[str, Any], r: ValidationResult) -> None:
     ids = {str(a.get("id")) for a in actions}
     too_low = False
     for i, ev in enumerate(evals):
-        x = ev.get("expect") if isinstance(ev.get("expect"), dict) else {}
+        raw = ev.get("expect")
+        x: dict[str, Any] = raw if isinstance(raw, dict) else {}
         named = ([x["calls"]] if isinstance(x.get("calls"), str) else []) + [
             str(v) for v in x.get("does_not_call") or [] if isinstance(v, str)
         ]
