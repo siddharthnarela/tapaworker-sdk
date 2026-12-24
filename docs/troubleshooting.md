@@ -24,12 +24,14 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `acting_tests_missing` | An action that acts outside the company needs 2 evals: one where the Worker should use it (`expect: {calls: <action id>}`) and one where it should not (`expect: {does_not_call: [<action id>]}`). Tests never really act. |
 | `effect_mismatch` | `effect: sends`, `books` or `spends` needs `side_effects: external`; `writes` or `deletes` needs `write` or `external`. |
 | `unknown_action` | An eval names an action id this resource does not have. Check the spelling. |
+| `list_invalid` | A role's list has a problem the message names: the first field must be `type: text`, keys and labels must differ, and only a `choice` field has `options`. |
+| `list_protected_field` | A list about job applicants can't have a field for age, gender, religion, caste, marital status or similar. Remove the field. |
 | `side_effects_understated` | For example, `internet.write` implies `side_effects: external`. Raise the action's `side_effects`. |
 | `approval_required` | An action with `risk: high` must set `requires_approval: true`. |
 | `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
 | `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root; a Worker's bundled skills are in `docs/`. |
-| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.9"`, as a string in quotes. |
-| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, and `effect` or evals with `calls` / `does_not_call` `"1.9"`. |
+| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.10"`, as a string in quotes (`1.10` without quotes is the number 1.1). |
+| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, `effect` or evals with `calls` / `does_not_call` `"1.9"`, and a role's `lists` `"1.10"`. |
 | `evals_missing` (warning) | A skill, policy, role or Worker without code needs at least 3 [quality tests](content.md#quality-tests-evals) to be published. |
 
 ## Invocation errors (in `dev`, tests or the report)

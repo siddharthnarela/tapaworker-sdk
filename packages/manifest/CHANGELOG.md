@@ -1,5 +1,15 @@
 # @tapaworker/manifest
 
+## 0.7.0
+
+### Minor Changes
+
+- Spec 1.10: a role (or a packaged Worker's role) on an office-task base can bring `lists`, the records it keeps for a
+  business: fields, stages and which stages a person decides. Hiring the Worker creates them in the business's Records.
+  A new version in the same major may add fields and stages, not remove them. A list about job applicants can't have a field for age,
+  gender, religion, caste, marital status or similar. New codes: `list_invalid`, `duplicate_list_id`,
+  `list_protected_field`. Write `schema_version: "1.10"` in quotes.
+
 ## 0.6.0
 
 ### Minor Changes

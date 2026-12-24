@@ -32,10 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.6.0
+      - uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.7.0
         with:
           publish: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          cli-version: "0.6.0"
+          cli-version: "0.7.0"
           channel: production       # or staging (a separate registry with its own tokens)
           registry-token: ${{ secrets.TAPAWORKER_TOKEN }}   # a developer token with registry:publish
 ```
@@ -70,7 +70,7 @@ jobs:
 The action lives in this repository, so it is always tested together with the CLI it wraps. Workflows use it by path and tag:
 
 ```yaml
-- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.6.0
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.7.0
 ```
 
 Every SDK release tag (`vX.Y.Z`) therefore also publishes a matching version of the action. Bump `cli-version`'s default together with each SDK release (`scripts/release/check-versions.mjs` checks this). A Marketplace listing needs a repository with `action.yml` at its root. If we want one later, copy `action.yml`, `read-manifest.mjs`, this README and `LICENSE` into a separate repository and tag it in step with the SDK.
