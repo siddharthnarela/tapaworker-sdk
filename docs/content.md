@@ -168,10 +168,45 @@ evals:
 | `email_followup_assistant` | Writing: follow-up messages |
 | `outbound_appointment_setter` | Phone: books appointments |
 | `growth_executive` | Phone and email |
+| `advertising_specialist`, `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`, `marketing_strategist`, `operations_coordinator` | Office tasks the business's team gives it |
 
 - A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools and a `voice`.
 - Every id you add must be built in or already published.
 - **Duties are goals, not rules.** "Never give medical advice" in a duty is not enforced. Put it in a policy, and test it.
+
+### Lists the Worker keeps
+
+A role on an office-task base can bring up to 3 lists of records, such as site visits, orders or candidates. Hiring the Worker creates them in the business's **Records**, and the Worker keeps them up to date. This needs SDK 0.7.0 and `schema_version: "1.10"`. Keep the quotes: without them, 1.10 is the number 1.1.
+
+```yaml
+role:
+  base: operations_coordinator
+  title: site visit coordinator
+  duties:
+    - Keep the list of site visits complete and up to date
+    - Prepare a weekly summary of visits and open decisions
+  lists:
+    - id: site_visits
+      name: Site visits
+      item: visit
+      description: Every visit a buyer asked for, from the request to the decision.
+      fields:
+        - {key: buyer, label: Buyer}                 # the first field names the record
+        - {key: phone, label: Phone, type: phone}
+        - {key: budget, label: Budget, type: money, currency: INR}
+        - {key: home, label: Type of home, type: choice, options: [2 BHK, 3 BHK, Villa]}
+        - {key: visit_on, label: Visit date, type: date}
+      stages:
+        - {key: asked, label: Asked}
+        - {key: planned, label: Planned}
+        - {key: offer, label: Offer, person_decides: true}   # a person approves this move
+```
+
+- Set `person_decides: true` on stages that decide something about people or money. The Worker asks, and a person approves.
+- **`key` and `id` never change.** Later versions may add lists, fields, choices and stages. Removing one, or changing a field's type, needs a new major version, and a business that already has the list keeps all of it.
+- The business owns its lists. It can change them, and it keeps them when it lets the Worker go.
+- For a list about job applicants, set `hiring: true`. It can't have a field for age, gender, religion, caste, marital status or similar.
+- All field types and limits: [SPEC.md, section 2.3h](../spec/SPEC.md).
 
 ## A voice
 

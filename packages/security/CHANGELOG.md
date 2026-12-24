@@ -1,5 +1,9 @@
 # @tapaworker/security
 
+## 0.7.0
+
+Released with the other packages (spec 1.10: a role's `lists`).
+
 ## 0.6.0
 
 No changes in this release apart from the spec 1.9 schema it carries.

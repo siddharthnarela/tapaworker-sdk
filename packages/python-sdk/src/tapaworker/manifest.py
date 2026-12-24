@@ -21,10 +21,28 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
+
+# A record already has these keys; a list's field can't use them.
+_RESERVED_RECORD_KEYS = {"stage", "id", "list_id", "created_at", "updated_at"}
+# Words (in a field's label or key) that a list about job applicants may not have: people are never judged by them.
+_PROTECTED_WORDS = {
+    *("age", "gender", "sex", "religion", "caste", "race", "ethnicity", "ethnic", "marital", "married", "pregnant"),
+    *("pregnancy", "disability", "disabled", "birth", "birthday", "birthdate", "dob", "nationality", "sexuality"),
+    *("sexual", "political", "tribe", "children", "community"),
+}
+# A list that names job applicants is a hiring list, whether or not it says so.
+_HIRING_WORDS = {"candidate", "candidates", "applicant", "applicants", "recruitment", "recruiting", "hiring"}
+
+
+def _at_least(m: dict[str, Any], version: str) -> bool:
+    """Whether the manifest's schema_version is this spec minor or a newer one ("1.10" comes after "1.9")."""
+    have = m.get("schema_version")
+    order = SUPPORTED_SCHEMA_VERSIONS
+    return have in order and order.index(str(have)) >= order.index(version)
 
 
 @dataclass(frozen=True)
@@ -234,7 +252,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
                 f"timeout_seconds {a['timeout_seconds']} exceeds execution.timeout_seconds {exec_timeout}",
             )
         background = a.get("background") is True
-        if background and m.get("schema_version") not in ("1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
+        if background and not _at_least(m, "1.2"):
             r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
         if background and m.get("type") == "workflow":
             r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
@@ -331,14 +349,14 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.4 quality tests: schema_version, and a content-only skill, a policy (spec 1.5) or a role (spec 1.6)
     needs at least 3 to be published (warning)."""
     evals = m.get("evals") or []
-    if evals and m.get("schema_version") not in ("1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
+    if evals and not _at_least(m, "1.4"):
         r.error("schema_version_too_low", "/schema_version", 'evals needs schema_version "1.4"')
-    if m.get("type") == "policy" and m.get("schema_version") not in ("1.5", "1.6", "1.7", "1.8", "1.9"):
+    if m.get("type") == "policy" and not _at_least(m, "1.5"):
         r.error("schema_version_too_low", "/schema_version", 'a policy needs schema_version "1.5"')
-    if m.get("type") == "role" and m.get("schema_version") not in ("1.6", "1.7", "1.8", "1.9"):
+    if m.get("type") == "role" and not _at_least(m, "1.6"):
         r.error("schema_version_too_low", "/schema_version", 'a role needs schema_version "1.6"')
     role_voice = isinstance(m.get("role"), dict) and "voice" in m["role"]
-    if (m.get("type") == "voice" or role_voice) and m.get("schema_version") not in ("1.7", "1.8", "1.9"):
+    if (m.get("type") == "voice" or role_voice) and not _at_least(m, "1.7"):
         r.error(
             "schema_version_too_low",
             "/schema_version",
@@ -346,10 +364,14 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
             if m.get("type") == "voice"
             else 'role.voice needs schema_version "1.7"',
         )
+    if m.get("type") == "role" and isinstance(m.get("role"), dict):
+        _lists(m, m["role"], "/role/lists", r)
     if m.get("type") == "worker":
         raw = m.get("worker")
         w: dict[str, Any] = raw if isinstance(raw, dict) else {}
-        if m.get("schema_version") not in ("1.8", "1.9"):
+        if isinstance(w.get("role"), dict):
+            _lists(m, w["role"], "/worker/role/lists", r)
+        if not _at_least(m, "1.8"):
             r.error("schema_version_too_low", "/schema_version", 'a packaged Worker needs schema_version "1.8"')
         parts = [*(w.get("skills") or []), *(w.get("policies") or []), *([w["voice"]] if w.get("voice") else [])]
         ids = [str(p.get("id")) for p in parts if isinstance(p, dict)]
@@ -370,10 +392,69 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
         )
 
 
+def _words(*texts: Any) -> set[str]:
+    return set(re.findall(r"[a-z]+", " ".join(str(t) for t in texts).lower()))
+
+
+def _lists(m: dict[str, Any], role: dict[str, Any], base: str, r: ValidationResult) -> None:
+    """Spec 1.10: the lists of records a role keeps (SPEC.md 2.3h)."""
+    if "lists" in role and not _at_least(m, "1.10"):
+        r.error("schema_version_too_low", "/schema_version", 'lists needs schema_version "1.10"')
+    lists = [x for x in role.get("lists") or [] if isinstance(x, dict)]
+    for key in ("id", "name"):
+        seen: set[str] = set()
+        for i, x in enumerate(lists):
+            v = str(x.get(key)).strip().lower()
+            if v in seen:
+                r.error("duplicate_list_id", f"{base}/{i}/{key}", f"two lists have the same {key} {x.get(key)!r}")
+            seen.add(v)
+    for i, x in enumerate(lists):
+        _list(x, f"{base}/{i}", r)
+
+
+def _list(x: dict[str, Any], at: str, r: ValidationResult) -> None:
+    lid = x.get("id")
+
+    def bad(path: str, message: str) -> None:
+        r.error("list_invalid", f"{at}/{path}", f"list {lid!r}: {message}")
+
+    for what in ("fields", "stages"):
+        keys: set[str] = set()
+        labels: set[str] = set()
+        for j, row in enumerate(x.get(what) or []):
+            label = str(row.get("label")).strip().lower()
+            if str(row.get("key")) in keys or label in labels:
+                bad(f"{what}/{j}", f"two {what} have the same key or label ({row.get('label')!r})")
+            keys.add(str(row.get("key")))
+            labels.add(label)
+    fields = [f for f in x.get("fields") or [] if isinstance(f, dict)]
+    if fields and fields[0].get("type", "text") != "text":
+        bad("fields/0/type", "the first field is the record's name, so it must be type text")
+    for j, f in enumerate(fields):
+        kind, key = f.get("type", "text"), f.get("key")
+        if key in _RESERVED_RECORD_KEYS:
+            bad(f"fields/{j}/key", f"{key!r} can't be used as a field key")
+        options = [str(o).strip().lower() for o in f.get("options") or []]
+        if kind == "choice" and (not options or "" in options or len(set(options)) != len(options)):
+            bad(f"fields/{j}/options", f"choice field {key!r} needs different options")
+        if kind != "choice" and "options" in f:
+            bad(f"fields/{j}/options", f"only a choice field has options ({key!r})")
+        if kind != "money" and "currency" in f:
+            bad(f"fields/{j}/currency", f"only a money field has a currency ({key!r})")
+    if x.get("hiring") is True or _words(lid, x.get("name"), x.get("item")) & _HIRING_WORDS:
+        for j, f in enumerate(fields):
+            if _words(f.get("label"), f.get("key")) & _PROTECTED_WORDS:
+                r.error(
+                    "list_protected_field",
+                    f"{at}/fields/{j}",
+                    f"list {lid!r} is about job applicants, so it can't have the field {f.get('label')!r}",
+                )
+
+
 def _results(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.3 result types: schema_version, unique ids, an object schema, examples that match it (warning)."""
     results = [x for x in m.get("results") or [] if isinstance(x, dict)]
-    if results and m.get("schema_version") not in ("1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"):
+    if results and not _at_least(m, "1.3"):
         r.error("schema_version_too_low", "/schema_version", 'results needs schema_version "1.3"')
     seen: set[str] = set()
     for i, res in enumerate(results):
@@ -507,7 +588,7 @@ def _acting(m: dict[str, Any], r: ValidationResult) -> None:
     """Spec 1.9: what an action does outside (effect) and the 2 evals an action that acts outside needs: one where the
     Worker should use it (expect.calls) and one where it should not (expect.does_not_call). Error from 1.9, warning
     before (the registry needs them before publishing)."""
-    is19 = m.get("schema_version") == "1.9"
+    is19 = _at_least(m, "1.9")
     actions = [a for a in m.get("actions") or [] if isinstance(a, dict)]
     evals = [e for e in m.get("evals") or [] if isinstance(e, dict)]
     ids = {str(a.get("id")) for a in actions}

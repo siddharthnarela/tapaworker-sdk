@@ -48,8 +48,8 @@ The two Python packages are not on PyPI yet. Until they are, build them once fro
 
 ```bash
 python3.12 -m pip wheel --no-deps -w ~/tapaworker-wheels \
-  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.6.0#subdirectory=packages/python-sdk" \
-  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.6.0#subdirectory=packages/python-testing"
+  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.7.0#subdirectory=packages/python-sdk" \
+  "git+https://github.com/siddharthnarela/tapaworker-sdk@v0.7.0#subdirectory=packages/python-testing"
 export PIP_FIND_LINKS=~/tapaworker-wheels        # add this line to your shell profile
 ```
 
@@ -125,7 +125,7 @@ The registry runs every check again and a TapAworker reviewer approves the versi
 Add the GitHub Action to your repository, or start from a [repository template](../repo-templates/):
 
 ```yaml
-- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.6.0
+- uses: siddharthnarela/tapaworker-sdk/actions/resource-action@v0.7.0
 ```
 
 It runs `validate`, `test`, `build` and `package` on every push, and can submit the result when you push a version tag. See [the action's README](../actions/resource-action/README.md). For Python resources the action works once the Python packages are on PyPI.

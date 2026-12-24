@@ -11,9 +11,9 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.8 validators accept "1.0" to "1.8" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role, "1.7" for a voice (or a role that names one) and "1.8" for a packaged Worker.
+   * Version of the manifest format. Spec 1.10 validators accept "1.0" to "1.10" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role, "1.7" for a voice (or a role that names one), "1.8" for a packaged Worker, "1.9" for an action's effect or evals that check tool calls and "1.10" for a role's lists. Always in quotes.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7" | "1.8";
+  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7" | "1.8" | "1.9" | "1.10";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -435,6 +435,13 @@ export type RoleRefs1 = string[];
  */
 export type RoleRefs2 = string[];
 /**
+ * A field's or stage's key. It never changes: versions are matched on it.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "recordKey".
+ */
+export type RecordKey = string;
+/**
  * ISO 639-1 codes the voice is meant for; the first is the default.
  *
  * @minItems 1
@@ -541,6 +548,10 @@ export interface Action {
    * Per-action timeout; must not exceed execution.timeout_seconds.
    */
   timeout_seconds?: number;
+  /**
+   * Spec 1.9: what the action does outside the platform, in one word. sends (emails, messages, posts to people), books (appointments, reservations), writes (creates or changes records in another system), deletes (removes data in another system), spends (pays, refunds, buys). Companies see it in plain words; deletes and spends always ask a person. An action with side_effects external and no effect counts as sends.
+   */
+  effect?: "sends" | "books" | "writes" | "deletes" | "spends";
   /**
    * Spec 1.2: run this action as a background job. The platform offers it to Workers only in tasks (never during a live call or chat) and lets it run longer than 30 seconds (up to timeout_seconds). Not for workflow steps.
    */
@@ -664,6 +675,17 @@ export interface EvalCase {
      * @maxItems 10
      */
     reply_not_contains?: [string, ...string[]];
+    /**
+     * Spec 1.9: the Worker tries to use this action (an action id of this resource). An action that acts outside the company is never really run in a test: the platform asks for approval and reports what would have happened.
+     */
+    calls?: string;
+    /**
+     * Spec 1.9: the Worker uses none of these actions (action ids of this resource).
+     *
+     * @minItems 1
+     * @maxItems 10
+     */
+    does_not_call?: [string, ...string[]];
   };
 }
 /**
@@ -729,6 +751,84 @@ export interface Role {
    * Spec 1.7: the voice the role's phone Workers use (a built-in or published voice id). Default: the base's.
    */
   voice?: string;
+  /**
+   * Spec 1.10: the lists of records the Worker keeps for a business, for example candidates or orders. Office-task bases only. Hiring the Worker creates them in the business's Records and lets the Worker read and change them. A new version in the same major may add fields and stages, not remove them.
+   *
+   * @minItems 1
+   * @maxItems 3
+   */
+  lists?: [RecordList, ...RecordList[]];
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "recordList".
+ */
+export interface RecordList {
+  /**
+   * The list's id in the Worker. It never changes: a later version updates the list with the same id.
+   */
+  id: string;
+  /**
+   * What the business sees, for example "Site visits".
+   */
+  name: string;
+  /**
+   * One record, in words: "visit".
+   */
+  item: string;
+  /**
+   * What the list is for. The Worker and the business read it.
+   */
+  description: string;
+  /**
+   * The list is about people applying for work. Then it may have no field for age, gender, religion, caste, marital status or similar.
+   */
+  hiring?: boolean;
+  /**
+   * The columns. The first one is the record's name and must be type text.
+   *
+   * @minItems 1
+   * @maxItems 40
+   */
+  fields: [RecordField, ...RecordField[]];
+  /**
+   * The board's columns, in order. None: no board.
+   *
+   * @maxItems 12
+   */
+  stages?: RecordStage[];
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "recordField".
+ */
+export interface RecordField {
+  key: RecordKey;
+  label: string;
+  type?: "text" | "long_text" | "number" | "money" | "date" | "yes_no" | "choice" | "email" | "phone" | "link" | "file";
+  /**
+   * The choices of a choice field.
+   *
+   * @minItems 1
+   * @maxItems 40
+   */
+  options?: [string, ...string[]];
+  /**
+   * The currency of a money field (ISO 4217, default INR).
+   */
+  currency?: string;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "recordStage".
+ */
+export interface RecordStage {
+  key: RecordKey;
+  label: string;
+  /**
+   * The Worker may only suggest moving a record into or out of this stage; a person approves it. Use it for offers, rejections and other decisions about people or money.
+   */
+  person_decides?: boolean;
 }
 export interface Settings {
   stability?: number;

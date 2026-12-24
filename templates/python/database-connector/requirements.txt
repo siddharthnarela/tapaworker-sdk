@@ -1,4 +1,4 @@
-tapaworker-resource-sdk>=0.6,<0.7
+tapaworker-resource-sdk>=0.7,<0.8
 pydantic>=2.6,<3
 # PostgreSQL driver (SQLite support is in the standard library).
 psycopg[binary]>=3.2,<4

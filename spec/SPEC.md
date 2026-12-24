@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.9
+# TapAworker Resource Specification 1.10
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.9"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker and `"1.9"` for an action's `effect` or evals that check tool calls; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.10"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls and `"1.10"` for a role's `lists`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -208,7 +208,10 @@ evals: [...]                         # at least 3 (section 2.3b)
   medical advice") belongs in a policy, and in an eval that checks it.
 - The platform runs the role's evals with a Worker built from it (the base plus what the role adds) before review.
 - Bases the platform accepts today: `email_followup_assistant` (written follow-up), `outbound_appointment_setter`
-  (phone, books appointments), `growth_executive` (phone and email). Task-worker bases come later.
+  (phone, books appointments), `growth_executive` (phone and email), and for office tasks
+  (they work on tasks the business's team gives them and never call or chat with customers): `advertising_specialist`,
+  `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`,
+  `marketing_strategist` and `operations_coordinator`. Office Workers can also keep lists of records (section 2.3h).
 
 ### 2.3e Voices (spec 1.7)
 
@@ -262,6 +265,46 @@ evals: [...]                           # at least 3, for the whole Worker (secti
   (`worker_voice_conflict`). The role may still add built-in or published ids.
 - The platform runs the evals with a Worker built from the package, and voice checks for a bundled voice, before
   review. Businesses can then hire the Worker from the catalogue.
+
+### 2.3h Lists a Worker keeps (spec 1.10)
+
+A role on an office-task base (`role.lists`, or `worker.role.lists` in a packaged Worker) can bring up to 3 lists of
+records it keeps for a business, for example site visits, orders or candidates.
+
+```yaml
+schema_version: "1.10"               # in quotes: 1.10 without them is the number 1.1
+role:
+  base: operations_coordinator
+  # title, duties, ...
+  lists:
+    - id: site_visits                # never changes: a later version updates the list with this id
+      name: Site visits              # what the business sees
+      item: visit                    # one record, in words
+      description: Every visit a buyer asked for, from the request to the decision.
+      hiring: false                  # true: the list is about people applying for work
+      fields:                        # 1-40; the first one is the record's name (type text)
+        - {key: buyer, label: Buyer}
+        - {key: budget, label: Budget, type: money, currency: INR}
+        - {key: home, label: Type of home, type: choice, options: [2 BHK, 3 BHK]}
+        - {key: visit_on, label: Visit date, type: date}
+      stages:                        # 0-12, in order; none: no board
+        - {key: asked, label: Asked}
+        - {key: offer, label: Offer, person_decides: true}
+```
+
+- Field types: `text` (default), `long_text`, `number`, `money`, `date`, `yes_no`, `choice`, `email`, `phone`, `link`
+  and `file`.
+- Hiring the Worker creates its lists in the business's **Records** and lets this Worker read and change them. If the
+  business already has a list with that name, the new one gets a number after it. The business owns the lists: it can
+  change them, take the Worker's access away, and it keeps them when the Worker leaves.
+- The Worker finds, adds, changes and moves records by itself. Deleting a record, and moving one into or out of a stage
+  with `person_decides: true`, waits for a person's approval.
+- **Later versions only add.** When a business updates the Worker, new lists, fields, choices and stages are added to its Records.
+  Removing a list, field, choice or stage, or changing a field's type, needs a new major version (`breaking_change_requires_major`); a business that already has the list keeps all of it.
+- A list about job applicants (`hiring: true`, or an id, name or item that says candidate, applicant, hiring or
+  recruitment) may not have a field for age, gender, religion, caste, race, marital status, disability, date of birth or
+  similar (`list_protected_field`).
+- Evals run without a business's records, so check what the Worker says, not what is in a list.
 
 ### 2.3a Result types (spec 1.3)
 
@@ -466,6 +509,9 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `effect_mismatch` | Spec 1.9: an action's `effect` does not suit its `side_effects` (`sends`, `books` and `spends` need `external`; `writes` and `deletes` need `write` or `external`) |
 | `unknown_action` | Spec 1.9: an eval's `expect.calls` or `expect.does_not_call` names an action this resource does not have |
 | `acting_tests_missing` | Spec 1.9: an action with `side_effects: external` lacks its 2 evals: one with `expect.calls: <id>` and one with `<id>` in `expect.does_not_call` (a warning below `"1.9"`; the registry needs them to publish) |
+| `list_invalid` | Spec 1.10: a list's first field is not text, two fields or stages share a key or label, a choice field has no options, a key is reserved, or options / currency are on the wrong field type |
+| `duplicate_list_id` | Spec 1.10: two lists have the same id or name |
+| `list_protected_field` | Spec 1.10: a list about job applicants has a field for age, gender, religion, caste, marital status or similar |
 | `effect_missing` (warning) | Spec 1.9: an action with `side_effects: external` sets no `effect` (it counts as `sends`) |
 | `file_not_found` | *Project mode only.* A referenced file is missing: schema paths, `instructions`, `runtime.entry`, `docs.readme`, `dependencies.file` (path-based schemas get the object and JSON Schema checks too) |
 

@@ -303,6 +303,11 @@ function convertSchemaErrors(errors: ErrorObject[], root: unknown): RawIssue[] {
 type Obj = Record<string, unknown>;
 const asObj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+/** Whether the manifest's schema_version is this spec minor or a newer one ("1.10" comes after "1.9"). */
+const atLeast = (m: Obj, version: string): boolean => {
+  const order = SUPPORTED_SCHEMA_VERSIONS as readonly string[];
+  return order.indexOf(m.schema_version as string) >= order.indexOf(version);
+};
 const strs = (v: unknown): string[] => asArr(v).filter((x): x is string => typeof x === "string");
 
 function checkInlineSchema(schema: Obj, path: PathSegment[], isInput: boolean, issues: RawIssue[], file?: string): void {
@@ -409,6 +414,65 @@ function loadSchemaFile(projectDir: string, rel: string, manifestPath: PathSegme
 export const OAUTH_PROVIDERS = ["google", "microsoft", "hubspot", "salesforce", "slack"];
 export const MAX_OAUTH_SCOPES = 20;
 
+/** Keys a record already has; a list's field can't use them. */
+const RESERVED_RECORD_KEYS = new Set(["stage", "id", "list_id", "created_at", "updated_at"]);
+/** Words (in a field's label or key) that a list about job applicants may not have: people are never judged by them. */
+const PROTECTED_WORDS = new Set([
+  "age", "gender", "sex", "religion", "caste", "race", "ethnicity", "ethnic", "marital", "married", "pregnant", "pregnancy",
+  "disability", "disabled", "birth", "birthday", "birthdate", "dob", "nationality", "sexuality", "sexual", "political", "tribe",
+  "children", "community",
+]);
+/** A list that names job applicants is a hiring list, whether or not it says so. */
+const HIRING_WORDS = new Set(["candidate", "candidates", "applicant", "applicants", "recruitment", "recruiting", "hiring"]);
+const wordsOf = (...texts: unknown[]): string[] => texts.join(" ").toLowerCase().match(/[a-z]+/g) ?? [];
+
+/** Spec 1.10: the lists of records a role keeps (SPEC.md 2.3h). */
+function listIssues(m: Obj, role: Obj, base: PathSegment[], issues: RawIssue[]): void {
+  const lists = asArr(role.lists).map(asObj);
+  if (role.lists !== undefined && !atLeast(m, "1.10")) {
+    issues.push({ code: "schema_version_too_low", message: 'lists needs schema_version "1.10"', path: ["schema_version"], hint: 'Set schema_version: "1.10", in quotes.' });
+  }
+  for (const key of ["id", "name"] as const) {
+    const seen = new Set<string>();
+    lists.forEach((l, i) => {
+      const v = String(l[key]).trim().toLowerCase();
+      if (seen.has(v)) issues.push({ code: "duplicate_list_id", message: `Two lists have the same ${key} "${String(l[key])}"`, path: [...base, i, key], hint: `Give every list its own ${key}.` });
+      seen.add(v);
+    });
+  }
+  lists.forEach((l, i) => {
+    const at = [...base, i];
+    const bad = (message: string, path: PathSegment[], hint: string) => issues.push({ code: "list_invalid", message: `List "${String(l.id)}": ${message}`, path: [...at, ...path], hint });
+    for (const what of ["fields", "stages"] as const) {
+      const keys = new Set<string>();
+      const labels = new Set<string>();
+      asArr(l[what]).map(asObj).forEach((r, j) => {
+        const label = String(r.label).trim().toLowerCase();
+        if (keys.has(String(r.key)) || labels.has(label)) bad(`two ${what} have the same key or label ("${String(r.label)}")`, [what, j], "Give each its own key and label.");
+        keys.add(String(r.key));
+        labels.add(label);
+      });
+    }
+    const fields = asArr(l.fields).map(asObj);
+    if (fields[0] && (fields[0].type ?? "text") !== "text") bad("the first field is the record's name, so it must be type text", ["fields", 0, "type"], "Put a text field first, such as the person's or order's name.");
+    fields.forEach((x, j) => {
+      const type = x.type ?? "text";
+      if (RESERVED_RECORD_KEYS.has(String(x.key))) bad(`"${String(x.key)}" can't be used as a field key`, ["fields", j, "key"], "Choose another key.");
+      const options = strs(x.options).map((o) => o.trim().toLowerCase());
+      if (type === "choice" && (!options.length || options.includes("") || new Set(options).size !== options.length)) bad(`choice field "${String(x.key)}" needs different options`, ["fields", j, "options"], "List each choice once.");
+      if (type !== "choice" && x.options !== undefined) bad(`only a choice field has options ("${String(x.key)}")`, ["fields", j, "options"], "Remove options or set type: choice.");
+      if (type !== "money" && x.currency !== undefined) bad(`only a money field has a currency ("${String(x.key)}")`, ["fields", j, "currency"], "Remove currency or set type: money.");
+    });
+    if (l.hiring === true || wordsOf(l.id, l.name, l.item).some((w) => HIRING_WORDS.has(w))) {
+      fields.forEach((x, j) => {
+        if (wordsOf(x.label, x.key).some((w) => PROTECTED_WORDS.has(w))) {
+          issues.push({ code: "list_protected_field", message: `List "${String(l.id)}" is about job applicants, so it can't have the field "${String(x.label)}"`, path: [...at, "fields", j], hint: "Remove it. Applicants are never judged by age, gender, religion, caste, marital status or similar." });
+        }
+      });
+    }
+  });
+}
+
 function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Record<string, Obj>): RawIssue[] {
   const issues: RawIssue[] = [];
   const vocab = permissionVocabulary();
@@ -434,7 +498,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // results (spec 1.3): result types this resource defines
   const results = asArr(m.results).map(asObj);
-  if (results.length && !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+  if (results.length && !atLeast(m, "1.3")) {
     issues.push({
       code: "schema_version_too_low",
       message: 'results needs schema_version "1.3"',
@@ -484,22 +548,24 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // evals (spec 1.4): quality tests the platform runs
   const evals = asArr(m.evals);
-  if (evals.length && !["1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+  if (evals.length && !atLeast(m, "1.4")) {
     issues.push({ code: "schema_version_too_low", message: 'evals needs schema_version "1.4"', path: ["schema_version"], hint: 'Set schema_version: "1.4".' });
   }
-  if (type === "policy" && !["1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+  if (type === "policy" && !atLeast(m, "1.5")) {
     issues.push({ code: "schema_version_too_low", message: 'a policy needs schema_version "1.5"', path: ["schema_version"], hint: 'Set schema_version: "1.5".' });
   }
-  if (type === "role" && !["1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+  if (type === "role" && !atLeast(m, "1.6")) {
     issues.push({ code: "schema_version_too_low", message: 'a role needs schema_version "1.6"', path: ["schema_version"], hint: 'Set schema_version: "1.6".' });
   }
-  if ((type === "voice" || asObj(m.role).voice !== undefined) && !["1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+  if ((type === "voice" || asObj(m.role).voice !== undefined) && !atLeast(m, "1.7")) {
     issues.push({ code: "schema_version_too_low", message: type === "voice" ? 'a voice needs schema_version "1.7"' : 'role.voice needs schema_version "1.7"', path: ["schema_version"], hint: 'Set schema_version: "1.7".' });
   }
+  if (type === "role") listIssues(m, asObj(m.role), ["role", "lists"], issues);
+  if (type === "worker") listIssues(m, asObj(asObj(m.worker).role), ["worker", "role", "lists"], issues);
   // packaged Workers (spec 1.8)
   if (type === "worker") {
     const w = asObj(m.worker);
-    if (!["1.8", "1.9"].includes(m.schema_version as string)) {
+    if (!atLeast(m, "1.8")) {
       issues.push({ code: "schema_version_too_low", message: 'a packaged Worker needs schema_version "1.8"', path: ["schema_version"], hint: 'Set schema_version: "1.8".' });
     }
     const ids = [...asArr(w.skills), ...asArr(w.policies), ...(w.voice ? [w.voice] : [])].map((x) => String(asObj(x).id));
@@ -520,7 +586,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
   }
 
   // spec 1.9: what an action does outside (effect), and the 2 tests an action that acts outside needs
-  const is19 = m.schema_version === "1.9";
+  const is19 = atLeast(m, "1.9");
   const ownActions = new Set(actions.map((a) => String(a.id)));
   let callsTooLow = false;
   evals.forEach((ev, i) => {
@@ -685,7 +751,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
-    if (a.background === true && !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
+    if (a.background === true && !atLeast(m, "1.2")) {
       issues.push({
         code: "schema_version_too_low",
         message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,
