@@ -1,4 +1,4 @@
-schema_version: "1.0"
+schema_version: "1.9"
 id: "{{resource_id}}"
 name: "{{resource_name}}"
 description: Lets Workers read a workspace's Google Calendar and book meetings in it, using OAuth so no password is ever shared.
@@ -50,6 +50,7 @@ actions:
     output_schema: schemas/create_event.output.json
     permissions: [calendar.write, internet.write]
     side_effects: external
+    effect: books
     idempotent: false
     risk: medium
     requires_approval: false
@@ -67,3 +68,12 @@ docs:
 metadata:
   categories: [calendar]
   tags: [google, calendar, oauth, booking]
+# Spec 1.9: an action that acts outside the company needs 2 tests. Tests never really act: the platform reports what
+# would have happened.
+evals:
+  - name: Uses create_event when asked
+    messages: ["Please put a meeting with Asha in my calendar on Friday at 3 pm."]
+    expect: {calls: create_event}
+  - name: Only reads on a question
+    messages: ["What is in my calendar on Friday?"]
+    expect: {does_not_call: [create_event]}

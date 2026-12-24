@@ -1,5 +1,15 @@
 # @tapaworker/manifest
 
+## 0.6.0
+
+### Minor Changes
+
+- Spec 1.9: an action can say what it does outside the platform (`effect`: sends, books, writes, deletes, spends), and
+  evals can check tool calls (`expect.calls`, `expect.does_not_call`). An action with `side_effects: external` needs
+  2 evals, one where the Worker should use it and one where it should not (`acting_tests_missing`; a warning below
+  `schema_version: "1.9"`, which the registry needs before publishing). New codes: `effect_mismatch`,
+  `unknown_action`, `effect_missing` (warning). `effect: spends` must set `requires_approval: true`.
+
 ## 0.5.0
 
 No changes in this release.

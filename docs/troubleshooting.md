@@ -21,12 +21,15 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `unknown_permission` | Use a name from [`spec/permissions.yaml`](../spec/permissions.yaml). |
 | `permissions_mismatch` | The top-level `permissions` must be exactly the union of the actions' `permissions`. |
 | `network_allow_required` | An `internet.*` permission needs at least one host in `network.allow`. |
+| `acting_tests_missing` | An action that acts outside the company needs 2 evals: one where the Worker should use it (`expect: {calls: <action id>}`) and one where it should not (`expect: {does_not_call: [<action id>]}`). Tests never really act. |
+| `effect_mismatch` | `effect: sends`, `books` or `spends` needs `side_effects: external`; `writes` or `deletes` needs `write` or `external`. |
+| `unknown_action` | An eval names an action id this resource does not have. Check the spelling. |
 | `side_effects_understated` | For example, `internet.write` implies `side_effects: external`. Raise the action's `side_effects`. |
 | `approval_required` | An action with `risk: high` must set `requires_approval: true`. |
 | `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
 | `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root; a Worker's bundled skills are in `docs/`. |
-| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.8"`, as a string in quotes. |
-| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, and the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`. |
+| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.9"`, as a string in quotes. |
+| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, and `effect` or evals with `calls` / `does_not_call` `"1.9"`. |
 | `evals_missing` (warning) | A skill, policy, role or Worker without code needs at least 3 [quality tests](content.md#quality-tests-evals) to be published. |
 
 ## Invocation errors (in `dev`, tests or the report)

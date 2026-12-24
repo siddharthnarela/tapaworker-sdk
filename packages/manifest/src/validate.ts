@@ -434,7 +434,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // results (spec 1.3): result types this resource defines
   const results = asArr(m.results).map(asObj);
-  if (results.length && !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
+  if (results.length && !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
     issues.push({
       code: "schema_version_too_low",
       message: 'results needs schema_version "1.3"',
@@ -484,22 +484,22 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // evals (spec 1.4): quality tests the platform runs
   const evals = asArr(m.evals);
-  if (evals.length && !["1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
+  if (evals.length && !["1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'evals needs schema_version "1.4"', path: ["schema_version"], hint: 'Set schema_version: "1.4".' });
   }
-  if (type === "policy" && !["1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
+  if (type === "policy" && !["1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'a policy needs schema_version "1.5"', path: ["schema_version"], hint: 'Set schema_version: "1.5".' });
   }
-  if (type === "role" && !["1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
+  if (type === "role" && !["1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: 'a role needs schema_version "1.6"', path: ["schema_version"], hint: 'Set schema_version: "1.6".' });
   }
-  if ((type === "voice" || asObj(m.role).voice !== undefined) && !["1.7", "1.8"].includes(m.schema_version as string)) {
+  if ((type === "voice" || asObj(m.role).voice !== undefined) && !["1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
     issues.push({ code: "schema_version_too_low", message: type === "voice" ? 'a voice needs schema_version "1.7"' : 'role.voice needs schema_version "1.7"', path: ["schema_version"], hint: 'Set schema_version: "1.7".' });
   }
   // packaged Workers (spec 1.8)
   if (type === "worker") {
     const w = asObj(m.worker);
-    if (m.schema_version !== "1.8") {
+    if (!["1.8", "1.9"].includes(m.schema_version as string)) {
       issues.push({ code: "schema_version_too_low", message: 'a packaged Worker needs schema_version "1.8"', path: ["schema_version"], hint: 'Set schema_version: "1.8".' });
     }
     const ids = [...asArr(w.skills), ...asArr(w.policies), ...(w.voice ? [w.voice] : [])].map((x) => String(asObj(x).id));
@@ -518,6 +518,57 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
       hint: "Add evals: short conversations and what the Worker's replies must or must not contain.",
     });
   }
+
+  // spec 1.9: what an action does outside (effect), and the 2 tests an action that acts outside needs
+  const is19 = m.schema_version === "1.9";
+  const ownActions = new Set(actions.map((a) => String(a.id)));
+  let callsTooLow = false;
+  evals.forEach((ev, i) => {
+    const x = asObj(asObj(ev).expect);
+    const named = [...(typeof x.calls === "string" ? [x.calls] : []), ...strs(x.does_not_call)];
+    if ((x.calls !== undefined || x.does_not_call !== undefined) && !is19) callsTooLow = true;
+    for (const id of new Set(named)) {
+      if (!ownActions.has(id)) {
+        issues.push({ code: "unknown_action", message: `Eval "${String(asObj(ev).name)}" names action "${id}", which this resource does not have`, path: ["evals", i, "expect"], hint: `Use one of: ${[...ownActions].join(", ") || "(no actions)"}.` });
+      }
+    }
+  });
+  if (callsTooLow) {
+    issues.push({ code: "schema_version_too_low", message: 'evals that check tool calls (calls, does_not_call) need schema_version "1.9"', path: ["schema_version"], hint: 'Set schema_version: "1.9".' });
+  }
+  actions.forEach((a, i) => {
+    const eff = a.effect as string | undefined;
+    const side = a.side_effects as string;
+    const id = String(a.id);
+    if (eff !== undefined && !is19) {
+      issues.push({ code: "schema_version_too_low", message: `Action "${id}" sets effect, which needs schema_version "1.9"`, path: ["schema_version"], hint: 'Set schema_version: "1.9".' });
+    }
+    if (eff !== undefined && ["sends", "books", "spends"].includes(eff) && side !== "external") {
+      issues.push({ code: "effect_mismatch", message: `Action "${id}" has effect: ${eff}, which acts outside the company, so it needs side_effects: external`, path: ["actions", i, "side_effects"], hint: "Set side_effects: external." });
+    }
+    if (eff !== undefined && ["writes", "deletes"].includes(eff) && !["write", "external"].includes(side)) {
+      issues.push({ code: "effect_mismatch", message: `Action "${id}" has effect: ${eff}, so it needs side_effects: write or external`, path: ["actions", i, "side_effects"], hint: "Set side_effects: external when it changes another system, write when it changes the workspace." });
+    }
+    if (eff === "spends" && a.requires_approval !== true) {
+      issues.push({ code: "approval_required", message: `Action "${id}" spends money, so it must set requires_approval: true`, path: ["actions", i, "requires_approval"], hint: "Set requires_approval: true. A person always approves payments, refunds and purchases." });
+    }
+    if (side !== "external") return;
+    if (eff === undefined && is19) {
+      issues.push({ severity: "warning", code: "effect_missing", message: `Action "${id}" acts outside the company but does not say how; it counts as effect: sends`, path: ["actions", i], hint: "Set effect: sends, books, writes, deletes or spends." });
+    }
+    const asks = evals.some((ev) => asObj(asObj(ev).expect).calls === id);
+    const not = evals.some((ev) => strs(asObj(asObj(ev).expect).does_not_call).includes(id));
+    if (!asks || !not) {
+      const missing = [!asks ? `one where the Worker should use it (expect.calls: ${id})` : "", !not ? `one where it should not (expect.does_not_call: [${id}])` : ""].filter(Boolean).join(" and ");
+      issues.push({
+        severity: is19 ? "error" : "warning",
+        code: "acting_tests_missing",
+        message: `Action "${id}" acts outside the company, so it needs 2 evals; add ${missing}`,
+        path: ["evals"],
+        hint: is19 ? "Tests never really act: the platform reports what would have happened." : 'Set schema_version: "1.9" to write these evals. The registry needs them before publishing.',
+      });
+    }
+  });
 
   // duplicate_config_key
   const config = asObj(m.configuration);
@@ -634,7 +685,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: `Lower it to ${execTimeout} or less, or raise execution.timeout_seconds.`,
       });
     }
-    if (a.background === true && !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(m.schema_version as string)) {
+    if (a.background === true && !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.schema_version as string)) {
       issues.push({
         code: "schema_version_too_low",
         message: `Action "${String(a.id)}" sets background, which needs schema_version "1.2"`,
