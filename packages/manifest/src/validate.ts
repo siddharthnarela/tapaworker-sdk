@@ -432,6 +432,10 @@ function listIssues(m: Obj, role: Obj, base: PathSegment[], issues: RawIssue[]):
   if (role.lists !== undefined && !atLeast(m, "1.10")) {
     issues.push({ code: "schema_version_too_low", message: 'lists needs schema_version "1.10"', path: ["schema_version"], hint: 'Set schema_version: "1.10", in quotes.' });
   }
+  if (role.helpers !== undefined && !atLeast(m, "1.12")) {
+    // spec 1.12: temporary helpers (SPEC.md 2.3i)
+    issues.push({ code: "schema_version_too_low", message: 'helpers needs schema_version "1.12"', path: ["schema_version"], hint: 'Set schema_version: "1.12", in quotes.' });
+  }
   for (const key of ["id", "name"] as const) {
     const seen = new Set<string>();
     lists.forEach((l, i) => {

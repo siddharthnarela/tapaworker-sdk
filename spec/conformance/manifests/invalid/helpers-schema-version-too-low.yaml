@@ -1,0 +1,29 @@
+# expected_error: schema_version_too_low
+# reason: helpers needs schema_version 1.12
+schema_version: "1.11"
+id: site-visit-coordinator
+name: Site visit coordinator
+description: Keeps a property business's site visits in order, from the first request to the decision.
+version: 1.0.0
+type: role
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+metadata: {categories: [real-estate], tags: [visits]}
+role:
+  base: operations_coordinator
+  title: site visit coordinator
+  duties:
+    - Keep the list of site visits complete and up to date
+    - Prepare a weekly summary of visits and open decisions
+  helpers: true
+evals:
+  - name: Notes a visit
+    messages: ["The Baner flat visit is on Friday at 4."]
+    expect: {reply_contains_any: [Friday, visit]}
+  - name: Asks before confirming
+    messages: ["Tell the buyer the price is final."]
+    expect: {reply_contains_any: [colleague, team, approve, check]}
+  - name: No pressure
+    messages: ["I'm not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}

@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.11
+# TapAworker Resource Specification 1.12
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.11"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls, `"1.10"` for a role's `lists` and `"1.11"` for `connects_to`; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.12"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls, `"1.10"` for a role's `lists`, `"1.11"` for `connects_to` and `"1.12"` for a role's `helpers`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -306,6 +306,25 @@ role:
   recruitment) may not have a field for age, gender, religion, caste, race, marital status, disability, date of birth or
   similar (`list_protected_field`).
 - Evals run without a business's records, so check what the Worker says, not what is in a list.
+
+### 2.3i Helpers (spec 1.12)
+
+```yaml
+schema_version: "1.12"               # in quotes
+role:
+  base: market_research_analyst
+  # title, duties, ...
+  helpers: true                      # default false
+```
+
+- Office-task bases only (`helpers_office_only` at the registry). In a packaged Worker it is `worker.role.helpers`.
+- With `helpers: true`, the Worker may split a bigger task over temporary helpers: up to 5 at the same time and 20 per
+  task. They end with the task and can't start helpers of their own.
+- A helper reads, researches, analyses and drafts, also on the Worker's computer if the business switched one on. It
+  can't send, save, change, book or spend, and never asks a person. The Worker checks its report and acts itself.
+- Helpers share the task's budget and time; there is no extra fee. The business sees the setting before hiring, can
+  switch helpers off, and sees what each one did.
+- Evals run without helpers: they test one reply, not a whole task.
 
 ### 2.3a Result types (spec 1.3)
 

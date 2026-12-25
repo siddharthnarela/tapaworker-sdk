@@ -10,10 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tapaworker/resource-sdk": "^0.8.0"
+    "@tapaworker/resource-sdk": "^0.9.0"
   },
   "devDependencies": {
-    "@tapaworker/cli": "^0.8.0",
-    "@tapaworker/testing": "^0.8.0"
+    "@tapaworker/cli": "^0.9.0",
+    "@tapaworker/testing": "^0.9.0"
   }
 }
