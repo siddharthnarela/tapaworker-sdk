@@ -171,9 +171,28 @@ evals:
 | `advertising_specialist`, `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`, `marketing_strategist`, `operations_coordinator` | Office tasks the business's team gives it |
 | `software_engineer` | Office tasks on the business's code: it works in its own workspace and opens pull requests for a person to review. The business switches its computer on and connects its GitHub |
 
-- A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools and a `voice`.
+- A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools, [tools of your own](#tools-of-your-own) and a `voice`.
 - Every id you add must be built in or already published.
 - **Duties are goals, not rules.** "Never give medical advice" in a duty is not enforced. Put it in a policy, and test it.
+
+### Tools of your own
+
+A role on an office-task base can also use the actions of your own published tools, for example one that [connects to the business's helpdesk](concepts.md#connecting-to-another-system). Name each one as `<resource-id>__<action-id>`:
+
+```yaml
+role:
+  base: operations_coordinator
+  title: support desk coordinator
+  duties:
+    - Sort new support tickets and set their priority
+    - Draft replies for the team to check
+  tools: [acme-helpdesk__find_tickets, acme-helpdesk__update_ticket]
+```
+
+- Publish the tool first. It must be yours: another developer's tool is refused, even a public one.
+- The tool may stay private. Businesses that hire your Worker get it with the Worker.
+- Before hiring, the business sees each system, its web addresses, what the tool does there and the keys it needs. The tool runs only after the business's Owner approves it, and every action that acts outside still asks a person first.
+- At most 10 tools per role.
 
 ### Lists the Worker keeps
 

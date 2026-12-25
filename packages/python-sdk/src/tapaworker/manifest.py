@@ -21,7 +21,7 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11")
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -213,6 +213,16 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
         r.error(
             "network_allow_required", "/network/allow", "internet.* permissions require a non-empty network.allow list"
         )
+
+    if "connects_to" in m:  # spec 1.11: the outside system it connects to (SPEC.md 2.4)
+        if not _at_least(m, "1.11"):
+            r.error("schema_version_too_low", "/schema_version", 'connects_to needs schema_version "1.11"')
+        if not m.get("runtime"):
+            r.error("connects_to_invalid", "/connects_to", "only a resource with code connects to another system")
+        elif not (m.get("network") or {}).get("allow"):
+            r.error(
+                "connects_to_invalid", "/connects_to", "connects_to needs the system's web addresses in network.allow"
+            )
 
     exec_timeout = (m.get("execution") or {}).get("timeout_seconds", 30)
     for ai, a in enumerate(actions):

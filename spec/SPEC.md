@@ -1,4 +1,4 @@
-# TapAworker Resource Specification 1.10
+# TapAworker Resource Specification 1.11
 
 This is the contract every TapAworker resource follows, whatever language it is written in. The TypeScript SDK, the Python SDK, the `tapaworker` CLI and the platform implement the same rules, so the platform never needs to know which language a resource uses.
 
@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.10"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls and `"1.10"` for a role's `lists`; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.11"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls, `"1.10"` for a role's `lists` and `"1.11"` for `connects_to`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -359,6 +359,23 @@ network:
   A call over a limit is refused with `PERMISSION_DENIED` and `details {reason: "approval_required", permission, window: "call" \| "day", limit, requested}`; nothing is sent. When the resource runs inside a task, the platform asks the workspace Owner to approve (the request expires after 72 hours, which counts as a refusal); an approved re-run is allowed up to 500 recipients or records per call. In calls and chats there is nobody to ask, so the refusal stands. One invocation may make at most 100 gateway calls (`RATE_LIMITED`, `reason: too_many_calls`). Design actions so a re-run is harmless: the SDK sends an `Idempotency-Key` with every gateway call (section 3.4), so writes that already succeeded are not repeated.
 - **Safe mode.** A version that is `approved` but not yet `published` runs in TapAworker's own workspaces only (see [`lifecycle.md`](lifecycle.md)). There, email to addresses outside `@tapaworker.in` is captured instead of sent (counted in `data.captured`), and CRM and calendar calls use TapAworker's test connections, never a client's data. Published versions run normally.
 
+#### The system a resource connects to (spec 1.11)
+
+A resource that works in a business's own account on another system SHOULD say which one:
+
+```yaml
+schema_version: "1.11"
+connects_to: {name: Freshdesk, website: "https://www.freshdesk.com"}
+network: {allow: ["*.freshdesk.com"]}
+```
+
+- `name` (2-60 characters) is the system's own name; `website` is its public `https://` website.
+- Only a resource with code may set it, and `network.allow` must name the system's web addresses (rule `connects_to_invalid`).
+- Before a business hires a Worker that uses the resource, the platform shows it the system's name and website, the web
+  addresses in `network.allow`, what each action does there (`effect`) and the keys in `configuration`. The business
+  enters its own key, and its Owner approves the resource before anything runs.
+- It changes nothing at run time: `network.allow` and the permissions still decide what the code can reach.
+
 ### 2.5 Configuration and auth
 
 ```yaml
@@ -513,6 +530,7 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `list_invalid` | Spec 1.10: a list's first field is not text, two fields or stages share a key or label, a choice field has no options, a key is reserved, or options / currency are on the wrong field type |
 | `duplicate_list_id` | Spec 1.10: two lists have the same id or name |
 | `list_protected_field` | Spec 1.10: a list about job applicants has a field for age, gender, religion, caste, marital status or similar |
+| `connects_to_invalid` | Spec 1.11: `connects_to` on a resource without code, or without the system's web addresses in `network.allow` |
 | `effect_missing` (warning) | Spec 1.9: an action with `side_effects: external` sets no `effect` (it counts as `sends`) |
 | `file_not_found` | *Project mode only.* A referenced file is missing: schema paths, `instructions`, `runtime.entry`, `docs.readme`, `dependencies.file` (path-based schemas get the object and JSON Schema checks too) |
 

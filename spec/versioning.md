@@ -4,8 +4,8 @@ These things carry versions, and each changes independently.
 
 | What | Where | Current |
 |---|---|---|
-| This specification | `spec/VERSION` | `1.10.0` |
-| Manifest format | `schema_version` in every manifest | `"1.10"` (`"1.0"` to `"1.9"` still accepted) |
+| This specification | `spec/VERSION` | `1.11.0` |
+| Manifest format | `schema_version` in every manifest | `"1.11"` (`"1.0"` to `"1.10"` still accepted) |
 | Invocation protocol | `protocol` in requests and responses | `tapaworker.invoke/1` |
 | Describe protocol | `protocol` | `tapaworker.describe/1` |
 | Platform gateway | path prefix `/v1` ([`platform-gateway.schema.json`](platform-gateway.schema.json)) | `v1` |
@@ -50,6 +50,7 @@ Resource versions follow semver, and the registry enforces it. See the "Semver o
 - `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
 - Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
 - Spec 1.1 adds no manifest fields: `"1.1"` marks a resource that relies on the platform gateway capabilities (`ctx.crm`, `ctx.email`, `ctx.calendar`, knowledge writes, dependency calls). SDK 0.3.0 and later implement spec 1.1 and accept both values.
+- Spec 1.11 (always in quotes) adds `connects_to`: the outside system a resource connects to (SPEC.md 2.4). SDK 0.8.0 implements it.
 - Spec 1.10 (it comes after 1.9; always in quotes) adds a role's `lists`: the records a Worker keeps for a business (SPEC.md 2.3h). SDK 0.7.0 implements it.
 - Spec 1.9 adds an action's `effect` (sends, books, writes, deletes, spends) and the eval checks `calls` and `does_not_call`; an action with `side_effects: external` needs 2 such evals before the registry publishes it (SPEC.md 2.3g). SDK 0.6.0 implements it.
 - Spec 1.8 adds the `worker` type (a packaged Worker: a role with the skills, policies and voice it brings along; SPEC.md 2.3f). SDK 0.4.0 implements it too.

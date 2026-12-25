@@ -30,8 +30,9 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `approval_required` | An action with `risk: high` must set `requires_approval: true`. |
 | `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
 | `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root; a Worker's bundled skills are in `docs/`. |
-| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.10"`, as a string in quotes (`1.10` without quotes is the number 1.1). |
-| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, `effect` or evals with `calls` / `does_not_call` `"1.9"`, and a role's `lists` `"1.10"`. |
+| `unsupported_schema_version` | Use a version from `"1.0"` to `"1.11"`, as a string in quotes (`1.10` without quotes is the number 1.1). |
+| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, `effect` or evals with `calls` / `does_not_call` `"1.9"`, a role's `lists` `"1.10"`, and `connects_to` `"1.11"`. |
+| `connects_to_invalid` | `connects_to` belongs on a tool or integration with code, and `network.allow` must name the system's web addresses. |
 | `evals_missing` (warning) | A skill, policy, role or Worker without code needs at least 3 [quality tests](content.md#quality-tests-evals) to be published. |
 
 ## Invocation errors (in `dev`, tests or the report)

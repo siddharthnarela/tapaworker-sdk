@@ -1,2 +1,2 @@
-tapaworker-resource-sdk>=0.7,<0.8
+tapaworker-resource-sdk>=0.8,<0.9
 pydantic>=2.6,<3

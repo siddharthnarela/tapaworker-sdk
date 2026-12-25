@@ -71,6 +71,7 @@ export function generateDocs(m: ResolvedManifest): string {
     out.push("| Permission | Risk | What it allows |\n|---|---|---|");
     out.push(m.permissions.map((p) => `| \`${p}\` | ${vocab[p]?.risk ?? "?"} | ${esc(vocab[p]?.description ?? "")} |`).join("\n") + "\n");
   }
+  if (m.connects_to) out.push("## Connects to\n", `[${esc(m.connects_to.name)}](${m.connects_to.website}), with the business's own account.\n`);
   out.push("## Network\n");
   out.push(m.network.allow.length === 0 ? "No internet access.\n" : `Outbound requests are limited to: ${m.network.allow.map((h) => `\`${h}\``).join(", ")}.\n`);
 

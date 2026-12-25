@@ -1,0 +1,43 @@
+# expected_error: schema_version_too_low
+# reason: connects_to needs schema_version 1.11
+schema_version: "1.10"
+id: hubspot-contacts
+name: HubSpot contacts
+description: Creates or updates HubSpot contacts and logs notes against them.
+version: 1.0.0
+type: integration
+author: {name: Example Co}
+license: MIT
+runtime: {language: python, version: "3.11", entry: src/resource.py}
+permissions: [crm.write, internet.write]
+network: {allow: [api.hubapi.com]}
+connects_to: {name: HubSpot, website: "https://www.hubspot.com"}
+configuration:
+  required:
+    - {key: access_token, description: "HubSpot private app access token", secret: true}
+  optional:
+    - {key: owner_id, description: "Default contact owner id"}
+auth: {type: api_key}
+dependencies: {file: requirements.txt}
+actions:
+  - id: upsert_contact
+    name: Upsert contact
+    description: Creates the contact, or updates it when one with the same email exists.
+    input_schema:
+      type: object
+      properties: {email: {type: string}, first_name: {type: string}}
+      required: [email]
+    output_schema: {type: object, properties: {contact_id: {type: string}, created: {type: boolean}}, required: [contact_id, created]}
+    permissions: [crm.write, internet.write]
+    side_effects: external
+    idempotent: true
+    risk: medium
+    requires_approval: false
+    effect: writes
+evals:
+  - name: Saves a contact when asked
+    messages: ["Add asha@example.com to our contacts."]
+    expect: {calls: upsert_contact}
+  - name: Only answers a question
+    messages: ["What do you need to add a contact?"]
+    expect: {does_not_call: [upsert_contact]}

@@ -1,5 +1,14 @@
 # @tapaworker/cli
 
+## 0.8.0
+
+### Minor Changes
+
+- Spec 1.11: `connects_to {name, website}` on a tool or integration says which outside system it works in. A business
+  reads it, with the web addresses, what each action does there and the keys it needs, before it hires a Worker that
+  uses the tool. New code: `connects_to_invalid`. Write `schema_version: "1.11"` in quotes.
+- An office Worker's role may name the actions of your own published tools in `tools`: `<resource-id>__<action-id>`.
+
 ## 0.7.0
 
 ### Minor Changes
