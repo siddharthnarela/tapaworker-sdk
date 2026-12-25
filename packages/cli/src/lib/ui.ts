@@ -86,7 +86,7 @@ export function printJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
 }
 
-/** The first line of a command's output: `◆ tapaworker 0.7.0  test  weather-tool@1.0.0`, then a blank line. */
+/** The first line of a command's output: `◆ tapaworker 0.8.0  test  weather-tool@1.0.0`, then a blank line. */
 export function header(opts: GlobalOptions, command: string, detail?: string): void {
   if (opts.json) return;
   const brand = rich(opts) ? `${c.cyan("◆")} ${c.bold("tapaworker")}` : c.bold("tapaworker");

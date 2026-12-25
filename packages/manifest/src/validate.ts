@@ -709,6 +709,18 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
     });
   }
 
+  // connects_to (spec 1.11): the outside system it connects to
+  if (m.connects_to !== undefined) {
+    if (!atLeast(m, "1.11")) {
+      issues.push({ code: "schema_version_too_low", message: 'connects_to needs schema_version "1.11"', path: ["schema_version"], hint: 'Set schema_version: "1.11", in quotes.' });
+    }
+    if (m.runtime === undefined) {
+      issues.push({ code: "connects_to_invalid", message: "Only a resource with code connects to another system", path: ["connects_to"], hint: "Put connects_to on the tool or integration the Worker uses." });
+    } else if (allow.length === 0) {
+      issues.push({ code: "connects_to_invalid", message: "connects_to needs the system's web addresses in network.allow", path: ["connects_to"], hint: "Add them, e.g.\nnetwork:\n  allow: [api.example.com]" });
+    }
+  }
+
   allow.forEach((host, i) => {
     if (host.startsWith("*.")) {
       issues.push({

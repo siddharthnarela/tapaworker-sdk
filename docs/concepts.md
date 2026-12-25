@@ -161,6 +161,26 @@ auth:
 
 During local development, the CLI and the test harnesses read non-secret values from `config.yaml` and secrets from `.env` in the project root. `.env` must be git-ignored; the templates already do this. Never hard-code credentials: the security checker blocks them.
 
+## Connecting to another system
+
+When your tool works in a business's own account on another system, say which one. This needs SDK 0.8.0 and `schema_version: "1.11"`, in quotes.
+
+```yaml
+schema_version: "1.11"
+connects_to: {name: Freshdesk, website: "https://www.freshdesk.com"}
+network:
+  allow: ["*.freshdesk.com"]
+configuration:
+  required:
+    - {key: freshdesk_domain, description: "Your Freshdesk address, for example acme.freshdesk.com"}
+    - {key: freshdesk_api_key, description: "Freshdesk > Profile settings > View API key", secret: true}
+auth: {type: api_key}
+```
+
+Before a business hires a Worker that uses your tool, it reads the system's name, its web addresses, what each action does there and the keys it needs. It types its own key, and its Owner approves the tool. You never see the key. Write each `description` so that someone who has never used an API can find the value.
+
+To give the tool to your office Worker, name its actions in the Worker's role: see [Tools of your own](content.md#tools-of-your-own).
+
 ## Lifecycle
 
 ```

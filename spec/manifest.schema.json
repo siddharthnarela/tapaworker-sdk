@@ -7,8 +7,8 @@
   "required": ["schema_version", "id", "name", "description", "version", "type", "author", "license", "permissions"],
   "properties": {
     "schema_version": {
-      "description": "Version of the manifest format. Spec 1.10 validators accept \"1.0\" to \"1.10\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background, \"1.3\" for results, \"1.4\" for evals, \"1.5\" for a policy, \"1.6\" for a role, \"1.7\" for a voice (or a role that names one), \"1.8\" for a packaged Worker, \"1.9\" for an action's effect or evals that check tool calls and \"1.10\" for a role's lists. Always in quotes.",
-      "enum": ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"]
+      "description": "Version of the manifest format. Spec 1.11 validators accept \"1.0\" to \"1.11\" (an older manifest is always a valid newer one). Use \"1.2\" when an action sets background, \"1.3\" for results, \"1.4\" for evals, \"1.5\" for a policy, \"1.6\" for a role, \"1.7\" for a voice (or a role that names one), \"1.8\" for a packaged Worker, \"1.9\" for an action's effect or evals that check tool calls, \"1.10\" for a role's lists and \"1.11\" for connects_to. Always in quotes.",
+      "enum": ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11"]
     },
     "id": {
       "description": "Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.",
@@ -96,6 +96,16 @@
         "optional": {"description": "Values the resource can work without.", "type": "array", "items": {"$ref": "#/$defs/configEntry"}, "default": []}
       },
       "default": {"required": [], "optional": []}
+    },
+    "connects_to": {
+      "description": "Spec 1.11: the outside system this resource connects to with the business's own account. Before a business hires a Worker that uses the resource, it reads the system's name, its web addresses (network.allow) and the keys it needs (configuration).",
+      "type": "object",
+      "required": ["name", "website"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "The system's own name, for example \"Freshdesk\".", "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^\\S(.*\\S)?$"},
+        "website": {"description": "The system's public website, so the business can recognise it.", "type": "string", "pattern": "^https://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/[^\\s]*)?$", "maxLength": 200}
+      }
     },
     "auth": {
       "description": "How the resource authenticates with its upstream service. api_key and basic credentials are ordinary secret configuration entries; for oauth2 the platform runs the OAuth flow and injects the access token as the secret `oauth_access_token`.",
