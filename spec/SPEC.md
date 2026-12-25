@@ -211,7 +211,8 @@ evals: [...]                         # at least 3 (section 2.3b)
   (phone, books appointments), `growth_executive` (phone and email), and for office tasks
   (they work on tasks the business's team gives them and never call or chat with customers): `advertising_specialist`,
   `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`,
-  `marketing_strategist` and `operations_coordinator`. Office Workers can also keep lists of records (section 2.3h).
+  `marketing_strategist`, `operations_coordinator` and `software_engineer` (it works on the business's code and hands
+  back pull requests; it never merges or deploys). Office Workers can also keep lists of records (section 2.3h).
 
 ### 2.3e Voices (spec 1.7)
 
