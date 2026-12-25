@@ -1,5 +1,11 @@
 # @tapaworker/cli
 
+## 0.9.0
+
+### Minor Changes
+
+- Spec 1.12: `helpers: true` on an office Worker's role lets it split a bigger task over temporary helpers. Off by default.
+
 ## 0.8.0
 
 ### Minor Changes

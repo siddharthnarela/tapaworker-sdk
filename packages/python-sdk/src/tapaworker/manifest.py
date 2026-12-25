@@ -21,7 +21,21 @@ from ._specdata import json_schema
 from .errors import ManifestError
 
 MANIFEST_FILENAME = "tapaworker.resource.yaml"
-SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11")
+SUPPORTED_SCHEMA_VERSIONS = (
+    "1.0",
+    "1.1",
+    "1.2",
+    "1.3",
+    "1.4",
+    "1.5",
+    "1.6",
+    "1.7",
+    "1.8",
+    "1.9",
+    "1.10",
+    "1.11",
+    "1.12",
+)
 
 _STEP_RESOURCE = re.compile(r"^(?P<id>[a-z][a-z0-9-]{2,62})@(?P<range>[^#\s]+)#(?P<action>[a-z][a-z0-9_]{0,63})$")
 _DEPENDENCY_FILES = {"python": {"requirements.txt", "pyproject.toml"}, "typescript": {"package.json"}}
@@ -410,6 +424,8 @@ def _lists(m: dict[str, Any], role: dict[str, Any], base: str, r: ValidationResu
     """Spec 1.10: the lists of records a role keeps (SPEC.md 2.3h)."""
     if "lists" in role and not _at_least(m, "1.10"):
         r.error("schema_version_too_low", "/schema_version", 'lists needs schema_version "1.10"')
+    if "helpers" in role and not _at_least(m, "1.12"):  # spec 1.12: temporary helpers (SPEC.md 2.3i)
+        r.error("schema_version_too_low", "/schema_version", 'helpers needs schema_version "1.12"')
     lists = [x for x in role.get("lists") or [] if isinstance(x, dict)]
     for key in ("id", "name"):
         seen: set[str] = set()

@@ -1,5 +1,13 @@
 # @tapaworker/manifest
 
+## 0.9.0
+
+### Minor Changes
+
+- Spec 1.12: `helpers: true` on a role (or a packaged Worker's role) on an office-task base lets the Worker split a bigger
+  task over temporary helpers that work at the same time. Off by default; the business sees it before hiring and can
+  switch it off. Write `schema_version: "1.12"` in quotes.
+
 ## 0.8.0
 
 ### Minor Changes

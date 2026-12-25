@@ -228,6 +228,26 @@ role:
 - For a list about job applicants, set `hiring: true`. It can't have a field for age, gender, religion, caste, marital status or similar.
 - All field types and limits: [SPEC.md, section 2.3h](../spec/SPEC.md).
 
+### Helpers
+
+An office Worker can split a bigger task over temporary helpers that work at the same time, for example one per company to research. Switch it on in the role. This needs SDK 0.9.0 and `schema_version: "1.12"`, in quotes:
+
+```yaml
+role:
+  base: market_research_analyst
+  title: competitor researcher
+  duties:
+    - Compare competitors and keep the comparison up to date
+    - Write a short weekly summary of what changed
+  helpers: true
+```
+
+- Only for roles on an office-task base. It's off unless you set it.
+- The Worker decides when a task is worth splitting: up to 5 helpers at a time, 20 per task. Say in a skill when it should, for example "Research each company with its own helper".
+- Helpers read, research and draft. They can't send, save, change, book or spend; the Worker checks their reports and does that itself.
+- They share the task's budget and time. The work finishes sooner, but can use more of the budget.
+- The business sees this before hiring and can switch helpers off, so your Worker must also do the job alone.
+
 ## A voice
 
 ```yaml

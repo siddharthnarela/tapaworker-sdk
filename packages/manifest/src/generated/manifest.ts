@@ -11,9 +11,10 @@ export type ResourceManifest = {
   [k: string]: unknown;
 } & {
   /**
-   * Version of the manifest format. Spec 1.11 validators accept "1.0" to "1.11" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role, "1.7" for a voice (or a role that names one), "1.8" for a packaged Worker, "1.9" for an action's effect or evals that check tool calls, "1.10" for a role's lists and "1.11" for connects_to. Always in quotes.
+   * Version of the manifest format. Spec 1.12 validators accept "1.0" to "1.12" (an older manifest is always a valid newer one). Use "1.2" when an action sets background, "1.3" for results, "1.4" for evals, "1.5" for a policy, "1.6" for a role, "1.7" for a voice (or a role that names one), "1.8" for a packaged Worker, "1.9" for an action's effect or evals that check tool calls, "1.10" for a role's lists, "1.11" for connects_to and "1.12" for a role's helpers. Always in quotes.
    */
-  schema_version: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7" | "1.8" | "1.9" | "1.10" | "1.11";
+  schema_version:
+    "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7" | "1.8" | "1.9" | "1.10" | "1.11" | "1.12";
   /**
    * Globally unique resource id in the registry. Lowercase letters, digits and hyphens; starts with a letter; 3-63 characters. Never changes once published.
    */
@@ -771,6 +772,10 @@ export interface Role {
    * @maxItems 3
    */
   lists?: [RecordList, ...RecordList[]];
+  /**
+   * Spec 1.12: true lets the Worker split a bigger task over temporary helpers that work at the same time. Office-task bases only. Default false. The business sees it before hiring and can switch it off.
+   */
+  helpers?: boolean;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

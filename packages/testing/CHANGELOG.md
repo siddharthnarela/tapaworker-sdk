@@ -1,5 +1,9 @@
 # @tapaworker/testing
 
+## 0.9.0
+
+Released with the other packages (spec 1.12: a role's `helpers`).
+
 ## 0.8.0
 
 Released with the other packages (spec 1.11: `connects_to`).
