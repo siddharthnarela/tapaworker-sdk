@@ -169,6 +169,7 @@ evals:
 | `outbound_appointment_setter` | Phone: books appointments |
 | `growth_executive` | Phone and email |
 | `advertising_specialist`, `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`, `marketing_strategist`, `operations_coordinator` | Office tasks the business's team gives it |
+| `software_engineer` | Office tasks on the business's code: it works in its own workspace and opens pull requests for a person to review. The business switches its computer on and connects its GitHub |
 
 - A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools and a `voice`.
 - Every id you add must be built in or already published.
