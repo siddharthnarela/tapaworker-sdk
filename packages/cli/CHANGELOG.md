@@ -6,6 +6,7 @@
 
 - Spec 1.12: `helpers: true` on an office Worker's role lets it split a bigger task over temporary helpers. Off by default.
 - Spec 1.12: `outcomes` on a role names up to 5 results the Worker is hired for. The platform counts them. New code: `outcome_invalid`.
+- Spec 1.12: a background action may run up to 900 seconds (15 minutes) instead of 300.
 
 ## 0.8.0
 

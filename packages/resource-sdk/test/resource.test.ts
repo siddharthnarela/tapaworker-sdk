@@ -129,6 +129,14 @@ describe("invoke processing order (SPEC 3.1)", () => {
     expect(r.error).toMatchObject({ code: "TIMEOUT", retryable: true });
   });
 
+  it("gives a background action its full 15 minutes", async () => {
+    const long = Resource.create({ id: "test-resource", actions: { left: { description: "Time left", execute: (_i, ctx) => ({ ms: ctx.remainingMs() }) } } });
+    const m = manifest({ actions: [{ id: "left", permissions: [], timeout_seconds: 900 }] });
+    const r = await long.invoke(request("left", {}, { deadlineIn: 3_600_000 }), { manifest: m });
+    expect((r.output as { ms: number }).ms).toBeGreaterThan(890_000);
+    expect((r.output as { ms: number }).ms).toBeLessThanOrEqual(900_000);
+  });
+
   it("uses the manifest's action timeout", async () => {
     const m = manifest({ actions: [{ id: "slow", permissions: [], timeout_seconds: 1 }] });
     const started = Date.now();

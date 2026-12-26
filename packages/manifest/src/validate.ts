@@ -285,7 +285,7 @@ function convertSchemaErrors(errors: ErrorObject[], root: unknown): RawIssue[] {
         if (e.keyword === "minItems" && path[0] === "actions" && path.length === 1) {
           hint = "Every resource except a content-only skill needs at least one action.";
         }
-        if (e.keyword === "maximum" && path.join(".").endsWith("timeout_seconds")) hint = "The platform's hard limit is 300 seconds.";
+        if (e.keyword === "maximum" && path.join(".").endsWith("timeout_seconds")) hint = "The platform's hard limit is 900 seconds.";
         if (e.keyword === "minLength" && path[path.length - 1] === "description") hint = "Write at least 10 characters: what it does and when to use it.";
       }
     }
@@ -764,6 +764,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
 
   // Per-action rules
   const execTimeout = (asObj(m.execution).timeout_seconds as number | undefined) ?? 30;
+  let tooOldForLong = false;
   actions.forEach((a, i) => {
     const perms = strs(a.permissions).filter((p) => vocab[p]);
     const side = a.side_effects as Effect;
@@ -800,6 +801,15 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         hint: 'Set schema_version: "1.2".',
       });
     }
+    if (((a.timeout_seconds as number | undefined) ?? execTimeout) > 300 && !atLeast(m, "1.12") && !tooOldForLong) {
+      tooOldForLong = true; // once, however many actions
+      issues.push({
+        code: "schema_version_too_low",
+        message: 'timeout_seconds over 300 needs schema_version "1.12"',
+        path: ["schema_version"],
+        hint: 'Set schema_version: "1.12", in quotes, or lower timeout_seconds.',
+      });
+    }
     if (a.background === true && m.type === "workflow") {
       issues.push({
         code: "background_not_allowed",
@@ -814,7 +824,7 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
         code: "long_action_not_background",
         message: `Action "${String(a.id)}" may run longer than 30 seconds but is not a background action`,
         path: ["actions", i, "timeout_seconds"],
-        hint: "The platform stops other actions after 30 seconds. Set background: true (tasks only, up to 300 s), or lower timeout_seconds.",
+        hint: "The platform stops other actions after 30 seconds. Set background: true (tasks only, up to 900 s), or lower timeout_seconds.",
       });
     }
     for (const [key, isInput] of [["input_schema", true], ["output_schema", false]] as const) {

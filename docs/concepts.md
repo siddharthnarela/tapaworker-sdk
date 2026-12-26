@@ -51,7 +51,7 @@ Write action descriptions for the Worker: it reads them to decide which tool to 
 
 ### Background actions
 
-An action that takes longer than 30 seconds, such as a large report or an import, sets `background: true` and its own `timeout_seconds`, up to 300:
+An action that takes longer than 30 seconds, such as a large report or an import, sets `background: true` and its own `timeout_seconds`, up to 900 (15 minutes). More than 300 needs SDK 0.9.0 and `schema_version: "1.12"`:
 
 ```yaml
 schema_version: "1.2"

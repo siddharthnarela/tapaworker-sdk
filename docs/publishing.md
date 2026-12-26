@@ -170,7 +170,7 @@ tapaworker requests release req_7f2a        # give it back if you cannot finish
 
 - Content has no code, so this section is about code resources.
 - One isolated AWS Lambda function per resource version (up to 512 MB and 30 s; a
-  [background action](concepts.md#background-actions) may take up to 300 s), with at most 10 concurrent invocations. Input and output are limited to 1 MB each.
+  [background action](concepts.md#background-actions) may take up to 900 s), with at most 10 concurrent invocations. Input and output are limited to 1 MB each.
 - **No direct internet and no DNS.** Outbound HTTPS goes through the platform's egress proxy, which allows only the
   hosts in your `network.allow`, only on port 443, and never internal or cloud-metadata addresses. `ctx.fetch` in
   both SDKs uses the proxy automatically; another HTTP client works only if it honours `HTTPS_PROXY`.

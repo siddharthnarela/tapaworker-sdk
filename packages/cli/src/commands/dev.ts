@@ -119,7 +119,7 @@ export async function invokeDev(s: DevState, body: InvokeBody): Promise<{ respon
       permissions: Array.isArray(body.permissions) ? body.permissions.filter((p) => typeof p === "string") : [...s.manifest.permissions],
       locale: str(ctx.locale, "en-IN"),
       timezone: str(ctx.timezone, "Asia/Kolkata"),
-      deadline_ms: Date.now() + Math.max(1, Math.min(600, Number(body.deadlineSeconds) || 60)) * 1000,
+      deadline_ms: Date.now() + Math.max(1, Math.min(900, Number(body.deadlineSeconds) || 60)) * 1000,
       trace_id: `tr_dev_${randomUUID().slice(0, 8)}`,
       env: "local",
     },

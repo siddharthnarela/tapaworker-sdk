@@ -144,7 +144,7 @@ def _invoke(args: argparse.Namespace) -> int:
             "permissions": grants,
             "locale": "en-IN",
             "timezone": "Asia/Kolkata",
-            "deadline_ms": int(time.time() * 1000) + 300_000,
+            "deadline_ms": int(time.time() * 1000) + 900_000,
             "trace_id": f"tr_{uuid.uuid4().hex[:12]}",
             "env": args.env,
         },

@@ -9,7 +9,7 @@ What you can use today, and what does not exist yet. TapAworker's registry takes
 | **Content** | [Skills, policies, roles, voices and complete Workers](content.md), without code | Templates in `tapaworker create`; roles for task Workers; cloned voices |
 | **Permissions** | `internet.*`, `knowledge.*`, `crm.*`, `email.send`, `calendar.*`, and calling other resources | `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*` |
 | **Sign-in to other services** | API keys. OAuth with Google, Microsoft, HubSpot, Salesforce and Slack can be published; workspaces can connect each one once TapAworker has switched it on (ask before you build on one) | Other OAuth providers |
-| **Long jobs** | [Background actions](concepts.md#background-actions) up to 5 minutes, where TapAworker's Manager is switched on | Longer jobs |
+| **Long jobs** | [Background actions](concepts.md#background-actions) up to 15 minutes, where TapAworker's Manager is switched on | |
 | **Workflows** | Steps one after another, calling your actions and other resources | `when` branches and `on_error: retry` |
 | **Deliverables** | [Result types](concepts.md#result-types) you define, where TapAworker's Manager is switched on | |
 | **Review** | Checks in a sandbox, conformance on the deployed function, quality tests with a real model, one reviewer, signed approvals | |

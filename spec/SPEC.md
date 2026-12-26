@@ -85,7 +85,7 @@ actions:
 - `side_effects` is the strongest effect the action can have: `none` (pure computation), `read` (reads data), `write` (changes workspace data) or `external` (acts in the outside world: sends, posts, pays).
 - `idempotent: true` means repeating a call with the same input has no extra effect. The platform only retries idempotent actions.
 - `risk: high` actions MUST set `requires_approval: true`. A human then approves each call before it runs.
-- `background: true` (spec 1.2) marks a long job: a report, a large import, a batch of lookups. The platform runs it as a background job in tasks only (it is never offered to a Worker during a live call or chat) and allows up to `timeout_seconds` (platform limit 300 s; other actions get at most 30 s). A background action cannot be a workflow step or a workflow's `run`. If the platform restarts while a job runs, an `idempotent` background action is run again; any other one is reported as interrupted, so make long jobs idempotent where you can.
+- `background: true` (spec 1.2) marks a long job: a report, a large import, a batch of lookups. The platform runs it as a background job in tasks only (it is never offered to a Worker during a live call or chat) and allows up to `timeout_seconds` (platform limit 900 s, and over 300 s needs spec 1.12; other actions get at most 30 s). A background action cannot be a workflow step or a workflow's `run`. If the platform restarts while a job runs, an `idempotent` background action is run again; any other one is reported as interrupted, so make long jobs idempotent where you can.
 - `examples[].input` MUST validate against `input_schema`, and `examples[].output` (when given) against `output_schema`. The test harness executes the examples of actions whose `side_effects` is `none` and compares the outputs.
 
 ### 2.3b Evals (spec 1.4)
@@ -456,7 +456,7 @@ dependencies:
   resources:                     # registry resources this one invokes (ctx.resources.invoke, workflow steps)
     - {id: crm-lookup, version: "^1.2.0"}
 execution:
-  timeout_seconds: 30            # 1-300, default 30
+  timeout_seconds: 30            # 1-900, default 30; over 300 needs spec 1.12
   memory_mb: 256                 # 128-3008, default 256
   retries: {max: 2, backoff: exponential}   # max 0-5 (default 0); none | fixed | exponential
 tests: {directory: tests}        # default tests
