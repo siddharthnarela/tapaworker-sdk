@@ -25,6 +25,7 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `effect_mismatch` | `effect: sends`, `books` or `spends` needs `side_effects: external`; `writes` or `deletes` needs `write` or `external`. |
 | `unknown_action` | An eval names an action id this resource does not have. Check the spelling. |
 | `list_invalid` | A role's list has a problem the message names: the first field must be `type: text`, keys and labels must differ, and only a `choice` field has `options`. |
+| `outcome_invalid` | An outcome has a problem the message names: a repeated name or count, a `list` or `stage` without `counts: stage`, or a list or stage your role doesn't have. |
 | `list_protected_field` | A list about job applicants can't have a field for age, gender, religion, caste, marital status or similar. Remove the field. |
 | `side_effects_understated` | For example, `internet.write` implies `side_effects: external`. Raise the action's `side_effects`. |
 | `approval_required` | An action with `risk: high` must set `requires_approval: true`. |

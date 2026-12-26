@@ -50,7 +50,7 @@ Resource versions follow semver, and the registry enforces it. See the "Semver o
 - `tapaworker-resource-sdk` (Python) and `@tapaworker/resource-sdk` (TypeScript) follow semver. An SDK major may raise the minimum language version.
 - Each SDK supports the spec major it was built for. Any SDK `1.x` runs manifests with `schema_version` `"1.0"`.
 - Spec 1.1 adds no manifest fields: `"1.1"` marks a resource that relies on the platform gateway capabilities (`ctx.crm`, `ctx.email`, `ctx.calendar`, knowledge writes, dependency calls). SDK 0.3.0 and later implement spec 1.1 and accept both values.
-- Spec 1.12 (always in quotes) adds a role's `helpers`: the Worker may split a task over temporary helpers (SPEC.md 2.3i). SDK 0.9.0 implements it.
+- Spec 1.12 (always in quotes) adds a role's `helpers`: the Worker may split a task over temporary helpers (SPEC.md 2.3i), and `outcomes`: the results it is hired for (SPEC.md 2.3j). SDK 0.9.0 implements it.
 - Spec 1.11 (always in quotes) adds `connects_to`: the outside system a resource connects to (SPEC.md 2.4). SDK 0.8.0 implements it.
 - Spec 1.10 (it comes after 1.9; always in quotes) adds a role's `lists`: the records a Worker keeps for a business (SPEC.md 2.3h). SDK 0.7.0 implements it.
 - Spec 1.9 adds an action's `effect` (sends, books, writes, deletes, spends) and the eval checks `calls` and `does_not_call`; an action with `side_effects: external` needs 2 such evals before the registry publishes it (SPEC.md 2.3g). SDK 0.6.0 implements it.

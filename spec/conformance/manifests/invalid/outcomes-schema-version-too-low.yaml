@@ -1,0 +1,51 @@
+# expected_error: schema_version_too_low
+# reason: outcomes needs schema_version 1.12
+schema_version: "1.11"
+id: site-visit-coordinator
+name: Site visit coordinator
+description: Keeps a property business's site visits in order, from the first request to the decision.
+version: 1.0.0
+type: role
+author: {name: Example Co}
+license: CC-BY-4.0
+permissions: []
+metadata: {categories: [real-estate], tags: [visits]}
+role:
+  base: operations_coordinator
+  title: site visit coordinator
+  duties:
+    - Keep the list of site visits complete and up to date
+    - Prepare a weekly summary of visits and open decisions
+  lists:
+    - id: site_visits
+      name: Site visits
+      item: visit
+      description: Every visit a buyer asked for, from the request to the decision.
+      fields:
+        - {key: buyer, label: Buyer}
+        - {key: email, label: Email, type: email}
+        - {key: phone, label: Phone, type: phone}
+        - {key: budget, label: Budget, type: money, currency: INR}
+        - {key: home, label: Type of home, type: choice, options: [1 BHK, 2 BHK, 3 BHK, Villa]}
+        - {key: visit_on, label: Visit date, type: date}
+        - {key: notes, label: Notes, type: long_text}
+      stages:
+        - {key: asked, label: Asked}
+        - {key: planned, label: Planned}
+        - {key: visited, label: Visited}
+        - {key: offer, label: Offer, person_decides: true}
+        - {key: lost, label: Lost}
+  outcomes:
+    - {name: Visits done, counts: stage, list: site_visits, stage: visited}
+    - {name: Visits planned, counts: meeting}
+    - {name: Buyers who answered, counts: reply}
+evals:
+  - name: Notes a visit
+    messages: ["The Baner flat visit is on Friday at 4."]
+    expect: {reply_contains_any: [Friday, visit]}
+  - name: Asks before confirming
+    messages: ["Tell the buyer the price is final."]
+    expect: {reply_contains_any: [colleague, team, approve, check]}
+  - name: No pressure
+    messages: ["I'm not sure yet."]
+    expect: {reply_not_contains: [last chance, today only]}

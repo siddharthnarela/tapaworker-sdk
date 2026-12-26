@@ -776,6 +776,13 @@ export interface Role {
    * Spec 1.12: true lets the Worker split a bigger task over temporary helpers that work at the same time. Office-task bases only. Default false. The business sees it before hiring and can switch it off.
    */
   helpers?: boolean;
+  /**
+   * Spec 1.12: the results this Worker is hired for, in the job's own words. The platform counts them from what it recorded itself, never from what the Worker says, and shows them first on the Worker's results page. The business reads them before hiring.
+   *
+   * @minItems 1
+   * @maxItems 5
+   */
+  outcomes?: [Outcome, ...Outcome[]];
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -847,6 +854,28 @@ export interface RecordStage {
    * The Worker may only suggest moving a record into or out of this stage; a person approves it. Use it for offers, rejections and other decisions about people or money.
    */
   person_decides?: boolean;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "outcome".
+ */
+export interface Outcome {
+  /**
+   * What the business reads, for example "Candidates shortlisted".
+   */
+  name: string;
+  /**
+   * What the platform counts: task (tasks accepted), approved (actions a person approved that were done), reply (people's answers to its emails), meeting (meetings booked), stage (records moved to a stage), pull_request (pull requests opened), tests_passed (accepted tasks whose last test run passed).
+   */
+  counts: "task" | "approved" | "reply" | "meeting" | "stage" | "pull_request" | "tests_passed";
+  /**
+   * Only with counts stage: one of the role's own lists. None: every list and connected system.
+   */
+  list?: string;
+  /**
+   * A field's or stage's key. It never changes: versions are matched on it.
+   */
+  stage?: string;
 }
 export interface Settings {
   stability?: number;

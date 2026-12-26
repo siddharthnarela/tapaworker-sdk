@@ -390,11 +390,13 @@ def _evals(m: dict[str, Any], r: ValidationResult) -> None:
         )
     if m.get("type") == "role" and isinstance(m.get("role"), dict):
         _lists(m, m["role"], "/role/lists", r)
+        _outcomes(m, m["role"], "/role/outcomes", r)
     if m.get("type") == "worker":
         raw = m.get("worker")
         w: dict[str, Any] = raw if isinstance(raw, dict) else {}
         if isinstance(w.get("role"), dict):
             _lists(m, w["role"], "/worker/role/lists", r)
+            _outcomes(m, w["role"], "/worker/role/outcomes", r)
         if not _at_least(m, "1.8"):
             r.error("schema_version_too_low", "/schema_version", 'a packaged Worker needs schema_version "1.8"')
         parts = [*(w.get("skills") or []), *(w.get("policies") or []), *([w["voice"]] if w.get("voice") else [])]
@@ -436,6 +438,38 @@ def _lists(m: dict[str, Any], role: dict[str, Any], base: str, r: ValidationResu
             seen.add(v)
     for i, x in enumerate(lists):
         _list(x, f"{base}/{i}", r)
+
+
+def _outcomes(m: dict[str, Any], role: dict[str, Any], base: str, r: ValidationResult) -> None:
+    """Spec 1.12: the results a Worker is hired for (SPEC.md 2.3j)."""
+    if "outcomes" in role and not _at_least(m, "1.12"):
+        r.error("schema_version_too_low", "/schema_version", 'outcomes needs schema_version "1.12"')
+    lists = {str(x.get("id")): x for x in role.get("lists") or [] if isinstance(x, dict)}
+    names: set[str] = set()
+    counted: set[tuple[Any, ...]] = set()
+    for i, o in enumerate(x for x in role.get("outcomes") or [] if isinstance(x, dict)):
+
+        def bad(key: str, message: str, i: int = i, o: dict[str, Any] = o) -> None:
+            r.error("outcome_invalid", f"{base}/{i}/{key}", f"outcome {o.get('name')!r}: {message}")
+
+        name = str(o.get("name")).strip().lower()
+        what = (o.get("counts"), o.get("list"), o.get("stage"))
+        if name in names:
+            bad("name", "two outcomes have the same name")
+        if what in counted:
+            bad("counts", "another outcome already counts exactly this")
+        names.add(name)
+        counted.add(what)
+        if o.get("counts") != "stage" and ("list" in o or "stage" in o):
+            bad("list" if "list" in o else "stage", "only counts: stage has a list or a stage")
+        elif "stage" in o and "list" not in o:
+            bad("stage", "say which list this stage is in")
+        elif "list" in o and str(o["list"]) not in lists:
+            bad("list", f"the role has no list {o['list']!r}")
+        elif "stage" in o:
+            stages = lists[str(o["list"])].get("stages") or []
+            if not any(isinstance(s, dict) and s.get("key") == o["stage"] for s in stages):
+                bad("stage", f"list {o['list']!r} has no stage {o['stage']!r}")
 
 
 def _list(x: dict[str, Any], at: str, r: ValidationResult) -> None:

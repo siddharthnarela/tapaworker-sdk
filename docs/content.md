@@ -248,6 +248,27 @@ role:
 - They share the task's budget and time. The work finishes sooner, but can use more of the budget.
 - The business sees this before hiring and can switch helpers off, so your Worker must also do the job alone.
 
+### Outcomes
+
+Say what your Worker is hired for, in the job's own words. The platform counts it and shows it first on the Worker's results page. This needs SDK 0.9.0 and `schema_version: "1.12"`, in quotes:
+
+```yaml
+role:
+  base: hr_assistant
+  title: recruitment coordinator
+  # duties, and a list "candidates" with a stage "shortlist"
+  outcomes:
+    - {name: Candidates shortlisted, counts: stage, list: candidates, stage: shortlist}
+    - {name: Interviews booked, counts: meeting}
+    - {name: Answers from candidates, counts: reply}
+```
+
+- Up to 5. `counts` is one of: `task`, `approved`, `reply`, `meeting`, `stage`, `pull_request` or `tests_passed`. You can't invent your own way of counting.
+- Only what the platform recorded counts, never what the Worker says it did.
+- The business reads your outcomes before hiring, and sees the numbers by week and month.
+- You see totals for all businesses together, and only when at least 5 use your Worker.
+- What each kind means and which bases can bring it: [SPEC.md, section 2.3j](../spec/SPEC.md).
+
 ## A voice
 
 ```yaml
