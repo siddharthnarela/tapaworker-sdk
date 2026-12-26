@@ -5,6 +5,7 @@
 ### Minor Changes
 
 - Spec 1.12: `helpers: true` on an office Worker's role lets it split a bigger task over temporary helpers. Off by default.
+- Spec 1.12: `outcomes` on a role names up to 5 results the Worker is hired for. The platform counts them. New code: `outcome_invalid`.
 
 ## 0.8.0
 

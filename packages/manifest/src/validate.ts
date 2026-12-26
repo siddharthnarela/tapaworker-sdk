@@ -477,6 +477,29 @@ function listIssues(m: Obj, role: Obj, base: PathSegment[], issues: RawIssue[]):
   });
 }
 
+/** Spec 1.12: the results a Worker is hired for (SPEC.md 2.3j). */
+function outcomeIssues(m: Obj, role: Obj, base: PathSegment[], issues: RawIssue[]): void {
+  if (role.outcomes !== undefined && !atLeast(m, "1.12")) {
+    issues.push({ code: "schema_version_too_low", message: 'outcomes needs schema_version "1.12"', path: ["schema_version"], hint: 'Set schema_version: "1.12", in quotes.' });
+  }
+  const lists = new Map(asArr(role.lists).map(asObj).map((l) => [String(l.id), l]));
+  const names = new Set<string>();
+  const counted = new Set<string>();
+  asArr(role.outcomes).map(asObj).forEach((o, i) => {
+    const bad = (key: string, message: string, hint: string) => issues.push({ code: "outcome_invalid", message: `Outcome "${String(o.name)}": ${message}`, path: [...base, i, key], hint });
+    const name = String(o.name).trim().toLowerCase();
+    const what = JSON.stringify([o.counts ?? null, o.list ?? null, o.stage ?? null]);
+    if (names.has(name)) bad("name", "two outcomes have the same name", "Give each its own name.");
+    if (counted.has(what)) bad("counts", "another outcome already counts exactly this", "Remove one of them, or count another stage.");
+    names.add(name);
+    counted.add(what);
+    if (o.counts !== "stage" && (o.list !== undefined || o.stage !== undefined)) bad(o.list !== undefined ? "list" : "stage", "only counts: stage has a list or a stage", "Remove it or set counts: stage.");
+    else if (o.stage !== undefined && o.list === undefined) bad("stage", "say which list this stage is in", "Add list: with the id of one of the role's lists.");
+    else if (o.list !== undefined && !lists.has(String(o.list))) bad("list", `the role has no list "${String(o.list)}"`, "Use the id of one of the role's own lists.");
+    else if (o.stage !== undefined && !asArr(lists.get(String(o.list))?.stages).map(asObj).some((s) => s.key === o.stage)) bad("stage", `list "${String(o.list)}" has no stage "${String(o.stage)}"`, "Use the key of one of that list's stages.");
+  });
+}
+
 function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Record<string, Obj>): RawIssue[] {
   const issues: RawIssue[] = [];
   const vocab = permissionVocabulary();
@@ -565,7 +588,9 @@ function semanticIssues(m: Obj, projectDir: string | undefined, schemaFiles: Rec
     issues.push({ code: "schema_version_too_low", message: type === "voice" ? 'a voice needs schema_version "1.7"' : 'role.voice needs schema_version "1.7"', path: ["schema_version"], hint: 'Set schema_version: "1.7".' });
   }
   if (type === "role") listIssues(m, asObj(m.role), ["role", "lists"], issues);
+  if (type === "role") outcomeIssues(m, asObj(m.role), ["role", "outcomes"], issues);
   if (type === "worker") listIssues(m, asObj(asObj(m.worker).role), ["worker", "role", "lists"], issues);
+  if (type === "worker") outcomeIssues(m, asObj(asObj(m.worker).role), ["worker", "role", "outcomes"], issues);
   // packaged Workers (spec 1.8)
   if (type === "worker") {
     const w = asObj(m.worker);

@@ -7,6 +7,8 @@
 - Spec 1.12: `helpers: true` on a role (or a packaged Worker's role) on an office-task base lets the Worker split a bigger
   task over temporary helpers that work at the same time. Off by default; the business sees it before hiring and can
   switch it off. Write `schema_version: "1.12"` in quotes.
+- Spec 1.12: `outcomes` on a role: up to 5 results the Worker is hired for, each with a name and what the platform counts
+  (`task`, `approved`, `reply`, `meeting`, `stage`, `pull_request`, `tests_passed`). New code: `outcome_invalid`.
 
 ## 0.8.0
 

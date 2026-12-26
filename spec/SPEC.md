@@ -326,6 +326,39 @@ role:
   switch helpers off, and sees what each one did.
 - Evals run without helpers: they test one reply, not a whole task.
 
+### 2.3j Outcomes (spec 1.12)
+
+```yaml
+schema_version: "1.12"               # in quotes
+role:
+  base: hr_assistant
+  # title, duties, lists, ...
+  outcomes:                          # 1 to 5
+    - {name: Candidates shortlisted, counts: stage, list: candidates, stage: shortlist}
+    - {name: Interviews booked, counts: meeting}
+```
+
+The results a Worker is hired for, named for the job. The platform counts them; a developer can't count in a way of their own.
+
+| `counts` | One result is | Bases |
+|---|---|---|
+| `task` | a task that passed the platform's checks | office |
+| `approved` | an action a person approved and that was really done | all |
+| `reply` | a person's answer to the Worker's email; automatic answers don't count | all |
+| `meeting` | an appointment or meeting it booked that isn't cancelled | all |
+| `stage` | a record it moved to a stage; each record once per stage | office |
+| `pull_request` | a pull request it opened | `software_engineer` |
+| `tests_passed` | an accepted task whose last test run passed | `software_engineer` |
+
+- `list` and `stage` go with `counts: stage` only. `list` is one of the role's own `lists`; without it, moves in every list
+  and connected system count. `stage` is the key of one of that list's stages; without it, every stage counts.
+- Two outcomes can't have the same name or count exactly the same (`outcome_invalid`). A kind that the base can't bring is
+  refused by the registry (`outcome_base`).
+- A result is only what the platform recorded, never what the Worker says. The business reads the outcomes before
+  hiring, and sees them first on the Worker's results page, by week and month.
+- You see totals for all businesses together, and only when at least 5 use the Worker.
+- In a packaged Worker it is `worker.role.outcomes`.
+
 ### 2.3a Result types (spec 1.3)
 
 ```yaml
@@ -547,6 +580,7 @@ The schema checks structure. After the schema passes, every validator MUST also 
 | `unknown_action` | Spec 1.9: an eval's `expect.calls` or `expect.does_not_call` names an action this resource does not have |
 | `acting_tests_missing` | Spec 1.9: an action with `side_effects: external` lacks its 2 evals: one with `expect.calls: <id>` and one with `<id>` in `expect.does_not_call` (a warning below `"1.9"`; the registry needs them to publish) |
 | `list_invalid` | Spec 1.10: a list's first field is not text, two fields or stages share a key or label, a choice field has no options, a key is reserved, or options / currency are on the wrong field type |
+| `outcome_invalid` | Spec 1.12: an outcome repeats another one's name or count, has a `list` or `stage` without `counts: stage`, or names a list or stage the role doesn't have |
 | `duplicate_list_id` | Spec 1.10: two lists have the same id or name |
 | `list_protected_field` | Spec 1.10: a list about job applicants has a field for age, gender, religion, caste, marital status or similar |
 | `connects_to_invalid` | Spec 1.11: `connects_to` on a resource without code, or without the system's web addresses in `network.allow` |
