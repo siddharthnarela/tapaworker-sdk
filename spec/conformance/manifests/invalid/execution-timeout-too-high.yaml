@@ -1,5 +1,5 @@
 # expected_error: schema_violation
-# reason: execution.timeout_seconds is capped at 300
+# reason: execution.timeout_seconds is capped at 900
 schema_version: '1.0'
 id: word-counter
 name: Word counter
@@ -42,4 +42,4 @@ actions:
   risk: low
   requires_approval: false
 execution:
-  timeout_seconds: 301
+  timeout_seconds: 901

@@ -239,6 +239,7 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
             )
 
     exec_timeout = (m.get("execution") or {}).get("timeout_seconds", 30)
+    too_old_for_long = False
     for ai, a in enumerate(actions):
         base = f"/actions/{ai}"
         strongest = max(
@@ -278,13 +279,16 @@ def _semantic(m: dict[str, Any], r: ValidationResult) -> None:
         background = a.get("background") is True
         if background and not _at_least(m, "1.2"):
             r.error("schema_version_too_low", "/schema_version", 'background needs schema_version "1.2"')
+        if a.get("timeout_seconds", exec_timeout) > 300 and not _at_least(m, "1.12") and not too_old_for_long:
+            too_old_for_long = True  # once, however many actions
+            r.error("schema_version_too_low", "/schema_version", 'timeout_seconds over 300 needs schema_version "1.12"')
         if background and m.get("type") == "workflow":
             r.error("background_not_allowed", f"{base}/background", "workflow actions cannot be background jobs")
         if not background and a.get("timeout_seconds", exec_timeout) > 30:
             r.warn(
                 "long_action_not_background",
                 f"{base}/timeout_seconds",
-                "the platform stops other actions after 30 s; set background: true (tasks only, up to 300 s)",
+                "the platform stops other actions after 30 s; set background: true (tasks only, up to 900 s)",
             )
         for key in ("input_schema", "output_schema"):
             schema = a[key]

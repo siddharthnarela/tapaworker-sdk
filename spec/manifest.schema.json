@@ -160,7 +160,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "timeout_seconds": {"description": "Default per-invocation timeout. Actions may set a lower one.", "type": "integer", "minimum": 1, "maximum": 300, "default": 30},
+        "timeout_seconds": {"description": "Default per-invocation timeout. Actions may set a lower one. Spec 1.12: over 300, up to 900.", "type": "integer", "minimum": 1, "maximum": 900, "default": 30},
         "memory_mb": {"description": "Memory for one invocation.", "type": "integer", "minimum": 128, "maximum": 3008, "default": 256},
         "retries": {
           "description": "How the platform retries a failed invocation. Only errors marked retryable on idempotent actions are retried.",
@@ -580,7 +580,7 @@
         "idempotent": {"description": "True if repeating the call with the same input has no additional effect. Only idempotent actions are retried automatically.", "type": "boolean"},
         "risk": {"description": "Harm if misused or wrong. high requires requires_approval: true.", "enum": ["low", "medium", "high"]},
         "requires_approval": {"description": "If true, the platform asks a human to approve each call before it runs.", "type": "boolean"},
-        "timeout_seconds": {"description": "Per-action timeout; must not exceed execution.timeout_seconds.", "type": "integer", "minimum": 1, "maximum": 300},
+        "timeout_seconds": {"description": "Per-action timeout; must not exceed execution.timeout_seconds. Spec 1.12: over 300, up to 900.", "type": "integer", "minimum": 1, "maximum": 900},
         "effect": {"description": "Spec 1.9: what the action does outside the platform, in one word. sends (emails, messages, posts to people), books (appointments, reservations), writes (creates or changes records in another system), deletes (removes data in another system), spends (pays, refunds, buys). Companies see it in plain words; deletes and spends always ask a person. An action with side_effects external and no effect counts as sends.", "enum": ["sends", "books", "writes", "deletes", "spends"]},
         "background": {"description": "Spec 1.2: run this action as a background job. The platform offers it to Workers only in tasks (never during a live call or chat) and lets it run longer than 30 seconds (up to timeout_seconds). Not for workflow steps.", "type": "boolean", "default": false},
         "examples": {

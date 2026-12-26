@@ -164,7 +164,7 @@ export type ResourceManifest = {
    */
   execution?: {
     /**
-     * Default per-invocation timeout. Actions may set a lower one.
+     * Default per-invocation timeout. Actions may set a lower one. Spec 1.12: over 300, up to 900.
      */
     timeout_seconds?: number;
     /**
@@ -559,7 +559,7 @@ export interface Action {
    */
   requires_approval: boolean;
   /**
-   * Per-action timeout; must not exceed execution.timeout_seconds.
+   * Per-action timeout; must not exceed execution.timeout_seconds. Spec 1.12: over 300, up to 900.
    */
   timeout_seconds?: number;
   /**
