@@ -4,6 +4,8 @@
 
 Released with the other packages (spec 1.12: a role's `helpers`).
 
+- A background action may run up to 900 seconds (15 minutes) instead of 300.
+
 ## 0.8.0
 
 Released with the other packages (spec 1.11: `connects_to`).

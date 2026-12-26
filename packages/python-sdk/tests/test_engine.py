@@ -125,6 +125,25 @@ def echo(input):
     assert run(project(m, code), request("echo"))["error"]["code"] == "INVALID_OUTPUT"
 
 
+def test_a_background_action_gets_its_full_15_minutes(project):
+    code = """
+from tapaworker import Resource
+resource = Resource()
+
+@resource.action("report")
+def report(input, ctx):
+    return {"ms": ctx.remaining_ms()}
+"""
+    m = base_manifest(
+        schema_version="1.12",
+        execution={"timeout_seconds": 900},
+        actions=[action("report", timeout_seconds=900, background=True)],
+    )
+    resp = run(project(m, code), request("report", deadline_in_ms=3_600_000))
+    assert resp["status"] == "ok", resp
+    assert 890_000 < resp["output"]["ms"] <= 900_000
+
+
 def test_sync_handler_timeout_does_not_block(project):
     code = """
 import time

@@ -116,7 +116,7 @@ interface NormalizedAction {
 
 const RESOURCE_BRAND = Symbol.for("tapaworker.resource");
 const DEFAULT_TIMEOUT_SECONDS = 30;
-const MAX_TIMEOUT_SECONDS = 300;
+const MAX_TIMEOUT_SECONDS = 900;
 
 /** Input type of action `K` of a resource. */
 export type ActionInput<R, K extends string> = R extends Resource<infer I, infer _O> ? (K extends keyof I ? InferRaw<I[K]> : never) : never;
