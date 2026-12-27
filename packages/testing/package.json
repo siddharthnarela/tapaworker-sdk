@@ -1,14 +1,21 @@
 {
   "name": "@tapaworker/testing",
   "version": "0.9.0",
-  "description": "Test helpers, mock context, fake fetch, conformance runner and test report for TapAworker resources",
+  "description": "Test your TapAworker tools without calling real services: fake web answers, contacts, emails and calendars",
+  "keywords": [
+    "tapaworker",
+    "testing",
+    "mock",
+    "fake-fetch",
+    "ai-agents"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
     "directory": "packages/testing"
   },
-  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/testing#readme",
+  "homepage": "https://forge.tapaworker.in/docs/testing",
   "bugs": {
     "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
   },

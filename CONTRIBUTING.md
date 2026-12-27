@@ -146,3 +146,7 @@ Provenance is generated automatically. Anyone can check it with `npm audit signa
 - Before 1.0, a minor bump may break the API. Say so in the changeset.
 - The SDKs declare the spec version they implement. A spec minor bump means an SDK minor bump at least.
 - `spec/VERSION` is versioned on its own (see `spec/versioning.md`). It is not tied to the package version.
+
+## Updating the permission vocabulary
+
+`packages/security/src/vocabulary.generated.ts` is generated from `spec/permissions.yaml` with `npm run sync-spec -w @tapaworker/security`. A unit test fails if the two drift apart.

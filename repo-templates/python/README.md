@@ -8,7 +8,7 @@
 > 1. Rename the resource: change `id` and `name` in `tapaworker.resource.yaml`.
 > 2. Create a virtualenv and install: `python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt tapaworker-testing`.
 > 3. Replace `OWNER/REPO` in the badges above.
-> 4. Push. The `tapaworker` workflow validates, tests (including the security checks), builds and packages the resource on every push and pull request, and uploads the `.tapaworker.tgz`. Pushing a tag `vX.Y.Z` also submits it to the TapAworker registry for checks and review (`tapaworker publish`). That needs a developer token in the `TAPAWORKER_TOKEN` repository secret: make one in the [developer portal](https://developers.tapaworker.in) under CLI tokens.
+> 4. Push. The `tapaworker` workflow validates, tests (including the security checks), builds and packages the resource on every push and pull request, and uploads the `.tapaworker.tgz`. Pushing a tag `vX.Y.Z` also submits it to the TapAworker registry for checks and review (`tapaworker publish`). That needs a developer token in the `TAPAWORKER_TOKEN` repository secret: make one in [Forge](https://forge.tapaworker.in) under CLI tokens.
 
 ---
 

@@ -6,7 +6,7 @@ TapAworker reviewer. Once it is approved and published, the workspaces you open 
 
 ## Before you start
 
-- **A developer account and a token.** [Get an account](teams-and-access.md#get-an-account), sign in to the [developer portal](https://developers.tapaworker.in) and make a token (`twp_…`) under **CLI tokens** ([scopes and limits](teams-and-access.md#cli-tokens)).
+- **A developer account and a token.** [Get an account](teams-and-access.md#get-an-account), sign in to [Forge](https://forge.tapaworker.in) and make a token (`twp_…`) under **CLI tokens** ([scopes and limits](teams-and-access.md#cli-tokens)).
 - **The current CLI**: `npm install --global @tapaworker/cli@latest` (0.4.1 or later).
 
 ### What the registry accepts

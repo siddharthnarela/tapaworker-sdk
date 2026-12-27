@@ -777,6 +777,13 @@ export interface Role {
    */
   helpers?: boolean;
   /**
+   * Spec 1.12: where the Worker can write to people for a business, besides email. whatsapp: write first on WhatsApp with the business's approved templates. texts: send text messages (SMS) with the business's approved templates. linkedin: write drafts for LinkedIn that a person sends. Office-task bases only. Default none. The business sees it before hiring, and the Worker writes there only after the business connected the channel and chose this Worker.
+   *
+   * @minItems 1
+   * @maxItems 3
+   */
+  channels?: ["whatsapp" | "texts" | "linkedin", ...("whatsapp" | "texts" | "linkedin")[]];
+  /**
    * Spec 1.12: the results this Worker is hired for, in the job's own words. The platform counts them from what it recorded itself, never from what the Worker says, and shows them first on the Worker's results page. The business reads them before hiring.
    *
    * @minItems 1

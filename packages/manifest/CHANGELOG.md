@@ -9,6 +9,9 @@
   switch it off. Write `schema_version: "1.12"` in quotes.
 - Spec 1.12: `outcomes` on a role: up to 5 results the Worker is hired for, each with a name and what the platform counts
   (`task`, `approved`, `reply`, `meeting`, `stage`, `pull_request`, `tests_passed`). New code: `outcome_invalid`.
+- Spec 1.12: `channels` on a role: where an office Worker can write to people (`whatsapp`, `texts`, `linkedin` drafts). The
+  business sees it before hiring, connects its own account and chooses the Worker.
+- A new README: what it is for, a first result in minutes, and answers to common problems.
 - Spec 1.12: a background action may run up to 900 seconds (15 minutes) instead of 300.
 
 ## 0.8.0

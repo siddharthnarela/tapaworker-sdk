@@ -36,7 +36,7 @@ Unknown top-level keys are an error, except keys starting with `x-` (extensions,
 
 | Field | Required | Rules |
 |---|---|---|
-| `schema_version` | yes | `"1.0"` to `"1.12"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls, `"1.10"` for a role's `lists`, `"1.11"` for `connects_to` and `"1.12"` for a role's `helpers`; otherwise they mean the same. |
+| `schema_version` | yes | `"1.0"` to `"1.12"` (a string). Use at least `"1.2"` when an action sets `background`, `"1.3"` for `results`, `"1.4"` for `evals`, `"1.5"` for a policy, `"1.6"` for a role, `"1.7"` for a voice, `"1.8"` for a packaged Worker, `"1.9"` for an action's `effect` or evals that check tool calls, `"1.10"` for a role's `lists`, `"1.11"` for `connects_to` and `"1.12"` for a role's `helpers`, `outcomes` or `channels`; otherwise they mean the same. |
 | `id` | yes | `^[a-z][a-z0-9-]{2,62}$`. Globally unique in the registry. Never changes. |
 | `name` | yes | 1-80 characters. Shown in the catalogue. |
 | `description` | yes | 10-1000 characters. What it does and when a Worker should use it. |
@@ -358,6 +358,33 @@ The results a Worker is hired for, named for the job. The platform counts them; 
   hiring, and sees them first on the Worker's results page, by week and month.
 - You see totals for all businesses together, and only when at least 5 use the Worker.
 - In a packaged Worker it is `worker.role.outcomes`.
+
+### 2.3k Channels (spec 1.12)
+
+```yaml
+schema_version: "1.12"               # in quotes
+role:
+  base: marketing_strategist
+  # title, duties, ...
+  channels: [whatsapp, texts, linkedin]   # 1 to 3; default none
+```
+
+Where the Worker can write to people for a business, besides email.
+
+| Channel | What the Worker can do | Who sends |
+|---|---|---|
+| `whatsapp` | write first on WhatsApp, with templates Meta approved for the business | the Worker, by the business's rules |
+| `texts` | send text messages (SMS), with the business's approved templates | the Worker, by the business's rules |
+| `linkedin` | write posts, comments, invitations, messages and InMails as drafts | always a person; the Worker never opens LinkedIn |
+
+- Office-task bases only (`channels_office_only` at the registry). In a packaged Worker it is `worker.role.channels`.
+- It is what the Worker can do, not a permission. The business reads it before hiring, connects its own account, and chooses
+  the Worker for the channel. Until then the Worker has no tool for it, so it must also do its job without.
+- The platform keeps the rules: a person approves the first message to everybody new, only people who agreed get one,
+  "stop" is respected, and there is a limit a day. A Worker can't change or avoid them.
+- The WhatsApp and text message providers bill the business directly. LinkedIn drafts have no extra fee.
+- Slack and Microsoft Teams need no setting: a business's people give jobs to its Workers there.
+- Evals run without channels: they test one reply and send nothing.
 
 ### 2.3a Result types (spec 1.3)
 

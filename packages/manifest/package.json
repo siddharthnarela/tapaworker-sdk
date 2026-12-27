@@ -1,14 +1,21 @@
 {
   "name": "@tapaworker/manifest",
   "version": "0.9.0",
-  "description": "Load, parse and validate TapAworker resource manifests (tapaworker.resource.yaml)",
+  "description": "Read and check TapAworker manifests (tapaworker.resource.yaml), with clear errors and TypeScript types",
+  "keywords": [
+    "tapaworker",
+    "manifest",
+    "validator",
+    "yaml",
+    "json-schema"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
     "directory": "packages/manifest"
   },
-  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/manifest#readme",
+  "homepage": "https://forge.tapaworker.in/docs/concepts",
   "bugs": {
     "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
   },

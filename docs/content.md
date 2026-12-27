@@ -269,6 +269,27 @@ role:
 - You see totals for all businesses together, and only when at least 5 use your Worker.
 - What each kind means and which bases can bring it: [SPEC.md, section 2.3j](../spec/SPEC.md).
 
+### Channels
+
+An office Worker can write to people on WhatsApp, by text message (SMS), and prepare drafts for LinkedIn. Say which of them your Worker is built for. This needs SDK 0.9.0 and `schema_version: "1.12"`, in quotes:
+
+```yaml
+role:
+  base: marketing_strategist
+  title: patient outreach assistant
+  duties:
+    - Remind patients of their check-up
+    - Prepare one LinkedIn post a week about the clinic
+  channels: [whatsapp, linkedin]     # whatsapp, texts, linkedin
+```
+
+- Only for roles on an office-task base. The business reads it before hiring.
+- It switches nothing on. The business connects its own WhatsApp or text message account and chooses your Worker for it. Until then your Worker can't write there, so say in a skill what it does instead, for example "Without WhatsApp, put the messages into your result".
+- WhatsApp and texts go out only with templates the business had approved. Don't write the exact wording into your Worker; say which kind of template to look for.
+- A person approves the first message to everybody new. Your Worker can't skip that.
+- LinkedIn is drafts only: the Worker never opens LinkedIn, and a person sends every text.
+- Slack and Microsoft Teams need no setting: a business's people give jobs to its Workers there.
+
 ## A voice
 
 ```yaml

@@ -2,22 +2,29 @@
 
 [![ci](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/ci.yml) [![codeql](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml/badge.svg)](https://github.com/siddharthnarela/tapaworker-sdk/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/siddharthnarela/tapaworker-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/siddharthnarela/tapaworker-sdk)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![spec 1.8](https://img.shields.io/badge/spec-1.8-informational)](spec/SPEC.md)
+[![spec 1.12](https://img.shields.io/badge/spec-1.12-informational)](spec/SPEC.md)
 
-Build capabilities ("**resources**") for TapAworker **Workers**, the AI employees businesses hire on TapAworker. Write them in **TypeScript** or **Python**, and use one CLI, `tapaworker`, for both.
+**Build AI Workers, and the tools they use, for [TapAworker](https://tapaworker.in).**
 
-A resource is a tool, an integration, an AI skill, a workflow, a data connector or a knowledge processor, or content without code: a skill, a policy, a role, a voice or a complete Worker. It declares what it can do in a manifest (`tapaworker.resource.yaml`): its actions with JSON Schemas, its permissions from a fixed vocabulary, the hosts it may call (there is no internet by default), and the configuration and secrets it needs. The SDKs enforce that contract locally, in exactly the way the platform will in production.
+Businesses hire AI Workers on TapAworker. With this SDK you make a complete Worker, the know-how and rules it follows, or the tools it works with. You try everything on your own computer first, then publish it.
+
+| You want to build | Start with | Code? |
+|---|---|---|
+| A complete AI Worker, a skill or a rule | [Your first Worker, without code](packages/cli/README.md#your-first-worker-without-code) | No |
+| A tool or integration in TypeScript | [Your first tool, in 5 minutes](packages/cli/README.md#your-first-tool-in-5-minutes) | Yes |
+| A tool or integration in Python | [Quickstart for Python](docs/quickstart.md#3-create-a-python-resource) | Yes |
 
 ```bash
 npm install --global @tapaworker/cli
-tapaworker create --language typescript --template http-api-tool --name "Weather now"
-cd weather-now && npm install
-tapaworker dev        # playground at http://localhost:4799
-tapaworker test       # READY FOR REVIEW / NOT READY
-tapaworker package    # dist/weather-now-0.1.0.tapaworker.tgz
+tapaworker create        # asks a few questions and makes a project that works
+cd <your project>
+npm install              # TypeScript projects
+tapaworker dev           # try it at http://localhost:4799
+tapaworker test          # READY FOR REVIEW, or what to fix
+tapaworker package       # the file you publish
 ```
 
-The npm packages are published. The Python packages are not on PyPI yet: the [quickstart](docs/quickstart.md#python-packages) shows how to install them from a release.
+Everything you build is called a **resource**. Its manifest, `tapaworker.resource.yaml`, says what it can do and what it may touch: its actions, its permissions, the addresses it may call, and the settings and keys it needs. Nothing else is allowed, on your computer and on the platform alike.
 
 ## What is in this repository
 
@@ -51,11 +58,11 @@ Resource code is treated as untrusted. A resource reaches the network only throu
 
 ## Status
 
-The current release is 0.4 (specification 1.8). It builds, tests, packages and publishes code resources in TypeScript and Python, and content without code: skills, policies, roles, voices and complete Workers. Publishing needs a [developer account](docs/teams-and-access.md#get-an-account). See [What's available and what's coming](docs/whats-coming.md).
+The current version is 0.9 (specification 1.12). It builds, tests, packages and publishes code resources in TypeScript and Python, and content without code: skills, policies, roles, voices and complete Workers. Publishing needs a [developer account](docs/teams-and-access.md#get-an-account). See [What's available and what's coming](docs/whats-coming.md).
 
 ## Publishing
 
-Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**. Then:
+Make a token in [Forge](https://forge.tapaworker.in) under **CLI tokens**. Then:
 
 ```bash
 tapaworker login --token                      # verified with the registry, stored in the OS keychain

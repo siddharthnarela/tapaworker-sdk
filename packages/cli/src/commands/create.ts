@@ -138,7 +138,7 @@ function installPython(dir: string, s: Steps): void {
       const lines = (r.stderr || r.stdout || r.error?.message || "").trim().split("\n").filter((l) => l.trim() && !l.startsWith("[notice]"));
       const noSdk = lines.some((l) => /No matching distribution found for tapaworker-/.test(l));
       throw new CliError(`${what} failed: ${lines.slice(-3).join(" ")}`, {
-        ...(noSdk ? { hint: "pip could not find the TapAworker Python packages. See https://developers.tapaworker.in/docs/quickstart#python-packages" } : {}),
+        ...(noSdk ? { hint: "pip could not find the TapAworker Python packages. See https://forge.tapaworker.in/docs/quickstart#python-packages" } : {}),
       });
     }
   };

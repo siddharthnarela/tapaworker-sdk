@@ -132,7 +132,7 @@ Real network calls are blocked in tests. Mark a test with `@pytest.mark.tapawork
 
 ## Try it in the portal
 
-Open **Test area** in the [developer portal](https://developers.tapaworker.in/test) to try a version yourself before customers get it. It doesn't replace `tapaworker test` or the review.
+Open **Test area** in [Forge](https://forge.tapaworker.in/test) to try a version yourself before customers get it. It doesn't replace `tapaworker test` or the review.
 
 | You published | You can | From |
 |---|---|---|
