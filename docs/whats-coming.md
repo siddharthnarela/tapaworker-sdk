@@ -6,7 +6,7 @@ What you can use today, and what does not exist yet. TapAworker's registry takes
 |---|---|---|
 | **Packages** | CLI, manifest, security, TypeScript SDK and testing on [npm](https://www.npmjs.com/org/tapaworker) | The Python packages on PyPI ([how to install them now](quickstart.md#python-packages)) |
 | **Code resources** | Tools, integrations, skills with actions, workflows, data connectors and knowledge processors, on Python 3.12 and Node.js 22 | Other runtimes, more than 512 MB of memory |
-| **Content** | [Skills, policies, roles, voices and complete Workers](content.md), without code | Templates in `tapaworker create`; roles for task Workers; cloned voices |
+| **Content** | [Skills, policies, roles, voices and complete Workers](content.md), without code | Templates in `tapaworker create`; cloned voices |
 | **Permissions** | `internet.*`, `knowledge.*`, `crm.*`, `email.send`, `calendar.*`, and calling other resources | `files.*`, `sheets.*`, `messaging.send`, `payments.*`, `database.*`, `workspace.*` |
 | **Sign-in to other services** | API keys. OAuth with Google, Microsoft, HubSpot, Salesforce and Slack can be published; workspaces can connect each one once TapAworker has switched it on (ask before you build on one) | Other OAuth providers |
 | **Long jobs** | [Background actions](concepts.md#background-actions) up to 15 minutes, where TapAworker's Manager is switched on | |

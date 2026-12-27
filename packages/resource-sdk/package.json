@@ -1,14 +1,24 @@
 {
   "name": "@tapaworker/resource-sdk",
   "version": "0.9.0",
-  "description": "Build TapAworker resources (tools, integrations, skills, workflows, connectors) in TypeScript",
+  "description": "Write tools and integrations that AI Workers on TapAworker can use, in TypeScript",
+  "keywords": [
+    "tapaworker",
+    "ai",
+    "ai-agents",
+    "agent-tools",
+    "tools",
+    "integrations",
+    "sdk",
+    "typescript"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
     "directory": "packages/resource-sdk"
   },
-  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/resource-sdk#readme",
+  "homepage": "https://forge.tapaworker.in/docs/sdk-typescript",
   "bugs": {
     "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
   },

@@ -1,23 +1,49 @@
-# @tapaworker/security
+# TapAworker security check
 
-Security checks for TapAworker resources, in TypeScript or Python. The scanner looks at a resource project, or at a packaged `dist/<id>-<version>.tapaworker.tgz`, and reports findings at three severities:
+**Find passwords, risky code and unsafe settings in a TapAworker resource before you publish it.**
 
-| Severity | Meaning |
-|---|---|
-| `block` | Must be fixed. `tapaworker test` and `tapaworker package` fail. |
-| `warn` | Probably wrong, or risky enough that a reviewer will ask about it. |
-| `info` | Worth knowing; no action needed. |
+Businesses let your code work with their data, so [TapAworker](https://tapaworker.in) checks every version. This package is that check. Run it yourself and you know the result before you publish.
 
-`tapaworker test` runs it for you. You can also run it on its own:
+> `tapaworker test` from the [TapAworker CLI](https://www.npmjs.com/package/@tapaworker/cli) already runs it. Use this package when you want only the security part, or want it in your own scripts.
+
+## Use it
+
+In your project folder:
 
 ```bash
-npx @tapaworker/security .                 # human summary, exit 1 on any block finding
-npx @tapaworker/security . --json          # JSON report on stdout
-npx @tapaworker/security dist/my-tool-1.0.0.tapaworker.tgz
-npx @tapaworker/security . --strict        # CI: also fail when a check could not run
+npx @tapaworker/security .
 ```
 
-Exit codes: `0` no block findings, `1` block findings (or, with `--strict`, an incomplete scan), `2` usage or runtime error. Run `tapaworker-security --help` for every option.
+It works for TypeScript and Python. Every finding says what is wrong, where, and what to do:
+
+| Level | Meaning |
+|---|---|
+| `block` | Fix it. You can't publish with it |
+| `warn` | Probably wrong, or a reviewer will ask about it |
+| `info` | Good to know |
+
+## The findings you'll meet most
+
+| Finding | What to do |
+|---|---|
+| A key or password in the code | Remove it, and make a new one at the provider, because the old one is out. Put it in `.env` while you build, and read it with `ctx.secrets` |
+| `.env` is not ignored by git | Add `.env` to `.gitignore` |
+| Your code calls `fetch`, `axios` or `requests` | Use `ctx.fetch` |
+| `eval`, or starting other programs | Not possible on TapAworker. Find another way |
+| Internet permission without addresses | List them in `network.allow` |
+| A package with a known problem | Update it: `npm audit fix`, or a newer version in `requirements.txt` |
+
+## Other ways to run it
+
+```bash
+npx @tapaworker/security . --json          # JSON, for scripts
+npx @tapaworker/security . --strict        # for CI: also fail when a check could not run
+npx @tapaworker/security dist/my-tool-1.0.0.tapaworker.tgz    # a packed resource
+```
+
+Exit codes: `0` nothing to block, `1` something to fix, `2` it could not run. `--help` shows every option.
+
+The rest of this page is the full reference.
 
 ## What it checks
 
@@ -124,7 +150,7 @@ if (!report.summary.passed) process.exitCode = 1;
 ```json
 {
   "schema": "tapaworker.security-report/1",
-  "tool": { "name": "@tapaworker/security", "version": "0.1.0" },
+  "tool": { "name": "@tapaworker/security", "version": "0.9.0" },
   "generatedAt": "2026-12-01T10:00:00.000Z",
   "target": { "kind": "project", "path": "/work/my-tool", "language": "typescript", "resourceId": "my-tool", "resourceVersion": "1.0.0" },
   "summary": { "passed": false, "complete": true, "block": 1, "warn": 0, "info": 0, "suppressed": 0, "filesScanned": 12 },
@@ -146,12 +172,6 @@ if (!report.summary.passed) process.exitCode = 1;
 
 The analysis is lexical (no type information). Code that hides what it does, for example `globalThis["ev" + "al"]`, can get past it. That is why the platform also runs resources on AWS Lambda with an egress allowlist, without secrets in the environment, and with human review for high-risk permissions. Treat a clean report as necessary, not sufficient.
 
-## Updating the permission vocabulary
+## More
 
-`src/vocabulary.generated.ts` is generated from `spec/permissions.yaml`:
-
-```bash
-npm run sync-spec -w @tapaworker/security
-```
-
-A unit test fails if the two drift apart.
+[Security guide](https://forge.tapaworker.in/docs/security) · [Report a security problem](https://github.com/siddharthnarela/tapaworker-sdk/blob/main/SECURITY.md) · [Issues](https://github.com/siddharthnarela/tapaworker-sdk/issues) · License: Apache-2.0

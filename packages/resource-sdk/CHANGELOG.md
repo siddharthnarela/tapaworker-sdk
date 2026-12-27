@@ -2,7 +2,7 @@
 
 ## 0.9.0
 
-Released with the other packages (spec 1.12: a role's `helpers`).
+Released with the other packages (spec 1.12). A new README: what it is for, a first result in minutes, and answers to common problems.
 
 - A background action may run up to 900 seconds (15 minutes) instead of 300.
 

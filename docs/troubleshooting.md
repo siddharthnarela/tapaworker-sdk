@@ -32,7 +32,7 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 | `auth_secret_missing` | `auth.type: api_key` or `basic` needs a required configuration entry with `secret: true`. |
 | `file_not_found` | A schema path, `runtime.entry`, `docs.readme` or `instructions` file is missing. Paths are relative to the project root; a Worker's bundled skills are in `docs/`. |
 | `unsupported_schema_version` | Use a version from `"1.0"` to `"1.12"`, as a string in quotes (`1.10` without quotes is the number 1.1). |
-| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, `effect` or evals with `calls` / `does_not_call` `"1.9"`, a role's `lists` `"1.10"`, `connects_to` `"1.11"`, and a role's `helpers` `"1.12"`. |
+| `schema_version_too_low` | You use something newer than your `schema_version`: `background` needs `"1.2"`, `results` `"1.3"`, `evals` `"1.4"`, the types `policy`, `role`, `voice` and `worker` `"1.5"` to `"1.8"`, `effect` or evals with `calls` / `does_not_call` `"1.9"`, a role's `lists` `"1.10"`, `connects_to` `"1.11"`, and a role's `helpers`, `outcomes` or `channels` `"1.12"`. |
 | `connects_to_invalid` | `connects_to` belongs on a tool or integration with code, and `network.allow` must name the system's web addresses. |
 | `evals_missing` (warning) | A skill, policy, role or Worker without code needs at least 3 [quality tests](content.md#quality-tests-evals) to be published. |
 
@@ -50,7 +50,7 @@ Find the error you see, then the fix. Run any command with `--verbose` for stack
 
 ## When it fails for a customer
 
-Open **Logs** in the [developer portal](https://developers.tapaworker.in/logs). It lists every call of your code resources in the last 30 days: when, which action and version, how long it took, and the error code with its likely cause.
+Open **Logs** in [Forge](https://forge.tapaworker.in/logs). It lists every call of your code resources in the last 30 days: when, which action and version, how long it took, and the error code with its likely cause.
 
 - **You don't see** which workspace it was, which Worker called it, or what went in and came out. That belongs to the customer.
 - **You do see** which platform services and resources your code called, and which of those failed.

@@ -1,14 +1,22 @@
 {
   "name": "@tapaworker/cli",
   "version": "0.9.0",
-  "description": "The tapaworker command: create, develop, test, build and package TapAworker resources",
+  "description": "Build AI Workers and the tools they use, for TapAworker: create, try, test and publish from your terminal",
+  "keywords": [
+    "tapaworker",
+    "ai",
+    "ai-workers",
+    "ai-agents",
+    "agent-tools",
+    "cli"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siddharthnarela/tapaworker-sdk.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://github.com/siddharthnarela/tapaworker-sdk/tree/main/packages/cli#readme",
+  "homepage": "https://forge.tapaworker.in/docs/quickstart",
   "bugs": {
     "url": "https://github.com/siddharthnarela/tapaworker-sdk/issues"
   },

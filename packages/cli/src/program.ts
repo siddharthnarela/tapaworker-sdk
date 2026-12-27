@@ -9,7 +9,7 @@ import { registerTestBuildCommands } from "./commands/test-build.js";
 import { cliVersion } from "./lib/paths.js";
 import { CliError, EXIT, c, formatError, printJson, setColor, sym, type GlobalOptions } from "./lib/ui.js";
 
-export const DOCS_URL = "https://developers.tapaworker.in/docs";
+export const DOCS_URL = "https://forge.tapaworker.in/docs";
 
 export function globalsOf(cmd: Command): GlobalOptions {
   return cmd.optsWithGlobals() as GlobalOptions;

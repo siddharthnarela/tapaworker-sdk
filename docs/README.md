@@ -2,7 +2,7 @@
 
 Build what TapAworker **Workers** use: tools, integrations, workflows, data connectors and knowledge processors in TypeScript or Python, and skills, policies, roles, voices and complete Workers without code. One CLI, `tapaworker`, covers all of them.
 
-These pages describe **SDK and CLI 0.4.1** and specification 1.8.
+These pages describe **SDK and CLI 0.9** and specification 1.12.
 
 ## Start here
 

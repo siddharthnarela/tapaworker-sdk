@@ -1,10 +1,10 @@
 # Portal, teams and access
 
-The [developer portal](https://developers.tapaworker.in) is where you make tokens, follow reviews, choose who can use a resource and work with your team. Publishing itself happens in the [CLI](publishing.md).
+[Forge](https://forge.tapaworker.in) is where you make tokens, follow reviews, choose who can use a resource and work with your team. Publishing itself happens in the [CLI](publishing.md).
 
 ## Sign in
 
-Sign in to the [developer portal](https://developers.tapaworker.in/login) with a link sent to your email address, or with a GitHub account that uses it.
+Sign in to [Forge](https://forge.tapaworker.in/login) with a link sent to your email address, or with a GitHub account that uses it.
 
 ### Get an account
 

@@ -432,6 +432,8 @@ def _lists(m: dict[str, Any], role: dict[str, Any], base: str, r: ValidationResu
         r.error("schema_version_too_low", "/schema_version", 'lists needs schema_version "1.10"')
     if "helpers" in role and not _at_least(m, "1.12"):  # spec 1.12: temporary helpers (SPEC.md 2.3i)
         r.error("schema_version_too_low", "/schema_version", 'helpers needs schema_version "1.12"')
+    if "channels" in role and not _at_least(m, "1.12"):  # spec 1.12: where it can write to people (SPEC.md 2.3k)
+        r.error("schema_version_too_low", "/schema_version", 'channels needs schema_version "1.12"')
     lists = [x for x in role.get("lists") or [] if isinstance(x, dict)]
     for key in ("id", "name"):
         seen: set[str] = set()

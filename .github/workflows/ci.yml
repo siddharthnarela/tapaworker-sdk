@@ -133,6 +133,8 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Spec copies in sync (manifest package, Python packages, security vocabulary)
         run: node scripts/check-spec-sync.mjs --python "$TAPAWORKER_PYTHON"
+      - name: READMEs on npm (examples are valid, links are complete)
+        run: node scripts/check-readmes.mjs
       - name: Conformance (spec fixtures against both SDKs)
         run: npm run test:conformance
       - name: Template end-to-end (tapaworker create / validate / test / package for every template)

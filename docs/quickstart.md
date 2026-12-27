@@ -10,7 +10,7 @@ You need **Node.js 20 or 22**, also for Python resources.
 
 ```bash
 npm install --global @tapaworker/cli
-tapaworker --version        # 0.4.1 or later
+tapaworker --version        # 0.9.0 or later
 ```
 
 To run it without installing: `npx @tapaworker/cli <command>`.
@@ -88,12 +88,12 @@ tapaworker test
 
 ```
 Manifest Validation:   PASSED (1/1)
-Action Registration:   PASSED (6/6)
-Input Validation:      PASSED (7/7)
-Output Validation:     PASSED (1/1)
-Permission Validation: PASSED (4/4)
-Security Checks:       PASSED (4/4)
-Execution Tests:       PASSED (3/3)
+Action Registration:   PASSED (5/5)
+Input Validation:      PASSED (6/6)
+Output Validation:     SKIPPED (0/1)
+Permission Validation: PASSED (3/3)
+Security Checks:       PASSED (3/4)
+Execution Tests:       PASSED (1/3)
 
 Result: READY FOR REVIEW
 ```
@@ -111,7 +111,7 @@ tapaworker package
 
 ## 7. Publish it
 
-Publishing needs a [developer account](teams-and-access.md#get-an-account). Make a token in the [developer portal](https://developers.tapaworker.in) under **CLI tokens**, then:
+Publishing needs a [developer account](teams-and-access.md#get-an-account). Make a token in [Forge](https://forge.tapaworker.in) under **CLI tokens**, then:
 
 ```bash
 tapaworker login --token          # paste the token; input is hidden

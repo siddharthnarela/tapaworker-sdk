@@ -1,6 +1,8 @@
 # tapaworker-resource-sdk
 
-Build TapAworker **resources** (tools, integrations, skills, workflows, data connectors, knowledge processors) in Python. Workers call them through the platform. This SDK implements [spec 1.8](../../spec/SPEC.md), the same contract as the TypeScript SDK.
+**Write tools that AI Workers can use, in Python.**
+
+On [TapAworker](https://tapaworker.in), businesses hire AI Workers. When a Worker has to look something up or do something in another service, it uses a tool. You write the tool with this package, and the platform runs it. It follows [spec 1.12](https://github.com/siddharthnarela/tapaworker-sdk/blob/main/spec/SPEC.md), as the TypeScript SDK does.
 
 Not on PyPI yet: until it is, install it [from a release](https://github.com/siddharthnarela/tapaworker-sdk/blob/main/docs/quickstart.md#python-packages).
 
@@ -80,6 +82,6 @@ python -m tapaworker invoke ACTION --input '{...}'   # local call using config.y
 ## Compatibility policy
 
 - **Python 3.11, 3.12 and 3.13** are supported and tested. A Python version is dropped only in a new SDK minor (while 0.x) or major (from 1.0) release, and no earlier than six months after its upstream end of life.
-- SDK `0.x` implements resource spec `1.0` (`tapaworker.SPEC_VERSION`) and protocol `tapaworker.invoke/1`. Any manifest with `schema_version: "1.0"` keeps working on every SDK that implements spec 1.x.
+- SDK `0.x` implements resource spec `1.x` (`tapaworker.SPEC_VERSION`) and protocol `tapaworker.invoke/1`. Any manifest with `schema_version: "1.0"` keeps working on every SDK that implements spec 1.x.
 - Runtime dependencies: `pydantic` 2, `jsonschema` 4, `PyYAML` 6, `httpx`. The package is typed (`py.typed`) and checked with `mypy --strict`.
 - Until 1.0, breaking API changes come with a minor version bump and a changelog entry.

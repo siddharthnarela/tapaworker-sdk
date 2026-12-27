@@ -2,7 +2,7 @@
 
 ## 0.9.0
 
-Released with the other packages (spec 1.12: a role's `helpers`).
+Released with the other packages (spec 1.12). A new README: what it is for, a first result in minutes, and answers to common problems.
 
 ## 0.8.0
 

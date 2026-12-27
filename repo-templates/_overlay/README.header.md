@@ -8,7 +8,7 @@
 > 1. Rename the resource: change `id` and `name` in `tapaworker.resource.yaml`__RENAME_HINT__.
 > 2. __INSTALL_STEP__
 > 3. Replace `OWNER/REPO` in the badges above.
-> 4. Push. The `tapaworker` workflow validates, tests (including the security checks), builds and packages the resource on every push and pull request, and uploads the `.tapaworker.tgz`. Pushing a tag `vX.Y.Z` also submits it to the TapAworker registry for checks and review (`tapaworker publish`). That needs a developer token in the `TAPAWORKER_TOKEN` repository secret: make one in the [developer portal](https://developers.tapaworker.in) under CLI tokens.
+> 4. Push. The `tapaworker` workflow validates, tests (including the security checks), builds and packages the resource on every push and pull request, and uploads the `.tapaworker.tgz`. Pushing a tag `vX.Y.Z` also submits it to the TapAworker registry for checks and review (`tapaworker publish`). That needs a developer token in the `TAPAWORKER_TOKEN` repository secret: make one in [Forge](https://forge.tapaworker.in) under CLI tokens.
 
 ---
 
