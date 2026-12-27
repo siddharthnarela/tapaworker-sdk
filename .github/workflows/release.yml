@@ -194,7 +194,7 @@ jobs:
     # Runs after npm is published, whether PyPI was published or skipped (PYPI_ENABLED off), but not if it failed.
     if: always() && needs.publish-npm.result == 'success' && (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -208,7 +208,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir verify && cd verify && npm init -y >/dev/null
-          for i in $(seq 1 20); do npm install --no-fund "@tapaworker/cli@$VERSION" && break; echo "waiting for the npm CDN ($i/20)"; sleep 30; done
+          # npm shows a new version minutes after the upload (0.9.0: six), and --prefer-online asks it again each time
+          # instead of trusting the "no such version" npm's cache still holds.
+          ok=
+          for i in $(seq 1 60); do
+            if npm install --no-fund --prefer-online --loglevel=error "@tapaworker/cli@$VERSION" 2> ../npm.err; then ok=1; break; fi
+            echo "npm doesn't show $VERSION yet ($i/60): $(grep -m1 -E 'notarget|404|npm error' ../npm.err || true)"; sleep 30
+          done
+          if [ -z "$ok" ]; then
+            cat ../npm.err
+            echo "::error::npm still doesn't offer @tapaworker/cli@$VERSION after 30 minutes. If 'npm view @tapaworker/cli version' shows it later, re-run this job; nothing is published again."
+            exit 1
+          fi
           npx --no -- tapaworker --version | grep -F "$VERSION" # without "--", npx answers with npm's own version
           npm audit signatures
       - name: PyPI (install both packages in a clean venv)
