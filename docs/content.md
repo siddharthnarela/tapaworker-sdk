@@ -169,6 +169,7 @@ evals:
 | `outbound_appointment_setter` | Phone: books appointments |
 | `growth_executive` | Phone and email |
 | `advertising_specialist`, `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`, `marketing_strategist`, `operations_coordinator` | Office tasks the business's team gives it |
+| `recruitment_specialist` | Office tasks for hiring: compares every CV with the same job criteria, proposes a shortlist and plans interviews. A person decides about every candidate and approves every message. `hr_assistant` is for HR paperwork and staff questions, and never screens candidates |
 | `software_engineer` | Office tasks on the business's code: it works in its own workspace and opens pull requests for a person to review. The business switches its computer on and connects its GitHub |
 
 - A role keeps everything its base has: channels, safety tools and required policies. You add a title, 2 to 15 duties, and optionally skills, policies, low-risk tools, [tools of your own](#tools-of-your-own) and a `voice`.
@@ -254,9 +255,9 @@ Say what your Worker is hired for, in the job's own words. The platform counts i
 
 ```yaml
 role:
-  base: hr_assistant
+  base: recruitment_specialist
   title: recruitment coordinator
-  # duties, and a list "candidates" with a stage "shortlist"
+  # duties, and a list "candidates" (hiring: true) with a stage "shortlist" (person_decides: true)
   outcomes:
     - {name: Candidates shortlisted, counts: stage, list: candidates, stage: shortlist}
     - {name: Interviews booked, counts: meeting}

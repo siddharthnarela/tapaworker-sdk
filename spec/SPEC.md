@@ -211,7 +211,8 @@ evals: [...]                         # at least 3 (section 2.3b)
   (phone, books appointments), `growth_executive` (phone and email), and for office tasks
   (they work on tasks the business's team gives them and never call or chat with customers): `advertising_specialist`,
   `content_creator`, `data_analyst`, `finance_assistant`, `hr_assistant`, `market_research_analyst`,
-  `marketing_strategist`, `operations_coordinator` and `software_engineer` (it works on the business's code and hands
+  `marketing_strategist`, `operations_coordinator`, `recruitment_specialist` (it compares applications with job
+  criteria; a person decides about every candidate) and `software_engineer` (it works on the business's code and hands
   back pull requests; it never merges or deploys). Office Workers can also keep lists of records (section 2.3h).
 
 ### 2.3e Voices (spec 1.7)
@@ -331,7 +332,7 @@ role:
 ```yaml
 schema_version: "1.12"               # in quotes
 role:
-  base: hr_assistant
+  base: recruitment_specialist
   # title, duties, lists, ...
   outcomes:                          # 1 to 5
     - {name: Candidates shortlisted, counts: stage, list: candidates, stage: shortlist}
